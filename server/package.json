@@ -6,6 +6,7 @@
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.30",
     "@neondatabase/serverless": "^1.2.2",
+    "@octokit/auth-app": "8.3.1",
     "better-auth": "1.7.30",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^1.0.0-rc.6",

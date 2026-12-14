@@ -3,17 +3,18 @@ import { z } from 'zod';
 import { auth, githubApp } from './auth';
 import type { GitHubAccount, Repository, RepositoryAccess } from './github-types';
 
-class GitHubError extends Error {
+export class GitHubError extends Error {
   constructor(readonly status: number, readonly limited: boolean) {
     super('GitHub request failed');
   }
 }
 
-const repositoryPage = z.array(z.object({
+export const repositoryData = z.object({
   id: z.int().positive(), full_name: z.string(), default_branch: z.string(), private: z.boolean(),
-}));
+});
+const repositoryPage = z.array(repositoryData);
 
-async function githubRequest(path: string, accessToken?: string) {
+export async function githubRequest(path: string, accessToken?: string) {
   const response = await fetch(`https://api.github.com${path}`, {
     headers: { ...(accessToken && { Authorization: `Bearer ${accessToken}` }), Accept: 'application/vnd.github+json', 'User-Agent': 'Marcel' },
     redirect: 'error',
@@ -65,7 +66,7 @@ async function repositoryList(token: string | undefined, slug: string) {
   }
 }
 
-async function selectAccount(headers: Headers, requestedId: string | undefined) {
+export async function selectAccount(headers: Headers, requestedId: string | undefined) {
   if (!githubApp) return { status: 'unconfigured' } as const;
   const accounts = (await auth.api.listUserAccounts({ headers }))
     .filter(account => account.providerId === 'github')
@@ -134,7 +135,7 @@ export async function resolveRepository(headers: Headers, accountId: string, rep
     if (repo.private && !githubInstallationId) {
       return { error: 'Grant Marcel access to this private repository on GitHub.', status: 403 } as const;
     }
-    return { repo, githubInstallationId };
+    return { repo, githubInstallationId, token };
   } catch (error) {
     if (error instanceof GitHubError && error.limited) return { error: 'GitHub rate limit reached. Try again later.', status: 429 } as const;
     if (error instanceof GitHubError && error.status === 401) return { error: 'Reconnect your GitHub account.', status: 403 } as const;

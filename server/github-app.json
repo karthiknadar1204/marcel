@@ -7,6 +7,6 @@
   "setup_on_update": true,
   "request_oauth_on_install": false,
   "public": false,
-  "default_permissions": { "metadata": "read", "emails": "read" },
+  "default_permissions": { "metadata": "read", "contents": "read", "emails": "read" },
   "default_events": []
 }
