@@ -268,3 +268,16 @@
 @media (prefers-reduced-motion: reduce) {
   .workspace [data-slot="skeleton"], .workspace [data-slot="spinner"] { animation: none; }
 }
+
+.source-picker { display: grid; gap: .9rem; padding: 0 clamp(1rem, 3.5vw, 1.65rem) 1.5rem; }
+.source-selectors { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .85rem; }
+.source-picker .picker-field { min-width: 0; }
+.source-picker code, .project-facts code { font: .82rem var(--font-geist-mono), monospace; }
+.detected-build { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .8rem; padding: .85rem; min-height: 3rem; background: #141414; border: 1px solid var(--ws-rule); border-radius: .55rem; color: var(--ws-muted); font-size: .85rem; }
+.detected-build strong { color: #eee; font-weight: 550; }
+.detected-build small { font-size: .8rem; }
+.detected-build code { background: #202020; padding: .15rem .35rem; border-radius: .25rem; color: #ddd; }
+.project-management > a { margin-right: auto; }
+@media (max-width: 590px) {
+  .source-selectors { grid-template-columns: minmax(0,1fr); }
+}

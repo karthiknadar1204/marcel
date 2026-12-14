@@ -4,7 +4,9 @@ import { backendOrigin } from "./lib/backend";
 
 const nextConfig: NextConfig = {
   async rewrites() {
-    return [{ source: "/api/auth/:path*", destination: `${backendOrigin}/api/auth/:path*` }];
+    return ["/api/auth/:path*", "/api/github/source/:path*", "/api/projects/:id/archive"].map(source => ({
+      source, destination: backendOrigin + source,
+    }));
   },
   experimental: {
     agentFeedback: true,

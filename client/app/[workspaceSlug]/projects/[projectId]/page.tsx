@@ -1,4 +1,4 @@
-import { IconArrowLeft, IconBrandGithub, IconGitBranch, IconHistory } from "@tabler/icons-react";
+import { IconArrowLeft, IconBrandGithub, IconDownload, IconGitBranch, IconHistory } from "@tabler/icons-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -45,13 +45,27 @@ async function ProjectDetails({ workspace, id, editing, existing }: DetailProps)
     {existing && <p role="status" className="repo-notice">This repository and directory were already imported. Your saved settings are unchanged.</p>}
     <dl className="workspace-panel project-facts">
       <div><dt>Git repository</dt><dd><IconBrandGithub />{project.repository}</dd></div>
-      <div><dt>Default branch</dt><dd><IconGitBranch />{project.branch}</dd></div>
+      <div><dt>Branch</dt><dd><IconGitBranch />{project.source?.branch ?? project.branch}</dd></div>
+      {project.source && <div><dt>Commit</dt><dd>
+        <a className="guide-link" href={`https://github.com/${project.repository}/commit/${project.source.sha}`} target="_blank" rel="noreferrer"><code>{project.source.sha.slice(0, 7)}</code></a>
+        {project.source.message}
+      </dd></div>}
       <div><dt>Root directory</dt><dd><code>{project.root}</code></dd></div>
+      {project.source && <>
+        <div><dt>Framework</dt><dd>{project.source.framework}</dd></div>
+        {project.source.packageManager && <div><dt>Package manager</dt><dd>{project.source.packageManager}</dd></div>}
+        {project.source.installCommand && <div><dt>Install command</dt><dd><code>{project.source.installCommand}</code></dd></div>}
+        {project.source.buildCommand && <div><dt>Build command</dt><dd><code>{project.source.buildCommand}</code></dd></div>}
+        {project.source.outputDirectory && <div><dt>Output directory</dt><dd><code>{project.source.outputDirectory}</code></dd></div>}
+      </>}
       <div><dt>Environment variables</dt><dd>{project.variables.length ? project.variables.map(({key, target}) =>
         <code key={`${key}:${target}`}>{key} · {targetLabels[target]}</code>) : "None"}</dd></div>
     </dl>
     <h2 className="section-name">Deployments</h2>
     <div className="workspace-panel deployment-empty"><IconHistory aria-hidden="true" /><div><h3>No deployments yet</h3></div></div>
-    <div className="project-management"><DeleteProject workspace={workspace} id={project.id} name={project.name} /></div>
+    <div className="project-management">
+      {project.source && <a className="guide-link" href={`/api/projects/${project.id}/archive`} download><IconDownload />Download source</a>}
+      <DeleteProject workspace={workspace} id={project.id} name={project.name} />
+    </div>
   </>;
 }

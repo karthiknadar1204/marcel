@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { variableName } from "@/lib/env-import";
 import type { Project } from "@/lib/projects";
 import type { Repository } from "@/lib/github-types";
+import { SourcePicker, useSource } from './source-picker';
 import { saveProject } from "../project-actions";
 import { EnvironmentFields, type VariableRow } from "./environment-fields";
 
@@ -25,6 +26,11 @@ export function ProjectSetup(props: SetupProps) {
   };
   const [name, setName] = useState(project?.name ?? repo.fullName.split("/")[1]);
   const [directory, setDirectory] = useState(project?.root ?? "./");
+  const selection = useSource({
+    directory, saved: project?.source ?? null, defaultBranch: repo.defaultBranch,
+    accountId: "accountId" in props ? props.accountId : props.project.githubAccountId,
+    repositoryId: "repo" in props ? props.repo.id : props.project.repositoryId,
+  });
   const [rows, setRows] = useState<VariableRow[]>(() => project?.variables.map(item => ({
     ...item, id: `${item.key}:${item.target}`, saved: true, value: "",
   })) ?? []);
@@ -50,7 +56,9 @@ export function ProjectSetup(props: SetupProps) {
     const keys = variables.flatMap(({ key, target }) => target === "both" ? [key + ":production", key + ":preview"] : [key + ":" + target]);
     if (new Set(keys).size !== keys.length) return setError("Use each variable name only once per environment.");
     const source = "repo" in props ? { githubAccountId: props.accountId, repositoryId: props.repo.id } : {};
-    const input = { ...source, name: name.trim(), root, variables };
+    if (!selection.details) return setError("Select a valid source before saving.");
+    const { branch, sha } = selection.details;
+    const input = { ...source, name: name.trim(), root, variables, revision: { branch, sha } };
     if (new Blob([JSON.stringify(input)]).size > 512 * 1024) return setError("Project settings must fit within 512 KB.");
     setError("");
     startSaving(async () => {
@@ -62,7 +70,7 @@ export function ProjectSetup(props: SetupProps) {
     <fieldset disabled={saving}>
       <div className="setup-source">
         <span className="provider-symbol"><IconBrandGithub aria-hidden="true" /></span>
-        <div className="source-details"><strong>{repo.fullName}</strong><span><IconGitBranch aria-hidden="true" />{repo.defaultBranch}<span aria-hidden="true">·</span>{repo.private ? "Private" : "Public"}</span></div>
+        <div className="source-details"><strong>{repo.fullName}</strong><span><IconGitBranch aria-hidden="true" />{selection.branch}<span aria-hidden="true">·</span>{repo.private ? "Private" : "Public"}</span></div>
         {"onChangeRepo" in props && <Button type="button" variant="outline" aria-label="Change repository" onClick={props.onChangeRepo}>Change</Button>}
       </div>
       <div className="setup-fields">
@@ -72,11 +80,12 @@ export function ProjectSetup(props: SetupProps) {
         <div className="root-input"><IconFolder aria-hidden="true" /><Input id="project-root" value={directory} maxLength={1024} required spellCheck={false} autoComplete="off" aria-describedby="root-help" onChange={event => setDirectory(event.target.value)} /></div>
         <p id="root-help">Use <code>./</code> for the repository root, or enter an app folder.</p>
       </div>
+      <SourcePicker source={selection} />
       <EnvironmentFields rows={rows} setRows={setRows} />
       {error && <p className="setup-error form-error" role="alert">{error}</p>}
       <footer className="setup-footer">
         {project ? <Link className={buttonVariants({ variant: "ghost" })} href={`/${workspace}/projects/${project.id}`}>Cancel</Link> : <span>Importing saves your project without deploying it.</span>}
-        <Button type="submit" disabled={saving}>{saving ? <><Spinner />Saving…</> : <>{project ? "Save changes" : "Import project"}<IconArrowRight aria-hidden="true" /></>}</Button>
+        <Button type="submit" disabled={saving || !selection.details}>{saving ? <><Spinner />Saving…</> : <>{project ? "Save changes" : "Import project"}<IconArrowRight aria-hidden="true" /></>}</Button>
       </footer>
     </fieldset>
   </form>;
