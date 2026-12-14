@@ -90,28 +90,54 @@ async function repositoryAccess(headers: Headers, requestedId: string | undefine
   return { ...listing, selection: { activeId: active.accountId, accounts: choices } };
 }
 
-export const githubRoutes = new Hono().get('/repositories', async c => {
+export const githubRoutes = new Hono();
+
+githubRoutes.use('*', async (c, next) => {
   c.header('Cache-Control', 'private, no-store');
-  const headers = c.req.raw.headers;
-  if (!await auth.api.getSession({ headers })) return c.json({ error: 'Sign in required' }, 401);
-  const access = await repositoryAccess(headers, c.req.query('account'));
+  if (!await auth.api.getSession({ headers: c.req.raw.headers })) return c.json({ error: 'Sign in required' }, 401);
+  await next();
+});
+
+githubRoutes.get('/repositories', async c => {
+  const access = await repositoryAccess(c.req.raw.headers, c.req.query('account'));
   return c.json(access, access.status === 'account_missing' ? 404 : 200);
 });
 
 const installationPage = z.object({
-  installations: z.array(z.object({ id: z.int().positive(), account: profile.nullable() })),
+  installations: z.array(z.object({
+    id: z.int().positive(), account: profile.nullable(), app_slug: z.string(),
+    suspended_at: z.string().nullable(), permissions: z.object({ contents: z.string().optional() }),
+  })),
 });
 
-async function installationFor(token: string, repo: Repository) {
-  const owner = repo.fullName.split('/')[0]!.toLowerCase();
+async function findInstallation(token: string, slug: string, owner: string | undefined) {
   for (let page = 1; ; page++) {
     const response = await githubRequest(`/user/installations?per_page=100&page=${page}`, token);
     const { installations } = installationPage.parse(await response.json());
-    const installation = installations.find(item => item.account?.login.toLowerCase() === owner);
-    if (installation) return verifyInstallation(token, installation.id, repo.id);
+    const installation = installations.find(item =>
+      item.app_slug === slug && !item.suspended_at && item.account &&
+      (item.permissions.contents === 'read' || item.permissions.contents === 'write') &&
+      (owner === undefined || item.account.login.toLowerCase() === owner)
+    );
+    if (installation) return installation.id;
     if (!response.headers.get('link')?.includes('rel="next"')) return null;
   }
 }
+
+githubRoutes.get('/installation', async c => {
+  const selected = await selectAccount(c.req.raw.headers, c.req.query('account'));
+  if (selected.status !== 'selected') return c.json({ status: selected.status }, 404);
+  const { token, active, slug } = selected;
+  if (!token) return c.json({ status: 'reconnect' }, 403);
+  try {
+    const installation = await findInstallation(token, slug, undefined);
+    return c.json({ accountId: active.accountId, slug, installed: installation !== null });
+  } catch (error) {
+    if (error instanceof GitHubError && error.limited) return c.json({ status: 'rate_limited' }, 429);
+    if (error instanceof GitHubError && error.status === 401) return c.json({ status: 'reconnect' }, 403);
+    return c.json({ status: 'unavailable' }, 502);
+  }
+});
 
 async function verifyInstallation(token: string, installationId: number, repositoryId: number) {
   for (let page = 1; ; page++) {
@@ -131,7 +157,9 @@ export async function resolveRepository(headers: Headers, accountId: string, rep
   try {
     const [repo] = await accessibleRepositories(token, repositoryId);
     if (!repo) return { error: 'This repository is no longer available.', status: 404 } as const;
-    const githubInstallationId = await installationFor(token, repo);
+    const owner = repo.fullName.split('/')[0]!.toLowerCase();
+    const installationId = await findInstallation(token, selected.slug, owner);
+    const githubInstallationId = installationId && await verifyInstallation(token, installationId, repo.id);
     if (repo.private && !githubInstallationId) {
       return { error: 'Grant Marcel access to this private repository on GitHub.', status: 403 } as const;
     }

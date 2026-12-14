@@ -12,6 +12,11 @@ import { installationSource } from '../src/github-source';
 const endpoint = '/api/projects';
 
 test('project endpoints require a session', async () => {
+  for (const route of ['installation', 'repositories']) {
+    const response = await app.request('/api/github/' + route);
+    expect(response.status).toBe(401);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+  }
   for (const route of ['branches', 'commits', 'detect']) {
     expect((await app.request('/api/github/source/' + route)).status).toBe(401);
   }
@@ -43,6 +48,18 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
   headers.set('content-type', 'application/json');
   guest.headers.set('content-type', 'application/json');
   try {
+    const setup = '/api/github/installation';
+    const accountSetup = setup + '?account=' + owner.githubAccountId;
+    expect((await app.request(accountSetup, { headers: guest.headers })).status).toBe(404);
+    expect((await app.request(setup + '?account=0', { headers })).status).toBe(404);
+    const installation = await app.request(setup, { headers });
+    expect(installation.status).toBe(200);
+    expect(installation.headers.get('cache-control')).toContain('no-store');
+    const accessSetup = await installation.json();
+    expect(accessSetup.accountId).toBe(owner.githubAccountId);
+    expect(accessSetup.slug).toBe(process.env.GITHUB_APP_SLUG);
+    expect(typeof accessSetup.installed).toBe('boolean');
+    if (process.env.TEST_INSTALLATION_ID) expect(accessSetup.installed).toBe(true);
     const repositories = await app.request('/api/github/repositories', { headers });
     const access = await repositories.json();
     expect(access.status).toBe('ready');
