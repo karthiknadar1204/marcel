@@ -5,18 +5,20 @@ function LoadingRegion({ label, children }: { label: string; children: ReactNode
   return <div role="status"><span className="sr-only">{label}</span><div aria-hidden="true">{children}</div></div>;
 }
 
-export function RepositoryRowsSkeleton() {
+export function RepositoryFieldsSkeleton() {
   return <LoadingRegion label="Loading GitHub repositories">
-    <div className="picker-tools"><Skeleton className="sk-owner" /><Skeleton className="sk-search" /></div>
-    <ul className="repository-list" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(row =>
-      <li key={row}><div className="sk-stack"><Skeleton className="sk-name" /><Skeleton className="sk-branch" /></div><Skeleton className="sk-button" /></li>)}</ul>
+    <div className="picker-tools">
+      <div className="picker-field picker-owner"><Skeleton className="sk-label" /><Skeleton className="sk-control" /></div>
+      <div className="picker-field"><Skeleton className="sk-label" /><Skeleton className="sk-control" /></div>
+    </div>
+    <div className="picker-footer"><Skeleton className="sk-name" /></div>
   </LoadingRegion>;
 }
 
 export function RepositoryPickerSkeleton() {
   return <section className="workspace-panel repo-panel">
     <header className="picker-heading" aria-hidden="true"><Skeleton className="sk-icon" /><h2>Import Git repository</h2><div className="picker-account"><Skeleton className="sk-account" /></div></header>
-    <RepositoryRowsSkeleton />
+    <RepositoryFieldsSkeleton />
   </section>;
 }
 

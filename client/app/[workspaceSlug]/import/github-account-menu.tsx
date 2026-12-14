@@ -10,8 +10,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import { openSocialAuth } from "@/lib/social-auth";
-import type { GitHubSelection } from "../../../../shared/github";
-import { RepositoryRowsSkeleton } from "../workspace-skeletons";
+import type { GitHubSelection } from "@/lib/github-types";
+import { RepositoryFieldsSkeleton } from "../workspace-skeletons";
 
 export function RepositoryPanel({ selection, path, children }: { selection: GitHubSelection; path: string; children: ReactNode }) {
   const router = useRouter();
@@ -60,6 +60,6 @@ export function RepositoryPanel({ selection, path, children }: { selection: GitH
       </div>
     </header>
     {error && <p role="alert" className="repo-notice">GitHub couldn’t open. Try connecting the account again.</p>}
-    {switching ? <RepositoryRowsSkeleton /> : children}
+    {switching ? <RepositoryFieldsSkeleton /> : children}
   </section>;
 }

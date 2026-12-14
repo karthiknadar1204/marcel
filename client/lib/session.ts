@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { backendOrigin } from "./backend";
 
-import type { RepositoryAccess } from "../../shared/github";
+import type { RepositoryAccess } from "@/lib/github-types";
 
 export type WorkspaceUser = { name: string; email: string; workspaceSlug: string };
 type Session = { user: WorkspaceUser };

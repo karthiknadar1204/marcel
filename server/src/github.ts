@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { auth, githubApp } from './auth';
-import type { GitHubAccount, Repository, RepositoryAccess } from '../../shared/github';
+import type { GitHubAccount, Repository, RepositoryAccess } from './github-types';
 
 class GitHubError extends Error {
   constructor(readonly status: number, readonly limited: boolean) {

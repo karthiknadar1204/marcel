@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { variableName } from "@/lib/env-import";
 import { saveProjectDraft, type ProjectDraft } from "@/lib/project-drafts";
-import type { Repository } from "../../../../shared/github";
+import type { Repository } from "@/lib/github-types";
 import { EnvironmentFields, type VariableRow } from "./environment-fields";
 
 export function ProjectSetup({ repo, draft, workspace, accountId, onChangeRepo }: { repo: Repository; accountId: string; draft: ProjectDraft | undefined; workspace: string; onChangeRepo: () => void }) {
