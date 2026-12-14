@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { auth } from './auth';
-import { branchName, linkedSource, sourceError, type GitHubSource } from './github-source';
+import { inspectSource } from './framework';
+import { directory } from './project-settings';
+import { branchName, linkedSource, sha, sourceError, type GitHubSource } from './github-source';
 
 const sourceParams = z.object({
   account: z.string().regex(/^\d{1,24}$/),
@@ -34,4 +36,11 @@ sourceRoutes.get('/commits', async c => {
   const branch = branchName.safeParse(c.req.query('branch'));
   if (!branch.success) return c.json({ error: 'Select a valid branch.' }, 400);
   return c.json(await c.get('source').commits(branch.data, c.get('page')));
+});
+
+sourceRoutes.get('/detect', async c => {
+  const params = sourceParams.extend({ branch: branchName, sha, root: directory }).safeParse(c.req.query());
+  if (!params.success) return c.json({ error: 'Select a valid directory, branch and commit.' }, 400);
+  const { branch, sha: id, root } = params.data;
+  return c.json(await inspectSource(c.get('source'), root, { branch, sha: id }));
 });

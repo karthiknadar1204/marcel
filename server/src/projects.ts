@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { auth } from './auth';
 import { db } from './config/db';
 import { projects, projectVariables } from './config/schema';
+import { inspectSource } from './framework';
+import { GitHubSource, installationSource, sourceError, type Revision } from './github-source';
 import { resolveRepository } from './github';
 import { encryptVariables, projectImport, projectSettings } from './project-settings';
 
@@ -61,7 +63,7 @@ projectRoutes.get('/', async c => {
 projectRoutes.get('/:id', async c => {
   const [project] = await db.select({
     id: projects.id, name: projects.name, root: projects.root, githubAccountId: projects.githubAccountId,
-    repositoryId: projects.repositoryId, repository: projects.repository, branch: projects.branch, private: projects.private,
+    repositoryId: projects.repositoryId, repository: projects.repository, branch: projects.branch, private: projects.private, source: projects.source,
   }).from(projects).where(owned(c.get('userId'), c.req.param('id')));
   if (!project) return c.json(missing, 404);
   const variables = await db.select(variableFields).from(projectVariables)
@@ -69,18 +71,51 @@ projectRoutes.get('/:id', async c => {
   return c.json({ ...project, variables });
 });
 
+async function projectSource(headers: Headers, accountId: string, repoId: number, root: string, revision: Revision) {
+  const access = await resolveRepository(headers, accountId, repoId);
+  if ('error' in access) throw new HTTPException(access.status, { message: access.error });
+  const { repo, githubInstallationId, token } = access;
+  const source = await inspectSource(new GitHubSource(repo.fullName, token), root, revision).catch(error => {
+    throw sourceError(error);
+  });
+  return { source, githubInstallationId, repository: repo.fullName, branch: repo.defaultBranch, private: repo.private };
+}
+
+projectRoutes.get('/:id/archive', async c => {
+  const id = c.req.param('id');
+  if (!z.uuid().safeParse(id).success) return c.json(missing, 404);
+  const [project] = await db.select({
+    githubAccountId: projects.githubAccountId, repositoryId: projects.repositoryId, source: projects.source,
+  }).from(projects).where(owned(c.get('userId'), id));
+  if (!project) return c.json(missing, 404);
+  if (!project.source) return c.json({ error: 'Select a commit from Edit setup first.' }, 409);
+  const access = await resolveRepository(c.req.raw.headers, project.githubAccountId, project.repositoryId);
+  if ('error' in access) return c.json({ error: access.error }, access.status);
+  try {
+    const { repo, githubInstallationId, token } = access;
+    const source = githubInstallationId && process.env.GITHUB_APP_PRIVATE_KEY_PATH
+      ? await installationSource(repo.fullName, repo.id, githubInstallationId)
+      : new GitHubSource(repo.fullName, token);
+    const archive = await source.archive(project.source.sha);
+    c.header('Content-Type', 'application/gzip');
+    c.header('Content-Disposition', `attachment; filename="source-${project.source.sha}.tar.gz"`);
+    c.header('X-Content-Type-Options', 'nosniff');
+    return c.body(archive);
+  } catch (error) {
+    throw sourceError(error);
+  }
+});
+
 projectRoutes.post('/', async c => {
   const input = projectImport.safeParse(await c.req.json().catch(() => null));
   if (!input.success) return c.json({ error: 'Check the project name, directory and environment variables.' }, 400);
   const { name, root, githubAccountId, repositoryId, variables } = input.data;
   const userId = c.get('userId');
-  const source = await resolveRepository(c.req.raw.headers, githubAccountId, repositoryId);
-  if ('error' in source) return c.json({ error: source.error }, source.status);
+  const source = await projectSource(c.req.raw.headers, githubAccountId, repositoryId, root, input.data.revision);
   const values = await encryptVariables(variables);
   const result = await db.transaction(async tx => {
     const [created] = await tx.insert(projects).values({
-      userId, name, root, githubAccountId, repositoryId, githubInstallationId: source.githubInstallationId,
-      repository: source.repo.fullName, branch: source.repo.defaultBranch, private: source.repo.private,
+      userId, name, root, githubAccountId, repositoryId, ...source,
     }).onConflictDoNothing().returning({ id: projects.id });
     if (!created) {
       const [existing] = await tx.select({ id: projects.id }).from(projects).where(and(
@@ -102,9 +137,14 @@ projectRoutes.put('/:id', async c => {
   if (!input.success) return c.json({ error: 'Check the project name, directory and environment variables.' }, 400);
   const { name, root, variables } = input.data;
   const id = c.req.param('id');
+  const [current] = await db.select({
+    githubAccountId: projects.githubAccountId, repositoryId: projects.repositoryId,
+  }).from(projects).where(owned(c.get('userId'), id));
+  if (!current) return c.json(missing, 404);
+  const source = await projectSource(c.req.raw.headers, current.githubAccountId, current.repositoryId, root, input.data.revision);
   const values = await encryptVariables(variables);
   const updated = await db.transaction(async tx => {
-    const [project] = await tx.update(projects).set({ name, root, updatedAt: new Date() })
+    const [project] = await tx.update(projects).set({ name, root, ...source, updatedAt: new Date() })
       .where(owned(c.get('userId'), id)).returning({ id: projects.id });
     if (!project) return null;
     const previous = await tx.delete(projectVariables).where(eq(projectVariables.projectId, id))

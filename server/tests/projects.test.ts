@@ -11,6 +11,9 @@ import { account, projects, projectVariables, session } from '../src/config/sche
 const endpoint = '/api/projects';
 
 test('project endpoints require a session', async () => {
+  for (const route of ['branches', 'commits', 'detect']) {
+    expect((await app.request('/api/github/source/' + route)).status).toBe(401);
+  }
   for (const method of ['GET', 'POST', 'PUT', 'DELETE']) {
     const path = method === 'GET' || method === 'POST' ? endpoint : `${endpoint}/${crypto.randomUUID()}`;
     const response = await app.request(path, { method });
@@ -44,15 +47,36 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     expect(access.status).toBe('ready');
     const selected = access.repositories.find((item: { fullName: string }) => item.fullName === repo);
     expect(selected).toBeDefined();
+    const existing = await db.select({ id: projects.id }).from(projects)
+      .where(and(eq(projects.userId, owner.userId), eq(projects.repositoryId, selected.id)));
+    expect(existing).toHaveLength(0);
+    const query = new URLSearchParams({ account: owner.githubAccountId, repository: selected.id, branch: selected.defaultBranch });
+    const source = (route: string) => `/api/github/source/${route}?${query}`;
+    const branches = await (await app.request(source('branches'), { headers })).json();
+    expect(branches.items).toContain(selected.defaultBranch);
+    expect((await app.request(source('branches'), { headers: guest.headers })).status).toBe(403);
+    const commits = await (await app.request(source('commits'), { headers })).json();
+    const revision = { branch: selected.defaultBranch, sha: commits.items[1].sha };
+    expect(revision.sha).toMatch(/^[a-f0-9]{40}$/);
+    query.set('sha', revision.sha);
+    query.set('root', 'missing-' + name);
+    expect((await app.request(source('detect'), { headers })).status).toBe(422);
+    query.set('root', 'client');
+    const preview = await (await app.request(source('detect'), { headers })).json();
+    expect(preview.framework).toBe('Next.js');
+    expect(preview.packageManager).toBe('bun');
+    expect(preview.buildCommand).toBe('bun run build');
+    expect(preview.outputDirectory).toBe('.next');
+    expect(preview.sha).toBe(revision.sha);
     const input = {
-      name, githubAccountId: owner.githubAccountId, repositoryId: selected.id, root: `./${name}/`,
+      name, githubAccountId: owner.githubAccountId, repositoryId: selected.id, root: `./client/`, revision,
       variables: [{ key: 'TOKEN', target: 'preview', value }, { key: 'TOKEN', target: 'production', value: 'different' }],
     };
     const post = (data: typeof input) => app.request(endpoint, { headers, method: 'POST', body: JSON.stringify(data) });
     expect((await post({ ...input, root: '../escape' })).status).toBe(400);
     expect((await post({ ...input, githubAccountId: '0' })).status).toBe(403);
     expect((await post({ ...input, variables: [input.variables[0], input.variables[0]] })).status).toBe(400);
-    const responses = await Promise.all([post(input), post({ ...input, root: name })]);
+    const responses = await Promise.all([post(input), post({ ...input, root: 'client' })]);
     expect(responses.map(r => r.status).sort()).toEqual([200, 201]);
     const [{ id }, repeated] = await Promise.all(responses.map(r => r.json()));
     expect(id).toBe(repeated.id);
@@ -61,13 +85,21 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     expect(detail.status).toBe(200);
     const project = await detail.json();
     expect(project.repository).toBe(repo);
-    expect(project.root).toBe(name);
+    expect(project.root).toBe('client');
+    expect(project.source).toEqual(preview);
+    expect((await app.request(url + '/archive', { headers: guest.headers })).status).toBe(404);
+    const archive = await app.request(url + '/archive', { headers });
+    expect(archive.status).toBe(200);
+    expect(archive.headers.get('content-disposition')).toContain(revision.sha);
+    expect(archive.headers.get('location')).toBeNull();
+    const content = new Uint8Array(await archive.arrayBuffer());
+    expect([...content.subarray(0, 2)]).toEqual([31, 139]);
     expect(project.branch).toBe(selected.defaultBranch);
     expect(project.variables).toHaveLength(2);
     expect(JSON.stringify(project)).not.toContain(value);
     const list = await (await app.request(endpoint, { headers })).json();
     expect(list.projects.filter((p: { id: string }) => p.id === id)).toHaveLength(1);
-    const update = { name, root: name, variables: project.variables };
+    const update = { name, root: 'client', revision, variables: project.variables };
     for (const method of ['GET', 'PUT', 'DELETE']) {
       const body = method === 'PUT' ? JSON.stringify(update) : undefined;
       expect((await app.request(url, { method, headers: guest.headers, body })).status).toBe(404);
@@ -75,11 +107,14 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     expect((await app.request(endpoint + '/invalid', { headers })).status).toBe(404);
     const edit = (data: typeof update) => app.request(url, { method: 'PUT', headers, body: JSON.stringify(data) });
     expect((await edit({ ...update, variables: [{ key: 'MISSING', target: 'both' }] })).status).toBe(409);
-    expect((await edit({ ...update, root: name + '/client' })).status).toBe(200);
+    expect((await edit({ ...update, root: 'server' })).status).toBe(200);
+    const changed = await (await app.request(url, { headers })).json();
+    expect(changed.source.framework).toBe('Hono');
+    expect(changed.source.buildCommand).toBeNull();
     const stored = await db.select().from(projectVariables).where(eq(projectVariables.projectId, id));
-    const preview = stored.find(row => row.target === 'preview')!;
-    expect(preview.encryptedValue).not.toContain(value);
-    expect(await symmetricDecrypt({ key: process.env.PROJECT_ENCRYPTION_KEY!, data: preview.encryptedValue })).toBe(value);
+    const savedVariable = stored.find(row => row.target === 'preview')!;
+    expect(savedVariable.encryptedValue).not.toContain(value);
+    expect(await symmetricDecrypt({ key: process.env.PROJECT_ENCRYPTION_KEY!, data: savedVariable.encryptedValue })).toBe(value);
     expect((await app.request(url, { method: 'DELETE', headers })).status).toBe(204);
     expect((await app.request(url, { headers })).status).toBe(404);
     expect(await db.select().from(projectVariables).where(eq(projectVariables.projectId, id))).toHaveLength(0);
@@ -88,4 +123,4 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     await helpers.deleteUser(other.id);
     await db.delete(session).where(eq(session.id, login.session.id));
   }
-}, 90000);
+}, 180000);

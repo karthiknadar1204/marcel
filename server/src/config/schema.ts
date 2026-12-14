@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, index, pgEnum, pgSequence, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, jsonb, pgEnum, pgSequence, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import type { ProjectRevision } from '../framework';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull();
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).defaultNow().notNull();
@@ -67,6 +68,7 @@ export const projects = pgTable('projects', {
   private: boolean('private').notNull(),
   branch: text('branch').notNull(),
   root: text('root').notNull(),
+  source: jsonb('source').$type<ProjectRevision>(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, table => [

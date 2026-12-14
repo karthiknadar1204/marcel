@@ -1,8 +1,9 @@
 import { symmetricEncrypt } from 'better-auth/crypto';
 import { z } from 'zod';
+import { revision } from './github-source';
 import { variableTarget } from './config/schema';
 
-const directory = z.string().trim().min(1).max(1024)
+export const directory = z.string().trim().min(1).max(1024)
   .refine(root => !root.startsWith('/') && !/[\\\x00-\x1f]/.test(root) && !root.split('/').includes('..'))
   .transform(root => root.split('/').filter(part => part && part !== '.').join('/') || './')
   .refine(root => !/^[a-z]:/i.test(root));
@@ -29,6 +30,7 @@ const variables = z.array(variable).max(200).refine(rows => {
 export const projectSettings = z.strictObject({
   name: z.string().trim().min(1).max(100).regex(/^[^\x00-\x1f\x7f]+$/),
   root: directory,
+  revision,
   variables,
 });
 
