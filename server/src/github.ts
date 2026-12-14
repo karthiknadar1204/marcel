@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { auth, githubApp } from './auth';
-import type { Repository, RepositoryAccess } from '../../shared/github';
+import type { GitHubAccount, Repository, RepositoryAccess } from '../../shared/github';
 
 class GitHubError extends Error {
   constructor(readonly status: number, readonly limited: boolean) {
@@ -13,19 +13,36 @@ const repositoryPage = z.array(z.object({
   id: z.int().positive(), full_name: z.string(), default_branch: z.string(), private: z.boolean(),
 }));
 
+async function githubRequest(path: string, accessToken?: string) {
+  const response = await fetch(`https://api.github.com${path}`, {
+    headers: { ...(accessToken && { Authorization: `Bearer ${accessToken}` }), Accept: 'application/vnd.github+json', 'User-Agent': 'Marcel' },
+    redirect: 'error',
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) {
+    const limited = response.status === 429 || response.headers.has('retry-after') || response.headers.get('x-ratelimit-remaining') === '0';
+    throw new GitHubError(response.status, limited);
+  }
+  return response;
+}
+
+const profile = z.object({ login: z.string().min(1) });
+
+async function githubAccount(id: string, accessToken: string | undefined): Promise<GitHubAccount> {
+  try {
+    const response = await githubRequest(`/user/${encodeURIComponent(id)}`, accessToken);
+    const { login } = profile.parse(await response.json());
+    return { id, label: `@${login}` };
+  } catch {
+    return { id, label: `GitHub account #${id}` };
+  }
+}
+
 async function accessibleRepositories(accessToken: string) {
   const repositories = new Map<number, Repository>();
   let more = true;
   for (let page = 1; more; page++) {
-    const response = await fetch(`https://api.github.com/user/repos?sort=pushed&direction=desc&per_page=100&page=${page}`, {
-      headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/vnd.github+json', 'User-Agent': 'Marcel' },
-      redirect: 'error',
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!response.ok) {
-      const limited = response.status === 429 || response.headers.has('retry-after') || response.headers.get('x-ratelimit-remaining') === '0';
-      throw new GitHubError(response.status, limited);
-    }
+    const response = await githubRequest(`/user/repos?sort=pushed&direction=desc&per_page=100&page=${page}`, accessToken);
     for (const repo of repositoryPage.parse(await response.json())) {
       repositories.set(repo.id, { id: repo.id, fullName: repo.full_name, defaultBranch: repo.default_branch, private: repo.private });
     }
@@ -34,29 +51,40 @@ async function accessibleRepositories(accessToken: string) {
   return [...repositories.values()];
 }
 
-async function repositoryAccess(headers: Headers): Promise<RepositoryAccess> {
-  if (!githubApp) return { status: 'unconfigured' };
-  const accounts = await auth.api.listUserAccounts({ headers });
-  const [account] = accounts
-    .filter(account => account.providerId === 'github')
-    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
-  if (!account) return { status: 'connect' };
-
-  const tokens = await auth.api.getAccessToken({ headers, body: { accountId: account.id } }).catch(() => null);
-  if (!tokens?.accessToken) return { status: 'reconnect' };
+async function repositoryList(token: string | undefined, slug: string) {
+  if (!token) return { status: 'reconnect' } as const;
   try {
-    const repositories = await accessibleRepositories(tokens.accessToken);
-    return { status: 'ready', installURL: `https://github.com/apps/${githubApp.slug}/installations/new`, repositories };
+    const repositories = await accessibleRepositories(token);
+    return { status: 'ready', installURL: `https://github.com/apps/${slug}/installations/new`, repositories } as const;
   } catch (error) {
-    if (error instanceof GitHubError && error.limited) return { status: 'rate_limited' };
-    if (error instanceof GitHubError && error.status === 401) return { status: 'reconnect' };
-    return { status: 'unavailable' };
+    if (error instanceof GitHubError && error.limited) return { status: 'rate_limited' } as const;
+    if (error instanceof GitHubError && error.status === 401) return { status: 'reconnect' } as const;
+    return { status: 'unavailable' } as const;
   }
+}
+
+async function repositoryAccess(headers: Headers, requestedId: string | undefined): Promise<RepositoryAccess> {
+  if (!githubApp) return { status: 'unconfigured' };
+  const accounts = (await auth.api.listUserAccounts({ headers }))
+    .filter(account => account.providerId === 'github')
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  if (!accounts.length && requestedId === undefined) return { status: 'connect' };
+  const active = requestedId === undefined ? accounts[0] : accounts.find(account => account.accountId === requestedId);
+  if (!active) return { status: 'account_missing' };
+
+  const tokens = await auth.api.getAccessToken({ headers, body: { accountId: active.id } }).catch(() => null);
+  const token = tokens?.accessToken;
+  const [choices, listing] = await Promise.all([
+    Promise.all(accounts.map(account => githubAccount(account.accountId, token))),
+    repositoryList(token, githubApp.slug),
+  ]);
+  return { ...listing, selection: { activeId: active.accountId, accounts: choices } };
 }
 
 export const githubRoutes = new Hono().get('/repositories', async c => {
   c.header('Cache-Control', 'private, no-store');
   const headers = c.req.raw.headers;
   if (!await auth.api.getSession({ headers })) return c.json({ error: 'Sign in required' }, 401);
-  return c.json(await repositoryAccess(headers));
+  const access = await repositoryAccess(headers, c.req.query('account'));
+  return c.json(access, access.status === 'account_missing' ? 404 : 200);
 });

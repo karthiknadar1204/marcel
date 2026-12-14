@@ -6,6 +6,7 @@ export type ProjectDraft = {
   id: string;
   name: string;
   root: string;
+  githubAccountId?: string;
   repositoryId: number;
   repository: string;
   branch: string;
@@ -33,6 +34,7 @@ function parseDrafts(raw: string | null): ProjectDraft[] {
     if (!Array.isArray(drafts)) return [];
     return drafts.filter((item): item is ProjectDraft => item && typeof item.id === "string"
       && typeof item.name === "string" && typeof item.root === "string" && Number.isSafeInteger(item.repositoryId)
+      && (item.githubAccountId === undefined || typeof item.githubAccountId === "string")
       && typeof item.repository === "string" && typeof item.branch === "string"
       && Array.isArray(item.variableNames) && item.variableNames.every((key: unknown) => typeof key === "string"));
   } catch {

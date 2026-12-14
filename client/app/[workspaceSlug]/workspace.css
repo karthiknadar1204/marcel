@@ -163,7 +163,7 @@
   .workspace-titlebar { display: grid; gap: 0; padding-bottom: .3rem; }
 }
 
-.picker-account { margin-left: auto; text-align: end; }
+.picker-account { margin-left: auto; min-width: 0; max-width: 100%; text-align: end; }
 .picker-account button { min-height: 38px; }
 .picker-account [role="alert"] { font-size: .8rem; margin-top: .4rem; }
 .repo-owner { color: var(--ws-muted); font-weight: 400; }
@@ -235,4 +235,34 @@
   .env-row > :nth-child(2) { grid-column: 1; grid-row: 2; }
   .env-row > button { grid-column: 2; grid-row: 1 / 3; }
   .draft-facts > div { grid-template-columns: 1fr; }
+}
+
+.github-account-menu { width: max-content; min-width: min(15.5rem, 85vw); max-width: 90vw; border: 1px solid #353535; background: #171717; color: #ededed; --accent: #292929; --accent-foreground: #fff; }
+.github-account-menu [role^="menuitem"] { min-height: 38px; padding-inline: .65rem; cursor: pointer; }
+.github-account-menu [role="menuitemradio"] { padding-right: 2rem; }
+.github-account-menu [data-slot="dropdown-menu-label"] { padding: .5rem .65rem; color: #a1a1a1; }
+.github-account-menu [data-highlighted] { background: var(--accent); }
+.picker-account [data-slot="dropdown-menu-trigger"] { max-width: 100%; }
+.picker-account button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace [data-slot="skeleton"] { background: #252525; }
+.workspace .sk-stack { display: grid; min-width: 0; flex: 1; gap: .5rem; }
+.sk-name { width: min(12rem, 85%); height: .88rem; }
+.sk-label { width: 5.5rem; height: .8rem; }
+.sk-title { width: min(16rem, 70%); height: 2.3rem; }
+.sk-branch { width: 3.25rem; height: .7rem; }
+.sk-icon { width: 2.15rem; height: 2.15rem; flex-shrink: 0; }
+.sk-owner, .sk-search, .sk-button, .sk-action, .sk-account, .sk-input { height: 2.5rem; }
+.sk-owner { width: 7.5rem; }
+.sk-search { flex: 1 1 12rem; }
+.sk-button { width: 4.2rem; }
+.sk-action { width: min(9.5rem, 40%); }
+.sk-account { width: 9.5rem; max-width: 100%; }
+.sk-input { width: 100%; margin-bottom: .8rem; }
+.sk-section { display: flex; align-items: center; min-height: 4rem; }
+.sk-project { display: flex; align-items: center; gap: .75rem; padding: 1.2rem; }
+.sk-connection { height: .8rem; width: 4.2rem; }
+.repository-list li:nth-child(3n+2) .sk-name { width: min(9rem, 70%); }
+.repository-list li:nth-child(3n) .sk-name { width: min(14rem, 90%); }
+@media (prefers-reduced-motion: reduce) {
+  .workspace [data-slot="skeleton"], .workspace [data-slot="spinner"] { animation: none; }
 }

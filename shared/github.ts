@@ -5,6 +5,10 @@ export type Repository = {
   private: boolean;
 };
 
+export type GitHubAccount = { id: string; label: string };
+export type GitHubSelection = { activeId: string; accounts: GitHubAccount[] };
+
 export type RepositoryAccess =
-  | { status: "unconfigured" | "connect" | "reconnect" | "unavailable" | "rate_limited" }
-  | { status: "ready"; installURL: string; repositories: Repository[] };
+  | { status: "unconfigured" | "connect" | "account_missing" }
+  | { status: "unavailable" | "rate_limited" | "reconnect"; selection?: GitHubSelection }
+  | { status: "ready"; installURL: string; repositories: Repository[]; selection: GitHubSelection };

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { getLinkedProviders, requireWorkspaceUser } from "@/lib/session";
+import { ConnectionSkeleton } from "./workspace-skeletons";
 import { WorkspaceProjects } from "./project-drafts";
 import { Workspace } from "./workspace";
 
@@ -54,12 +55,12 @@ export default async function Overview({ params }: PageProps<"/[workspaceSlug]">
               <li>
                 <span className="provider-symbol"><Image src="/google.svg" width={18} height={18} alt="" /></span>
                 <div><h3>Google</h3><p>Account sign-in</p></div>
-                <Suspense fallback={<span className="connection-state">Checking…</span>}><ProviderConnection provider="google" /></Suspense>
+                <Suspense fallback={<ConnectionSkeleton />}><ProviderConnection provider="google" /></Suspense>
               </li>
               <li>
                 <span className="provider-symbol"><IconBrandGithub aria-hidden="true" /></span>
                 <div><h3>GitHub</h3><p><Link href={`/${user.workspaceSlug}/import`}>Repository access</Link></p></div>
-                <Suspense fallback={<span className="connection-state">Checking…</span>}><ProviderConnection provider="github" /></Suspense>
+                <Suspense fallback={<ConnectionSkeleton />}><ProviderConnection provider="github" /></Suspense>
               </li>
             </ul>
           </section>

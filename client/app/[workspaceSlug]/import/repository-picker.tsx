@@ -1,17 +1,20 @@
 "use client";
 
-import { IconBrandGithub, IconSwitchHorizontal, IconExternalLink, IconGitBranch, IconLock, IconSearch } from "@tabler/icons-react";
+import { IconBrandGithub, IconExternalLink, IconGitBranch, IconLock, IconSearch } from "@tabler/icons-react";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { RepositoryPanel } from "./github-account-menu";
+import { ProjectSetupSkeleton } from "../workspace-skeletons";
+import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ProjectSetup } from "./project-setup";
 import { Input } from "@/components/ui/input";
 import { useProjectDrafts } from "@/lib/project-drafts";
 import { openSocialAuth } from "@/lib/social-auth";
-import type { Repository } from "../../../../shared/github";
+import type { GitHubSelection, Repository } from "../../../../shared/github";
 
-export function ConnectGitHub({ path, mode }: { path: string; mode: "connect" | "reconnect" | "switch" }) {
+export function ConnectGitHub({ path, mode }: { path: string; mode: "connect" | "reconnect" }) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   async function connect() {
@@ -25,8 +28,8 @@ export function ConnectGitHub({ path, mode }: { path: string; mode: "connect" | 
     }
   }
   return <>
-    <Button type="button" variant={mode === "switch" ? "outline" : "default"} onClick={connect} disabled={pending}>{mode === "switch" ? <IconSwitchHorizontal aria-hidden="true" /> : <IconBrandGithub aria-hidden="true" />}
-      {pending ? "Opening GitHub…" : mode === "switch" ? "Switch GitHub account" : mode === "reconnect" ? "Reconnect GitHub" : "Connect GitHub"}
+    <Button type="button" onClick={connect} disabled={pending}>{pending ? <Spinner aria-hidden="true" /> : <IconBrandGithub aria-hidden="true" />}
+      {mode === "reconnect" ? "Reconnect GitHub" : "Connect GitHub"}
     </Button>
     {failed && <p role="alert">GitHub could not open. Refresh the page and try again.</p>}
   </>;
@@ -34,8 +37,9 @@ export function ConnectGitHub({ path, mode }: { path: string; mode: "connect" | 
 
 const pageSize = 10;
 
-export function RepositoryPicker({ repositories, workspace, installURL }: { repositories: Repository[]; workspace: string; installURL: string }) {
+export function RepositoryPicker({ repositories, workspace, installURL, selection }: { repositories: Repository[]; workspace: string; installURL: string; selection: GitHubSelection }) {
   const path = `/${workspace}/import`;
+  const accountPath = `${path}?account=${encodeURIComponent(selection.activeId)}`;
   const [owner, setOwner] = useState("");
   const owners = [...new Set(repositories.map(repo => repo.fullName.split("/")[0]))].sort();
   const params = useSearchParams();
@@ -48,15 +52,11 @@ export function RepositoryPicker({ repositories, workspace, installURL }: { repo
   const filtered = repositories.filter(repo => (!owner || repo.fullName.split("/")[0] === owner) &&
     repo.fullName.toLowerCase().includes(query.trim().toLowerCase()));
 
-  if (selected && draftId && !drafts) return <p role="status" className="repo-notice">Opening draft…</p>;
+  if (selected && draftId && !drafts) return <ProjectSetupSkeleton />;
   const draft = drafts?.find(item => item.id === draftId && item.repositoryId === selected?.id);
-  if (selected) return <ProjectSetup key={draft?.id ?? selected.id} draft={draft} repo={selected} workspace={workspace} onChangeRepo={() => window.history.pushState(null, "", path)} />;
+  if (selected) return <ProjectSetup key={draft?.id ?? selected.id} draft={draft} repo={selected} workspace={workspace} accountId={selection.activeId} onChangeRepo={() => window.history.pushState(null, "", accountPath)} />;
 
-  return <section className="workspace-panel repo-panel" aria-label="GitHub repository selection">
-    <header className="picker-heading">
-      <span className="provider-symbol"><IconBrandGithub aria-hidden="true" /></span><h2>Import Git repository</h2>
-      <div className="picker-account"><ConnectGitHub path={path} mode="switch" /></div>
-    </header>
+  return <RepositoryPanel path={path} selection={selection}>
     {selectedId && <p role="status" className="repo-notice">This repository is unavailable. Choose another repository.</p>}
     {repositories.length > 0 && <div className="picker-tools">
       {owners.length > 1 && <NativeSelect aria-label="Repository owner" value={owner} onChange={event => { setOwner(event.target.value); setLimit(pageSize); }}>
@@ -74,11 +74,11 @@ export function RepositoryPicker({ repositories, workspace, installURL }: { repo
           <strong><span className="repo-owner">{repo.fullName.split("/")[0]}/</span>{repo.fullName.split("/")[1]} {repo.private && <IconLock aria-label="Private repository" />}</strong>
           <span><IconGitBranch aria-hidden="true" />{repo.defaultBranch}</span>
         </div>
-        <Button variant="outline" aria-label={`Select ${repo.fullName}`} onClick={() => window.history.pushState(null, "", `${path}?repository=${repo.id}`)}>Select</Button>
+        <Button variant="outline" aria-label={`Select ${repo.fullName}`} onClick={() => window.history.pushState(null, "", `${accountPath}&repository=${repo.id}`)}>Select</Button>
       </li>)}
     </ul>
     {filtered.length > limit && <div className="repo-more"><Button variant="ghost" onClick={() => setLimit(limit + pageSize)}>Show more repositories</Button></div>}
     {!filtered.length && <p role="status" className="repo-no-results">{repositories.length ? "No repositories match your search." : "No repositories are available for this GitHub account."}</p>}
     <footer className="picker-footer"><span>Missing a repository?</span><a className="guide-link" href={installURL}>Manage GitHub access <IconExternalLink aria-hidden="true" /></a></footer>
-  </section>;
+  </RepositoryPanel>;
 }

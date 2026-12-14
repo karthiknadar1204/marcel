@@ -3,6 +3,7 @@
 import { IconArrowRight, IconBrandGithub, IconFolder, IconGitBranch } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { variableName } from "@/lib/env-import";
@@ -10,7 +11,7 @@ import { saveProjectDraft, type ProjectDraft } from "@/lib/project-drafts";
 import type { Repository } from "../../../../shared/github";
 import { EnvironmentFields, type VariableRow } from "./environment-fields";
 
-export function ProjectSetup({ repo, draft, workspace, onChangeRepo }: { repo: Repository; draft: ProjectDraft | undefined; workspace: string; onChangeRepo: () => void }) {
+export function ProjectSetup({ repo, draft, workspace, accountId, onChangeRepo }: { repo: Repository; accountId: string; draft: ProjectDraft | undefined; workspace: string; onChangeRepo: () => void }) {
   const router = useRouter();
   const [name, setName] = useState(draft?.name ?? repo.fullName.split("/")[1]);
   const [directory, setDirectory] = useState(draft?.root ?? "./");
@@ -32,7 +33,7 @@ export function ProjectSetup({ repo, draft, workspace, onChangeRepo }: { repo: R
     try {
       const draftId = saveProjectDraft(workspace, {
         name: name.trim(), root: root.split("/").filter(part => part && part !== ".").join("/") || "./",
-        repositoryId: repo.id, repository: repo.fullName, branch: repo.defaultBranch, variableNames: keys,
+        githubAccountId: accountId, repositoryId: repo.id, repository: repo.fullName, branch: repo.defaultBranch, variableNames: keys,
       }, draft?.id);
       setSaving(true);
       router.push(`/${workspace}/projects/${draftId}`);
@@ -56,6 +57,6 @@ export function ProjectSetup({ repo, draft, workspace, onChangeRepo }: { repo: R
     </div>
     <EnvironmentFields rows={rows} setRows={setRows} />
     {error && <p className="setup-error form-error" role="alert">{error}</p>}
-    <footer className="setup-footer"><span>Drafts are saved in this tab.</span><Button type="submit" disabled={saving}>{saving ? "Opening draft…" : draft ? "Save changes" : "Save project draft"}<IconArrowRight aria-hidden="true" /></Button></footer>
+    <footer className="setup-footer"><span>Drafts are saved in this tab.</span><Button type="submit" disabled={saving}>{draft ? "Save changes" : "Save project draft"}{saving ? <Spinner aria-label="Saving draft" /> : <IconArrowRight aria-hidden="true" />}</Button></footer>
   </form>;
 }

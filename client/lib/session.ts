@@ -11,12 +11,14 @@ type LoginPath = "/login" | "/login?next=import";
 
 const workspaceSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{4,}$/;
 
-async function sessionRequest(path: "/api/auth/get-session" | "/api/auth/list-accounts" | "/api/github/repositories") {
+async function sessionRequest(path: "/api/auth/get-session" | "/api/auth/list-accounts" | "/api/github/repositories", query?: URLSearchParams) {
   const cookieStore = await cookies();
   const token = cookieStore.get("__Secure-marcel.session_token") ?? cookieStore.get("marcel.session_token");
   if (!token) return null;
 
-  return fetch(new URL(path, backendOrigin), {
+  const url = new URL(path, backendOrigin);
+  if (query) url.search = query.toString();
+  return fetch(url, {
     headers: { cookie: `${token.name}=${encodeURIComponent(token.value)}` },
     cache: "no-store",
   });
@@ -57,9 +59,10 @@ export async function getLinkedProviders(): Promise<string[] | null> {
   }
 }
 
-export async function getRepositoryAccess(): Promise<RepositoryAccess> {
-  const response = await sessionRequest("/api/github/repositories").catch(() => undefined);
+export async function getRepositoryAccess(account: string | undefined): Promise<RepositoryAccess> {
+  const response = await sessionRequest("/api/github/repositories", account === undefined ? undefined : new URLSearchParams({ account })).catch(() => undefined);
   if (response === null || response?.status === 401) redirect("/login?next=import");
+  if (response?.status === 404) return { status: "account_missing" };
   if (!response?.ok) return { status: "unavailable" };
   return response.json();
 }
