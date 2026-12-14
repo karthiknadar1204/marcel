@@ -11,11 +11,12 @@ import "../auth.css";
 export const metadata: Metadata = { title: "Sign in | Marcel" };
 
 async function LoginOptions({ searchParams }: PageProps<"/login">) {
-  if (await getSession()) redirect("/dashboard");
-  const { error } = await searchParams;
+  const [session, { error, next }] = await Promise.all([getSession(), searchParams]);
+  const suffix = next === "import" ? "/import" : "";
+  if (session) redirect(`/${session.user.workspaceSlug}${suffix}`);
   const message = error === "access_denied" ? "Sign-in was canceled. You can try again." :
     error ? "Sign-in didn’t finish. Please try again." : null;
-  return <ProviderButtons initialError={message} />;
+  return <ProviderButtons initialError={message} callbackURL={`/dashboard${suffix}`} />;
 }
 
 export default function Login(props: PageProps<"/login">) {

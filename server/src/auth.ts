@@ -23,6 +23,7 @@ export const auth = betterAuth({
       prompt: 'select_account',
     },
   },
+  user: { additionalFields: { workspaceSlug: { type: 'string', input: false, required: false } } },
   account: { encryptOAuthTokens: true, accountLinking: { enabled: false } },
   session: { disableSessionRefresh: true },
   advanced: { cookiePrefix: 'marcel' },

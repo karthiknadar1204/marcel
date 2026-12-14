@@ -5,7 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
-import { getLinkedProviders } from "@/lib/session";
+import { getLinkedProviders, requireWorkspaceUser } from "@/lib/session";
+import { Workspace } from "./workspace";
 
 async function GoogleConnection() {
   const providers = await getLinkedProviders();
@@ -15,9 +16,10 @@ async function GoogleConnection() {
     : <span className="connection-state">Not connected</span>;
 }
 
-export default function Overview() {
+export default async function Overview({ params }: PageProps<"/[workspaceSlug]">) {
+  const user = await requireWorkspaceUser((await params).workspaceSlug, "/login");
   return (
-    <>
+    <Workspace user={user}>
       <div className="workspace-titlebar">
         <h1>Workspace overview</h1>
         <Link className="guide-link" href="/#workflow"><IconBook2 aria-hidden="true" /> Deployment guide</Link>
@@ -36,7 +38,7 @@ export default function Overview() {
             <div className="first-project-copy">
               <h3>Start your first project</h3>
               <p>Choose a Git repository to bring your code into Marcel.</p>
-              <Link className={buttonVariants({ className: "import-action" })} href="/dashboard/import">
+              <Link className={buttonVariants({ className: "import-action" })} href={`/${user.workspaceSlug}/import`}>
                 Import project <IconArrowRight aria-hidden="true" />
               </Link>
             </div>
@@ -67,6 +69,6 @@ export default function Overview() {
           </section>
         </div>
       </div>
-    </>
+    </Workspace>
   );
 }

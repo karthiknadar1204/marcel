@@ -1,0 +1,112 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "314ad96e-c277-4c77-81e6-1e85a28f6417",
+  "prevIds": [
+    "123f59e7-aa87-4bc6-9e51-51115cc9b1ca"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_sequence",
+      "statementTarget": [
+        "sequence",
+        "public",
+        "workspace_suffix"
+      ],
+      "writes": [
+        "s|seq|public.workspace_suffix",
+        "n|seq|public.workspace_suffix",
+        "e|seq|public.workspace_suffix",
+        "n|rel|public.workspace_suffix"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "users",
+        "workspace_slug"
+      ],
+      "writes": [
+        "s|col|public.users.workspace_slug",
+        "n|col|public.users.workspace_slug",
+        "e|col|public.users.workspace_slug"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "users"
+      ],
+      "writes": [
+        "s|uq|public.users.users_workspace_slug_key",
+        "n|uq|public.users.users_workspace_slug_key",
+        "e|uq|public.users.users_workspace_slug_key",
+        "n|con|public.users.users_workspace_slug_key",
+        "n|rel|public.users_workspace_slug_key"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.users.workspace_slug"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "workspace_slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "users_workspace_slug_key",
+        "nameExplicit": false,
+        "columns": [
+          "workspace_slug"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "workspace_suffix",
+        "incrementBy": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "startWith": "1000",
+        "cacheSize": 1,
+        "cycle": false,
+        "entityType": "sequences"
+      }
+    }
+  ]
+}

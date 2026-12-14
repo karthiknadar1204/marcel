@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
-export function ProviderButtons({ initialError }: { initialError: string | null }) {
+export function ProviderButtons({ initialError, callbackURL }: { initialError: string | null; callbackURL: "/dashboard" | "/dashboard/import" }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(initialError);
 
@@ -18,8 +18,8 @@ export function ProviderButtons({ initialError }: { initialError: string | null 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           provider: "google",
-          callbackURL: "/dashboard",
-          errorCallbackURL: "/login",
+          callbackURL,
+          errorCallbackURL: callbackURL === "/dashboard/import" ? "/login?next=import" : "/login",
           disableRedirect: true,
         }),
       });

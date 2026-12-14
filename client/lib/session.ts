@@ -1,8 +1,13 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { backendOrigin } from "./backend";
 
-type Session = { user: { name: string; email: string } };
+export type WorkspaceUser = { name: string; email: string; workspaceSlug: string };
+type Session = { user: WorkspaceUser };
+type LoginPath = "/login" | "/login?next=import";
+
+const workspaceSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{4,}$/;
 
 async function authRequest(endpoint: "get-session" | "list-accounts") {
   const cookieStore = await cookies();
@@ -19,7 +24,24 @@ export async function getSession(): Promise<Session | null> {
   const response = await authRequest("get-session");
   if (!response) return null;
   if (!response.ok) throw new Error("Unable to read the Marcel session");
-  return response.json();
+  const session: Session | null = await response.json();
+  if (session && !workspaceSlugPattern.test(session.user.workspaceSlug)) {
+    throw new Error("Invalid workspace address in the Marcel session");
+  }
+  return session;
+}
+
+export async function requireUser(loginPath: LoginPath) {
+  const session = await getSession();
+  if (!session) redirect(loginPath);
+  return session.user;
+}
+
+export async function requireWorkspaceUser(slug: string, loginPath: LoginPath) {
+  if (!workspaceSlugPattern.test(slug)) notFound();
+  const user = await requireUser(loginPath);
+  if (slug !== user.workspaceSlug) notFound();
+  return user;
 }
 
 export async function getLinkedProviders(): Promise<string[] | null> {
