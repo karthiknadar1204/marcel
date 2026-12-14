@@ -34,6 +34,8 @@ export function ProjectSetup(props: SetupProps) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
+    const paste = new FormData(event.currentTarget).get("pendingVariables");
+    if (typeof paste === "string" && paste.trim()) return setError("Import or clear your pasted variables before saving.");
     const root = directory.trim();
     if (!name.trim()) return setError("Enter a project name.");
     if (!root || root.startsWith("/") || root.includes("\\") || /^[A-Za-z]:/.test(root) || root.split("/").includes("..")) {
@@ -42,13 +44,17 @@ export function ProjectSetup(props: SetupProps) {
     const variables = rows.filter(row => row.key || row.value).map(row => ({
       key: row.key.trim(), target: row.target, value: row.saved && !row.value ? undefined : row.value,
     }));
+    if (variables.length > 200) return setError("A project can have up to 200 environment variables.");
+    if (variables.some(row => (row.value?.length ?? 0) > 65536)) return setError("Each variable value must be 65,536 characters or fewer.");
     if (variables.some(row => !variableName.test(row.key))) return setError("Each variable needs a valid name, such as API_URL.");
     const keys = variables.flatMap(({ key, target }) => target === "both" ? [key + ":production", key + ":preview"] : [key + ":" + target]);
     if (new Set(keys).size !== keys.length) return setError("Use each variable name only once per environment.");
     const source = "repo" in props ? { githubAccountId: props.accountId, repositoryId: props.repo.id } : {};
+    const input = { ...source, name: name.trim(), root, variables };
+    if (new Blob([JSON.stringify(input)]).size > 512 * 1024) return setError("Project settings must fit within 512 KB.");
     setError("");
     startSaving(async () => {
-      setError(await saveProject(workspace, project?.id ?? null, { ...source, name: name.trim(), root, variables }));
+      setError(await saveProject(workspace, project?.id ?? null, input));
     });
   }
 

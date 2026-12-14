@@ -23,7 +23,7 @@ export function DeleteProject({ workspace, id, name }: { workspace: string; id: 
         <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
         <AlertDialogAction variant="destructive" disabled={pending} onClick={() => {
           startDelete(async () => setError(await deleteProject(workspace, id)));
-        }}>{pending ? "Deleting…" : "Delete project"}</AlertDialogAction>
+        }}>{pending ? "Deleting…" : "Delete permanently"}</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>;

@@ -22,6 +22,7 @@ export function EnvironmentFields({ rows, setRows }: { rows: VariableRow[]; setR
 
   function importText(source: string) {
     try {
+      if (new Blob([source]).size > 512 * 1024) throw new Error("Choose an environment file smaller than 512 KB.");
       const imported = parseEnv(source);
       for (const key of imported.keys()) {
         if (rows.filter(row => row.key === key).length > 1) {
@@ -58,12 +59,13 @@ export function EnvironmentFields({ rows, setRows }: { rows: VariableRow[]; setR
           const file = event.target.files?.[0];
           event.target.value = "";
           if (!file) return;
+          if (file.size > 512 * 1024) return setError("Choose an environment file smaller than 512 KB.");
           try { importText(await file.text()); }
           catch { setError("This file could not be read. Choose it again."); }
         }} />
       </div>
       {paste !== null && <div className="env-paste"><label htmlFor="env-paste">Paste KEY=value pairs</label>
-        <Textarea id="env-paste" autoComplete="off" spellCheck={false} value={paste} placeholder={"API_URL=https://example.com\nLOG_LEVEL=info"} onChange={event => setPaste(event.target.value)} />
+        <Textarea id="env-paste" name="pendingVariables" autoComplete="off" spellCheck={false} value={paste} placeholder={"API_URL=https://example.com\nLOG_LEVEL=info"} onChange={event => setPaste(event.target.value)} />
         <Button type="button" variant="outline" onClick={() => importText(paste)}>Import variables</Button>
       </div>}
       {error && <p role="alert" className="setup-error">{error}</p>}
@@ -86,7 +88,7 @@ export function EnvironmentFields({ rows, setRows }: { rows: VariableRow[]; setR
         <Button type="button" variant="ghost" onClick={() => setRows(current => [...current, { id: crypto.randomUUID(), key: "", value: "", target: "both" }])}><IconPlus />Add variable</Button>
         {rows.length > 0 && <Button type="button" variant="ghost" aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <IconEyeOff /> : <IconEye />}{visible ? "Hide values" : "Show values"}</Button>}
       </div>
-      <p className="env-note">Values are encrypted when saved. Both applies to production and preview.
+      <p className="env-note">Marcel encrypts values when you save. Select “Both” to use a variable in production and preview.
         {rows.some(row => row.saved) && " Leave a saved value blank to keep it, or enter a replacement."}</p>
     </div>
   </details>;
