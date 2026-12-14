@@ -1,0 +1,266 @@
+.landing {
+  --canvas: #090909;
+  --light: #f4f4f2;
+  background: var(--canvas);
+}
+
+.landing-width {
+  width: min(81rem, calc(100% - 2 * clamp(1.25rem, 5vw, 5rem)));
+  margin-inline: auto;
+}
+
+.skip-to-main {
+  position: absolute;
+  z-index: 2;
+  inset: .75rem auto auto 1rem;
+  padding: .6rem 1rem;
+  background: white;
+  color: black;
+  transform: translateY(-180%);
+}
+.skip-to-main:focus { transform: none; }
+
+.masthead { border-bottom: 1px solid #262626; }
+.masthead-inner, .footer-inner { display: flex; align-items: center; justify-content: space-between; }
+.masthead-inner { min-height: 4.25rem; }
+.masthead nav, .masthead nav a, .footer-inner > a:last-child {
+  display: flex;
+  align-items: center;
+}
+.masthead nav { gap: clamp(1.25rem, 2.4vw, 2.25rem); }
+.masthead nav a, .footer-inner > a:last-child {
+  gap: .3rem;
+  min-height: 44px;
+  font-size: .875rem;
+}
+.masthead nav a { color: #b8b8b8; }
+.masthead nav a:hover, .masthead nav a:focus-visible { color: white; }
+.masthead nav svg, .footer-inner > a:last-child svg { width: .9rem; height: .9rem; }
+.masthead .header-sign-in {
+  padding-inline: 1.1rem;
+  border: 1px solid #444;
+  border-radius: 6px;
+  background: #171717;
+  color: white;
+}
+.masthead .header-sign-in:hover { background: #292929; }
+
+.launch {
+  overflow: clip;
+  padding-top: clamp(3.2rem, 6vw, 6.4rem);
+  text-align: center;
+}
+.launch-intro { position: relative; z-index: 1; padding-inline: 1rem; }
+.launch h1, .workflow-intro h2 {
+  margin: 0;
+  font-weight: 520;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+.launch h1 {
+  color: #fafafa;
+  font-size: clamp(3.4rem, 6.5vw, 6.6rem);
+  line-height: 1.02;
+}
+.launch h1 span { display: inline-block; }
+.launch-intro > p {
+  max-width: 37rem;
+  margin: 1.25rem auto 0;
+  color: #b5b5b5;
+  font-size: clamp(1rem, 1.35vw, 1.2rem);
+  line-height: 1.55;
+  text-wrap: balance;
+}
+.launch-actions { display: flex; justify-content: center; gap: .65rem; margin-top: 1.55rem; }
+.launch-actions a {
+  min-height: 46px;
+  padding-inline: 1.22rem;
+  gap: .75rem;
+  border-radius: 99px;
+  font-size: .915rem;
+}
+.launch-actions svg { width: 1rem; height: 1rem; stroke-width: 1.65; }
+.launch .landing-primary { background: #f4f4f2; color: #131313; }
+.launch .landing-primary:hover { background: #dcdcdc; }
+.launch .landing-secondary { background: transparent; border-color: #3c3c3c; color: #ededed; }
+.launch .landing-secondary:hover { background: #202020; border-color: #606060; }
+
+.signal-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  background: var(--canvas);
+  width: min(100%, 73rem);
+  margin: .7rem auto 1rem;
+  height: clamp(20rem, 31vw, 28.5rem);
+}
+.sculpture {
+  display: block;
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  mix-blend-mode: lighten;
+  mask-image: radial-gradient(ellipse 70% 69% at center, black 57%, transparent 96%);
+}
+.signal {
+  position: absolute;
+  top: 52%;
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  color: #aaa;
+  font-size: .78rem;
+  white-space: nowrap;
+}
+.signal-in { left: 5%; font-family: ui-monospace, monospace; }
+.signal-out { right: 5%; }
+.signal svg { width: 1.12rem; height: 1.12rem; stroke-width: 1.4; }
+.signal::after {
+  content: "";
+  position: absolute;
+  width: clamp(2rem, 6vw, 6rem);
+  height: 1px;
+  background: #474747;
+}
+.signal-in::after { left: calc(100% + .8rem); }
+.signal-out::after { right: calc(100% + .8rem); }
+
+.workflow-section {
+  background: var(--light);
+  color: #171717;
+  scroll-margin-top: 1rem;
+}
+.workflow-layout {
+  display: grid;
+  grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
+  align-items: center;
+  gap: clamp(2rem, 7vw, 8rem);
+  padding-block: clamp(3.4rem, 6vw, 6rem);
+}
+.workflow-intro h2 { font-size: clamp(2.9rem, 4.9vw, 4.65rem); line-height: 1; }
+.workflow-intro > p {
+  margin-top: 1.2rem;
+  max-width: 19rem;
+  color: #545454;
+  font-size: 1.035rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.example {
+  min-width: 0;
+  gap: 0;
+  color-scheme: dark;
+  color: #f4f4f2;
+  background: #151515;
+  border: 1px solid #363636;
+  border-radius: 12px;
+  overflow: clip;
+}
+.example-bar, .repo-line, .panel-heading, .commit-line, .release-line, .branch-tag, .terminal-lines code {
+  display: flex;
+  align-items: center;
+}
+.example-bar {
+  justify-content: space-between;
+  gap: .75rem;
+  min-height: 3rem;
+  padding-inline: clamp(1rem, 2.6vw, 2rem);
+  border-bottom: 1px solid #343434;
+  font-size: .82rem;
+  font-weight: 540;
+}
+.example-project, .example code, .release-url { font-family: ui-monospace, monospace; }
+.example-project { color: #aaa; font-size: .76rem; }
+.example .stage-list {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  gap: .2rem;
+  padding: .45rem clamp(.6rem, 2vw, 1.55rem) 0;
+  background: transparent;
+  border-bottom: 1px solid #343434;
+  border-radius: 0;
+}
+.example .stage-trigger {
+  flex: 0 1 auto;
+  height: 44px;
+  padding: 0 .85rem;
+  gap: .45rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #a7a7a7;
+  box-shadow: none;
+}
+.example .stage-trigger:hover { color: white; background: #202020; }
+.example .stage-trigger[data-active] {
+  background: transparent;
+  color: white;
+  box-shadow: inset 0 -2px white;
+}
+.example .stage-trigger:focus-visible, .example .stage-panel:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -4px;
+}
+.example .stage-panel {
+  min-height: 11.1rem;
+  padding: 1.6rem clamp(1rem, 2.6vw, 2rem);
+}
+.panel-heading { gap: .5rem; color: #bdbdbd; }
+.panel-heading h3 { font-size: .875rem; font-weight: 450; }
+.panel-heading svg, .commit-line svg, .release-line svg { width: 17px; height: 17px; stroke-width: 1.5; }
+.repo-line { gap: .85rem; margin-block: 1.1rem .9rem; font-size: 1.55rem; letter-spacing: -.035em; }
+.slash { color: #747474; }
+.branch-tag { gap: .25rem; border: 1px solid #444; border-radius: 5px; padding: .18rem .4rem; font-size: .74rem; letter-spacing: 0; }
+.branch-tag svg { width: .85rem; height: .85rem; }
+.commit-line, .release-line { flex-wrap: wrap; gap: .52rem; color: #b4b4b4; font-size: .83rem; }
+.commit-line code, .release-line code { color: #eee; font-size: .76rem; }
+.terminal-lines { display: grid; gap: .33rem; margin-top: 1rem; }
+.terminal-lines code { gap: .5rem; font-size: .83rem; color: #c6c6c6; }
+.terminal-lines code:first-child { color: white; }
+.terminal-lines svg { width: .9rem; height: .9rem; }
+.release-url { margin-block: 1rem .85rem; font-size: 1.35rem; letter-spacing: -.035em; }
+.release-url span { color: #a5a5a5; }
+
+.landing-footer { background: var(--light); border-top: 1px solid #cececc; color: #191919; }
+.footer-inner { min-height: 5.25rem; }
+.footer-inner .wordmark { font-size: 1.25rem; gap: .45rem; }
+.footer-inner .marcel-mark { width: 1.22rem; height: .98rem; }
+.footer-inner a:focus-visible { outline-color: black; }
+.footer-inner > a:last-child { color: #505050; }
+.footer-inner > a:last-child:hover { color: black; text-decoration: underline; }
+
+@media (max-width: 700px) {
+  .masthead-inner { min-height: 3.85rem; }
+  .masthead nav { gap: 1rem; }
+  .masthead nav .nav-workflow { display: none; }
+  .launch { padding-top: 3.45rem; }
+  .launch h1 { font-size: clamp(2.55rem, 12.8vw, 4.4rem); }
+  .launch h1 span { display: block; }
+  .launch-intro > p { max-width: 28rem; padding-inline: .4rem; }
+  .launch-actions { margin-top: 1.35rem; }
+  .signal-stage { height: clamp(16rem, 58vw, 22rem); margin-top: .55rem; }
+  .signal { display: none; }
+  .workflow-layout { grid-template-columns: minmax(0, 1fr); gap: 1.8rem; }
+  .workflow-intro h2 { font-size: clamp(2.45rem, 7.5vw, 3.6rem); }
+  .workflow-intro h2 br { display: none; }
+  .workflow-intro > p { margin-top: .75rem; max-width: 27rem; }
+}
+@media (max-width: 360px) {
+  .masthead .wordmark { gap: .38rem; font-size: 1.4rem; }
+  .launch-actions { gap: .45rem; }
+  .launch-actions a { font-size: .85rem; padding-inline: .9rem; }
+  .example .stage-list { padding-inline: .35rem; }
+  .example .stage-trigger { padding-inline: .6rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sculpture { animation: sculpture-entrance 850ms ease-out both; }
+  @keyframes sculpture-entrance { from { opacity: .7; transform: translateY(6px); } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing *, .landing *::after { transition: none; }
+}

@@ -1,65 +1,79 @@
-import { IconArrowRight, IconArrowUpRight } from "@tabler/icons-react";
+import {
+  IconArrowDown,
+  IconArrowRight,
+  IconArrowUpRight,
+  IconGitBranch,
+  IconWorld,
+} from "@tabler/icons-react";
 import Image from "next/image";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { DeploymentExample } from "./deployment-example";
 import { Wordmark } from "./wordmark";
+import "./landing.css";
 
-const workflow = [
-  { title: "Connect", description: "Choose a GitHub repository." },
-  { title: "Build", description: "Compile your project for the web." },
-  { title: "Deploy", description: "Publish your site at a public URL." },
-];
+const repository = "https://github.com/karthiknadar1204/marcel";
 
 export default function Home() {
   return (
-    <div className="page-shell">
-      <header className="site-header">
-        <Wordmark />
-        <Link href="/login" className={cn(buttonVariants({ variant: "outline" }), "h-11 min-w-20 rounded-md")}>
-          Sign in
-        </Link>
+    <div className="landing">
+      <a className="skip-to-main" href="#main">Skip to content</a>
+      <header className="masthead">
+        <div className="landing-width masthead-inner">
+          <Wordmark />
+          <nav aria-label="Main navigation">
+            <a className="nav-workflow" href="#workflow">Workflow</a>
+            <a href={repository}>GitHub <IconArrowUpRight aria-hidden="true" /></a>
+            <Link href="/login" className={buttonVariants({ variant: "outline", className: "header-sign-in" })}>
+              Sign in
+            </Link>
+          </nav>
+        </div>
       </header>
-      <main>
-        <section className="hero" aria-labelledby="hero-title">
-          <div className="hero-copy">
-            <h1 id="hero-title">
-              From push<br />to production.
-            </h1>
-            <p className="hero-description">
-              A deployment platform for turning your GitHub repositories into live websites.
-            </p>
-            <div className="hero-actions">
-              <Link href="/login" className={cn(buttonVariants({ size: "lg" }), "h-[46px] gap-5 rounded-md px-5")}>
+      <main id="main">
+        <section className="launch" aria-labelledby="launch-title">
+          <div className="launch-intro">
+            <h1 id="launch-title">From commit <span>to production.</span></h1>
+            <p>Marcel is a deployment platform for bringing your GitHub projects to the web.</p>
+            <div className="launch-actions">
+              <Link href="/login" className={buttonVariants({ size: "lg", className: "landing-primary" })}>
                 Sign in <IconArrowRight aria-hidden="true" />
               </Link>
-              <a
-                className={buttonVariants({ variant: "link", className: "source-link" })}
-                href="https://github.com/karthiknadar1204/marcel"
-              >
-                View source <IconArrowUpRight aria-hidden="true" />
+              <a href="#workflow" className={buttonVariants({ variant: "outline", size: "lg", className: "landing-secondary" })}>
+                Explore workflow <IconArrowDown aria-hidden="true" />
               </a>
             </div>
           </div>
-          <Image
-            className="hero-globe"
-            src="/deployment-globe.webp"
-            alt=""
-            width={1220}
-            height={1048}
-            preload
-            unoptimized
-          />
+          <div className="signal-stage" aria-hidden="true">
+            <Image
+              className="sculpture"
+              src="/marcel-sculpture.webp"
+              alt=""
+              width={1440}
+              height={960}
+              sizes="(max-width: 600px) 100vw, 700px"
+              preload
+            />
+            <div className="signal signal-in"><IconGitBranch /><span>git push</span></div>
+            <div className="signal signal-out"><IconWorld /><span>Production</span></div>
+          </div>
         </section>
-        <ol className="workflow" aria-label="Deployment workflow">
-          {workflow.map(({ title, description }) => (
-            <li key={title}>
-              <div className="workflow-heading">{title}</div>
-              <p>{description}</p>
-            </li>
-          ))}
-        </ol>
+        <section id="workflow" className="workflow-section" aria-labelledby="workflow-title">
+          <div className="landing-width workflow-layout">
+            <div className="workflow-intro">
+              <h2 id="workflow-title">Inside a<br /> deployment.</h2>
+              <p>Follow a single commit from a GitHub repository to a live website.</p>
+            </div>
+            <DeploymentExample />
+          </div>
+        </section>
       </main>
+      <footer className="landing-footer">
+        <div className="landing-width footer-inner">
+          <Wordmark />
+          <a href={repository}>View source on GitHub <IconArrowUpRight aria-hidden="true" /></a>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import "./globals.css";
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 
 export const metadata: Metadata = {
-  title: "Marcel | From push to production",
+  title: "Marcel | From commit to production",
   description: "Marcel is a deployment platform for turning your GitHub repositories into live websites.",
 };
 

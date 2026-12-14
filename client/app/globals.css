@@ -85,114 +85,26 @@ a:focus-visible {
   clip-path: polygon(0 100%, 25% 0, 48% 0, 23% 100%, 32% 100%, 57% 0, 80% 0, 55% 100%, 64% 100%, 83% 25%, 100% 100%);
 }
 
-.hero {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  min-height: clamp(34rem, 72svh, 48rem);
-  padding-block: 2.75rem;
-}
+.source-link { min-height: 44px; padding-inline: 0; color: #c7c7c7; }
+.source-link:hover { color: white; }
 
-.hero-copy { position: relative; z-index: 1; }
-
-.hero h1, .login h1 {
-  margin: 0;
+.login { padding: clamp(5rem, 18vh, 11rem) 0; }
+.login h1 {
   font-weight: 540;
+  font-size: clamp(2.8rem, 6vw, 5rem);
   letter-spacing: -.04em;
   line-height: .99;
 }
-
-.hero h1 { font-size: clamp(3.6rem, 5.95vw, 5.65rem); }
-
-.hero-description, .login p {
+.login p {
   margin-top: 1.6rem;
   color: var(--muted-foreground);
   font-size: clamp(1.02rem, 1.32vw, 1.2rem);
   line-height: 1.55;
 }
-
-.hero-description { max-width: 22em; text-wrap: pretty; }
-
-.hero-actions { display: flex; align-items: center; gap: 1.65rem; margin-top: 2rem; }
-
-.source-link { min-height: 44px; padding-inline: 0; color: #c7c7c7; }
-.source-link:hover { color: white; }
-
-.hero-globe {
-  display: block;
-  width: 108%;
-  max-width: none;
-  height: auto;
-  margin-left: -4%;
-  pointer-events: none;
-}
-
-.workflow {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  counter-reset: stage;
-  list-style: none;
-  padding: 0;
-  margin: 0 0 3.5rem;
-  border-top: 1px solid var(--rule);
-}
-
-.workflow li {
-  counter-increment: stage;
-  padding: 1.6rem 1rem 0 0;
-}
-
-.workflow-heading {
-  display: flex;
-  align-items: baseline;
-  gap: .75rem;
-  font-weight: 540;
-  font-size: 1rem;
-}
-
-.workflow-heading::before {
-  content: counter(stage, decimal-leading-zero) / "";
-  color: #999;
-  font-size: .73rem;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: .035em;
-}
-
-.workflow p { margin-top: .45rem; color: var(--muted-foreground); font-size: .875rem; line-height: 1.55; }
-.login { padding: clamp(5rem, 18vh, 11rem) 0; }
-.login h1 { font-size: clamp(2.8rem, 6vw, 5rem); }
 .login .source-link { margin-top: 1.6rem; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .hero-globe { animation: reveal-globe 600ms ease-out; }
-  @keyframes reveal-globe { from { opacity: .7; transform: translateY(5px); } }
-}
 
 @media (max-width: 700px) {
   .site-header { height: 4.5rem; }
-  .hero {
-    grid-template-columns: 1fr;
-    min-height: auto;
-    padding-block: 3.6rem 1rem;
-  }
-  .hero h1 { font-size: clamp(3.25rem, 9.8vw, 4.5rem); }
-  .hero-description { max-width: 26rem; margin-top: 1.15rem; }
-  .hero-actions { margin-top: 1.5rem; }
-  .hero-globe { width: min(100%, 26rem); margin: .5rem auto 0; }
-  .workflow { grid-template-columns: 1fr; margin-bottom: 1.5rem; }
-  .workflow li {
-    display: grid;
-    grid-template-columns: 7rem 1fr;
-    align-items: baseline;
-    gap: .5rem;
-    padding: 1rem 0;
-    border-bottom: 1px solid var(--rule);
-  }
-  .workflow p { margin: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none; }
 }
 
 @theme inline {
