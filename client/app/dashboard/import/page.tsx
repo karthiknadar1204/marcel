@@ -6,13 +6,13 @@ export const metadata: Metadata = { title: "Import a repository | Marcel" };
 
 export default function ImportProject() {
   return (
-    <div className="import-page">
-      <Link className="account-link" href="/dashboard"><IconArrowLeft aria-hidden="true" /> Projects</Link>
+    <div className="repo-import">
+      <Link className="guide-link" href="/dashboard"><IconArrowLeft aria-hidden="true" /> Overview</Link>
       <h1>Import a repository</h1>
-      <div className="import-provider">
-        <IconBrandGithub aria-hidden="true" />
+      <section className="workspace-panel import-source">
+        <span className="provider-symbol"><IconBrandGithub aria-hidden="true" /></span>
         <div><h2>GitHub</h2><p>Repository imports are coming soon.</p></div>
-      </div>
+      </section>
     </div>
   );
 }

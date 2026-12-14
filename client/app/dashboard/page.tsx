@@ -1,23 +1,72 @@
-import { IconArrowRight, IconFolder, IconUpload } from "@tabler/icons-react";
+import {
+  IconArrowRight, IconBook2, IconBrandGithub, IconCircleCheck, IconGitBranch, IconHistory, IconWorld,
+} from "@tabler/icons-react";
+import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
+import { getLinkedProviders } from "@/lib/session";
 
-export default function Projects() {
+async function GoogleConnection() {
+  const providers = await getLinkedProviders();
+  if (!providers) return <span className="connection-state">Unavailable</span>;
+  return providers.includes("google")
+    ? <span className="connection-state is-connected"><IconCircleCheck aria-hidden="true" /> Connected</span>
+    : <span className="connection-state">Not connected</span>;
+}
+
+export default function Overview() {
   return (
     <>
-      <h1>Projects</h1>
-      <section className="project-empty" aria-labelledby="first-project">
-        <div className="upload-symbol"><IconUpload aria-hidden="true" /></div>
-        <h2 id="first-project">Your first project</h2>
-        <p>Start with a Git repository.</p>
-        <div className="import-row">
-          <IconFolder aria-hidden="true" />
-          <div><h3>Import project</h3><p>Bring a repository into your workspace.</p></div>
-          <Link href="/dashboard/import" className={buttonVariants({ className: "workspace-button" })}>
-            Import <IconArrowRight aria-hidden="true" />
-          </Link>
+      <div className="workspace-titlebar">
+        <h1>Workspace overview</h1>
+        <Link className="guide-link" href="/#workflow"><IconBook2 aria-hidden="true" /> Deployment guide</Link>
+      </div>
+      <div className="overview-grid">
+        <section className="project-section" aria-labelledby="projects-title">
+          <h2 className="section-name" id="projects-title">Projects</h2>
+          <div className="first-project workspace-panel">
+            <div className="pipeline-diagram" aria-hidden="true">
+              <span className="diagram-node"><IconGitBranch /></span>
+              <span className="diagram-trace" />
+              <span className="diagram-node diagram-core"><span className="marcel-mark" /></span>
+              <span className="diagram-trace" />
+              <span className="diagram-node"><IconWorld /></span>
+            </div>
+            <div className="first-project-copy">
+              <h3>Start your first project</h3>
+              <p>Choose a Git repository to bring your code into Marcel.</p>
+              <Link className={buttonVariants({ className: "import-action" })} href="/dashboard/import">
+                Import project <IconArrowRight aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </section>
+        <div className="overview-details">
+          <section aria-labelledby="connections-title">
+            <h2 className="section-name" id="connections-title">Connections</h2>
+            <ul className="connection-list workspace-panel">
+              <li>
+                <span className="provider-symbol"><Image src="/google.svg" width={18} height={18} alt="" /></span>
+                <div><h3>Google</h3><p>Account sign-in</p></div>
+                <Suspense fallback={<span className="connection-state">Checking…</span>}><GoogleConnection /></Suspense>
+              </li>
+              <li>
+                <span className="provider-symbol"><IconBrandGithub aria-hidden="true" /></span>
+                <div><h3>GitHub</h3><p>Repository access</p></div>
+                <span className="connection-state">Coming soon</span>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="deployments-title">
+            <h2 className="section-name" id="deployments-title">Recent deployments</h2>
+            <div className="deployment-empty workspace-panel">
+              <IconHistory aria-hidden="true" />
+              <div><h3>No deployments yet</h3><p>Your releases will appear here.</p></div>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </>
   );
 }

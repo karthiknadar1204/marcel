@@ -1,5 +1,6 @@
 "use client";
 
+import { IconLogout } from "@tabler/icons-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -26,7 +27,8 @@ export function SignOut() {
 
   return (
     <div className="sign-out">
-      <Button className="workspace-button" variant="outline" disabled={pending} onClick={signOut}>
+      <Button className="workspace-button" variant="ghost" disabled={pending} onClick={signOut}>
+        <IconLogout size={16} aria-hidden="true" />
         {pending ? "Signing out…" : "Sign out"}
       </Button>
       {failed && <p role="alert">Sign-out failed. Try again.</p>}

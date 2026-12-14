@@ -3,7 +3,7 @@
   min-height: 100svh;
   margin-inline: auto;
 }
-.account-header, .workspace-account, .account-link, .import-row, .import-provider {
+.account-header, .account-link {
   display: flex;
   align-items: center;
 }
@@ -22,9 +22,9 @@
   padding-block: clamp(5rem, 17vh, 12rem) 4rem;
 }
 .login-box { width: min(100%, 23rem); text-align: center; }
-.login-box h1, .workspace-main h1 { font-weight: 540; line-height: 1.08; letter-spacing: -.04em; }
+.login-box h1 { font-weight: 540; line-height: 1.08; letter-spacing: -.04em; }
 .login-box h1 { font-size: clamp(2.35rem, 4.4vw, 3.15rem); }
-.login-intro, .project-empty > p { margin-top: .8rem; color: #aaa; line-height: 1.6; }
+.login-intro { margin-top: .8rem; color: #aaa; line-height: 1.6; }
 .provider-list { display: grid; gap: .7rem; margin-top: 2.1rem; }
 .provider-list .provider-button {
   width: 100%;
@@ -41,47 +41,7 @@
 .provider-button:disabled { opacity: .64; }
 .provider-button svg, .provider-button img { width: 21px; height: 21px; }
 .auth-note { color: #a4a4a4; font-size: .82rem; margin-top: .2rem; }
-.auth-error, .sign-out [role="alert"] { color: #f2cccc; font-size: .875rem; margin-top: .65rem; }
-.account-loading { padding: 3rem; color: #aaa; }
-.workspace-account { gap: 1rem; min-width: 0; }
-.account-email { color: #bbb; font-size: .86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-button { min-height: 44px; padding-inline: 1rem; }
-.workspace-main { max-width: 63rem; margin: 0 auto; padding-block: clamp(3rem, 7vw, 6rem); }
-.workspace-main h1 { font-size: clamp(2.25rem, 4.1vw, 3.4rem); }
-.project-empty {
-  display: grid;
-  justify-items: center;
-  margin-top: 2rem;
-  padding: clamp(2rem, 5.5vw, 4.5rem) clamp(.8rem, 3.5vw, 3rem);
-  background: #0e0e0e;
-  border: 1px solid #2e2e2e;
-  border-radius: .8rem;
-  text-align: center;
-}
-.upload-symbol { border: 1px solid #3c3c3c; padding: .9rem; border-radius: .7rem; color: #bbb; }
-.upload-symbol svg { width: 28px; height: 28px; stroke-width: 1.5; }
-.project-empty h2 { margin-top: 1.4rem; font-size: clamp(1.45rem, 3vw, 2rem); letter-spacing: -.03em; }
-.project-empty > p { margin-top: .35rem; }
-.import-row, .import-provider {
-  width: min(100%, 34rem);
-  gap: 1rem;
-  padding: 1.15rem;
-  background: #090909;
-  border: 1px solid #383838;
-  border-radius: .65rem;
-  text-align: left;
-}
-.import-row { margin-top: 2.2rem; }
-.import-row > svg, .import-provider > svg { width: 24px; height: 24px; flex-shrink: 0; }
-.import-row h3, .import-provider h2 { font-size: 1rem; font-weight: 550; }
-.import-row p, .import-provider p { margin-top: .15rem; font-size: .875rem; color: #aaa; }
-.import-row a { margin-left: auto; }
-.import-page h1 { margin: 1rem 0 2rem; }
+.auth-error { color: #f2cccc; font-size: .875rem; margin-top: .65rem; }
 @media (max-width: 480px) {
   .account-header { min-height: 3.85rem; }
-  .workspace-account { gap: .45rem; }
-  .account-email { max-width: 24vw; }
-  .import-row { flex-wrap: wrap; gap: .65rem; }
-  .import-row > svg { display: none; }
-  .import-row a { margin-left: 0; }
 }
