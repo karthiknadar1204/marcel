@@ -7,6 +7,7 @@ import app from '../src/app';
 import { auth } from '../src/auth';
 import { db } from '../src/config/db';
 import { account, projects, projectVariables, session } from '../src/config/schema';
+import { installationSource } from '../src/github-source';
 
 const endpoint = '/api/projects';
 
@@ -87,13 +88,28 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     expect(project.repository).toBe(repo);
     expect(project.root).toBe('client');
     expect(project.source).toEqual(preview);
+    if (process.env.TEST_INSTALLATION_ID) {
+      const [saved] = await db.select({ installationId: projects.githubInstallationId })
+        .from(projects).where(eq(projects.id, id));
+      expect(saved.installationId).toBe(Number(process.env.TEST_INSTALLATION_ID));
+      const installed = await installationSource(project.repository, selected.id, saved.installationId!);
+      const commit = await installed.commit(revision.branch, revision.sha);
+      expect(commit.sha).toBe(revision.sha);
+    }
     expect((await app.request(url + '/archive', { headers: guest.headers })).status).toBe(404);
     const archive = await app.request(url + '/archive', { headers });
     expect(archive.status).toBe(200);
     expect(archive.headers.get('content-disposition')).toContain(revision.sha);
     expect(archive.headers.get('location')).toBeNull();
-    const content = new Uint8Array(await archive.arrayBuffer());
-    expect([...content.subarray(0, 2)]).toEqual([31, 139]);
+    const header = Buffer.alloc(1024);
+    let offset = 0;
+    for await (const chunk of archive.body!.pipeThrough(new DecompressionStream('gzip'))) {
+      if (offset >= header.length) continue;
+      const part = chunk.subarray(0, header.length - offset);
+      header.set(part, offset);
+      offset += part.length;
+    }
+    expect(header.toString()).toContain(`comment=${revision.sha}\n`);
     expect(project.branch).toBe(selected.defaultBranch);
     expect(project.variables).toHaveLength(2);
     expect(JSON.stringify(project)).not.toContain(value);
