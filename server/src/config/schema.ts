@@ -1,4 +1,5 @@
-import { boolean, index, pgSequence, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { bigint, boolean, index, pgEnum, pgSequence, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull();
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).defaultNow().notNull();
@@ -54,3 +55,30 @@ export const verification = pgTable('verifications', {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, table => [index('verifications_identifier').on(table.identifier)]);
+
+export const projects = pgTable('projects', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  githubAccountId: text('github_account_id').notNull(),
+  githubInstallationId: bigint('github_installation_id', { mode: 'number' }),
+  repositoryId: bigint('repository_id', { mode: 'number' }).notNull(),
+  repository: text('repository').notNull(),
+  private: boolean('private').notNull(),
+  branch: text('branch').notNull(),
+  root: text('root').notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, table => [
+  uniqueIndex('projects_owner_name').on(table.userId, sql`lower(${table.name})`),
+  uniqueIndex('projects_owner_source').on(table.userId, table.repositoryId, table.root),
+]);
+
+export const variableTarget = pgEnum('variable_target', ['both', 'production', 'preview']);
+
+export const projectVariables = pgTable('project_variables', {
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  target: variableTarget('target').notNull(),
+  encryptedValue: text('encrypted_value').notNull(),
+}, table => [primaryKey({ columns: [table.projectId, table.key, table.target] })]);
