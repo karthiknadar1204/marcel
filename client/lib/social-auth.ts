@@ -10,7 +10,10 @@ export async function openSocialAuth(provider: Provider, callbackURL: string, er
   const response = await fetch(`/api/auth/${action}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ provider, callbackURL, errorCallbackURL, disableRedirect: true }),
+    body: JSON.stringify({
+      provider, callbackURL, errorCallbackURL, disableRedirect: true,
+      ...(provider === "github" && { additionalParams: { prompt: "select_account" } }),
+    }),
   });
   if (!response.ok) throw new Error("Authorization unavailable");
   const { url } = await response.json();

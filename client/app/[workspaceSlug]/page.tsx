@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { getLinkedProviders, requireWorkspaceUser } from "@/lib/session";
+import { WorkspaceProjects } from "./project-drafts";
 import { Workspace } from "./workspace";
 
 async function ProviderConnection({ provider }: { provider: "google" | "github" }) {
@@ -25,24 +26,26 @@ export default async function Overview({ params }: PageProps<"/[workspaceSlug]">
         <Link className="guide-link" href="/#workflow"><IconBook2 aria-hidden="true" /> Deployment guide</Link>
       </div>
       <div className="overview-grid">
-        <section className="project-section" aria-labelledby="projects-title">
-          <h2 className="section-name" id="projects-title">Projects</h2>
-          <div className="first-project workspace-panel">
-            <div className="pipeline-diagram" aria-hidden="true">
-              <span className="diagram-node"><IconGitBranch /></span>
-              <span className="diagram-trace" />
-              <span className="diagram-node diagram-core"><span className="marcel-mark" /></span>
-              <span className="diagram-trace" />
-              <span className="diagram-node"><IconWorld /></span>
+        <section className="project-section" aria-label="Projects">
+          <WorkspaceProjects workspace={user.workspaceSlug}>
+            <h2 className="section-name" id="projects-title">Projects</h2>
+            <div className="first-project workspace-panel">
+              <div className="pipeline-diagram" aria-hidden="true">
+                <span className="diagram-node"><IconGitBranch /></span>
+                <span className="diagram-trace" />
+                <span className="diagram-node diagram-core"><span className="marcel-mark" /></span>
+                <span className="diagram-trace" />
+                <span className="diagram-node"><IconWorld /></span>
+              </div>
+              <div className="first-project-copy">
+                <h3>Start your first project</h3>
+                <p>Choose a Git repository to bring your code into Marcel.</p>
+                <Link className={buttonVariants({ className: "import-action" })} href={`/${user.workspaceSlug}/import`}>
+                  Import project <IconArrowRight aria-hidden="true" />
+                </Link>
+              </div>
             </div>
-            <div className="first-project-copy">
-              <h3>Start your first project</h3>
-              <p>Choose a Git repository to bring your code into Marcel.</p>
-              <Link className={buttonVariants({ className: "import-action" })} href={`/${user.workspaceSlug}/import`}>
-                Import project <IconArrowRight aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
+          </WorkspaceProjects>
         </section>
         <div className="overview-details">
           <section aria-labelledby="connections-title">
