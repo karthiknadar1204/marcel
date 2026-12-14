@@ -1,23 +1,35 @@
 "use client";
 
 import { IconArrowRight, IconBrandGithub, IconFolder, IconGitBranch } from "@tabler/icons-react";
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useState, useTransition, type FormEvent } from "react";
 import { Spinner } from "@/components/ui/spinner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { variableName } from "@/lib/env-import";
-import { saveProjectDraft, type ProjectDraft } from "@/lib/project-drafts";
+import type { Project } from "@/lib/projects";
 import type { Repository } from "@/lib/github-types";
+import { saveProject } from "../project-actions";
 import { EnvironmentFields, type VariableRow } from "./environment-fields";
 
-export function ProjectSetup({ repo, draft, workspace, accountId, onChangeRepo }: { repo: Repository; accountId: string; draft: ProjectDraft | undefined; workspace: string; onChangeRepo: () => void }) {
-  const router = useRouter();
-  const [name, setName] = useState(draft?.name ?? repo.fullName.split("/")[1]);
-  const [directory, setDirectory] = useState(draft?.root ?? "./");
-  const [rows, setRows] = useState<VariableRow[]>(() => draft?.variableNames.map(key => ({ id: key, key, value: "" })) ?? []);
+type SetupProps = { workspace: string } & (
+  | { project: Project }
+  | { repo: Repository; accountId: string; onChangeRepo: () => void }
+);
+
+export function ProjectSetup(props: SetupProps) {
+  const { workspace } = props;
+  const project = "project" in props ? props.project : null;
+  const repo = "repo" in props ? props.repo : {
+    fullName: props.project.repository, defaultBranch: props.project.branch, private: props.project.private,
+  };
+  const [name, setName] = useState(project?.name ?? repo.fullName.split("/")[1]);
+  const [directory, setDirectory] = useState(project?.root ?? "./");
+  const [rows, setRows] = useState<VariableRow[]>(() => project?.variables.map(item => ({
+    ...item, id: `${item.key}:${item.target}`, saved: true, value: "",
+  })) ?? []);
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,36 +39,39 @@ export function ProjectSetup({ repo, draft, workspace, accountId, onChangeRepo }
     if (!root || root.startsWith("/") || root.includes("\\") || /^[A-Za-z]:/.test(root) || root.split("/").includes("..")) {
       return setError("Enter a directory inside the repository, such as ./ or client/.");
     }
-    const keys = rows.filter(row => row.key || row.value).map(row => row.key.trim());
-    if (keys.some(key => !variableName.test(key))) return setError("Each variable needs a valid name, such as API_URL.");
-    if (new Set(keys).size !== keys.length) return setError("Use each variable name only once.");
-    try {
-      const draftId = saveProjectDraft(workspace, {
-        name: name.trim(), root: root.split("/").filter(part => part && part !== ".").join("/") || "./",
-        githubAccountId: accountId, repositoryId: repo.id, repository: repo.fullName, branch: repo.defaultBranch, variableNames: keys,
-      }, draft?.id);
-      setSaving(true);
-      router.push(`/${workspace}/projects/${draftId}`);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The project draft could not be saved.");
-    }
+    const variables = rows.filter(row => row.key || row.value).map(row => ({
+      key: row.key.trim(), target: row.target, value: row.saved && !row.value ? undefined : row.value,
+    }));
+    if (variables.some(row => !variableName.test(row.key))) return setError("Each variable needs a valid name, such as API_URL.");
+    const keys = variables.flatMap(({ key, target }) => target === "both" ? [key + ":production", key + ":preview"] : [key + ":" + target]);
+    if (new Set(keys).size !== keys.length) return setError("Use each variable name only once per environment.");
+    const source = "repo" in props ? { githubAccountId: props.accountId, repositoryId: props.repo.id } : {};
+    setError("");
+    startSaving(async () => {
+      setError(await saveProject(workspace, project?.id ?? null, { ...source, name: name.trim(), root, variables }));
+    });
   }
 
-  return <form className="workspace-panel setup-panel" onSubmit={submit}>
-    <div className="setup-source">
-      <span className="provider-symbol"><IconBrandGithub aria-hidden="true" /></span>
-      <div className="source-details"><strong>{repo.fullName}</strong><span><IconGitBranch aria-hidden="true" />{repo.defaultBranch}<span aria-hidden="true">·</span>{repo.private ? "Private" : "Public"}</span></div>
-      <Button type="button" variant="outline" aria-label="Change repository" onClick={onChangeRepo}>Change</Button>
-    </div>
-    <div className="setup-fields">
-      <label htmlFor="project-name">Project name</label>
-      <Input id="project-name" value={name} autoComplete="off" required onChange={event => setName(event.target.value)} />
-      <label htmlFor="project-root">Root directory</label>
-      <div className="root-input"><IconFolder aria-hidden="true" /><Input id="project-root" value={directory} required spellCheck={false} autoComplete="off" aria-describedby="root-help" onChange={event => setDirectory(event.target.value)} /></div>
-      <p id="root-help">Use <code>./</code> for the repository root, or enter an app folder.</p>
-    </div>
-    <EnvironmentFields rows={rows} setRows={setRows} />
-    {error && <p className="setup-error form-error" role="alert">{error}</p>}
-    <footer className="setup-footer"><span>Drafts are saved in this tab.</span><Button type="submit" disabled={saving}>{draft ? "Save changes" : "Save project draft"}{saving ? <Spinner aria-label="Saving draft" /> : <IconArrowRight aria-hidden="true" />}</Button></footer>
+  return <form className="workspace-panel setup-panel" onSubmit={submit} aria-busy={saving}>
+    <fieldset disabled={saving}>
+      <div className="setup-source">
+        <span className="provider-symbol"><IconBrandGithub aria-hidden="true" /></span>
+        <div className="source-details"><strong>{repo.fullName}</strong><span><IconGitBranch aria-hidden="true" />{repo.defaultBranch}<span aria-hidden="true">·</span>{repo.private ? "Private" : "Public"}</span></div>
+        {"onChangeRepo" in props && <Button type="button" variant="outline" aria-label="Change repository" onClick={props.onChangeRepo}>Change</Button>}
+      </div>
+      <div className="setup-fields">
+        <label htmlFor="project-name">Project name</label>
+        <Input id="project-name" value={name} maxLength={100} autoComplete="off" required onChange={event => setName(event.target.value)} />
+        <label htmlFor="project-root">Root directory</label>
+        <div className="root-input"><IconFolder aria-hidden="true" /><Input id="project-root" value={directory} maxLength={1024} required spellCheck={false} autoComplete="off" aria-describedby="root-help" onChange={event => setDirectory(event.target.value)} /></div>
+        <p id="root-help">Use <code>./</code> for the repository root, or enter an app folder.</p>
+      </div>
+      <EnvironmentFields rows={rows} setRows={setRows} />
+      {error && <p className="setup-error form-error" role="alert">{error}</p>}
+      <footer className="setup-footer">
+        {project ? <Link className={buttonVariants({ variant: "ghost" })} href={`/${workspace}/projects/${project.id}`}>Cancel</Link> : <span>Importing saves your project without deploying it.</span>}
+        <Button type="submit" disabled={saving}>{saving ? <><Spinner />Saving…</> : <>{project ? "Save changes" : "Import project"}<IconArrowRight aria-hidden="true" /></>}</Button>
+      </footer>
+    </fieldset>
   </form>;
 }

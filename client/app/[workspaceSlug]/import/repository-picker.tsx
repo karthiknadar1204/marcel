@@ -4,7 +4,6 @@ import { IconBrandGithub, IconExternalLink, IconGitBranch, IconLock, IconBook2, 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { RepositoryPanel } from "./github-account-menu";
-import { ProjectSetupSkeleton } from "../workspace-skeletons";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,7 +11,6 @@ import {
   ComboboxList, ComboboxTrigger, ComboboxValue,
 } from "@/components/ui/combobox";
 import { ProjectSetup } from "./project-setup";
-import { useProjectDrafts } from "@/lib/project-drafts";
 import { openSocialAuth } from "@/lib/social-auth";
 import type { GitHubSelection, Repository } from "@/lib/github-types";
 
@@ -47,15 +45,11 @@ export function RepositoryPicker({ repositories, workspace, installURL, selectio
   const owners = [...new Set(repositories.map(repo => repo.fullName.split("/")[0]))].sort();
   const params = useSearchParams();
   const selectedId = params.get("repository");
-  const draftId = params.get("draft");
-  const drafts = useProjectDrafts(workspace);
   const [limit, setLimit] = useState(batchSize);
   const selected = repositories.find(repo => String(repo.id) === selectedId);
   const ownerRepos = owner === allOwners ? repositories : repositories.filter(repo => repo.fullName.startsWith(owner + "/"));
 
-  if (selected && draftId && !drafts) return <ProjectSetupSkeleton />;
-  const draft = drafts?.find(item => item.id === draftId && item.repositoryId === selected?.id);
-  if (selected) return <ProjectSetup key={draft?.id ?? selected.id} draft={draft} repo={selected} workspace={workspace} accountId={selection.activeId} onChangeRepo={() => window.history.pushState(null, "", accountPath)} />;
+  if (selected) return <ProjectSetup key={selected.id} repo={selected} workspace={workspace} accountId={selection.activeId} onChangeRepo={() => window.history.pushState(null, "", accountPath)} />;
 
   return <RepositoryPanel path={path} selection={selection}>
     {selectedId && <p role="status" className="repo-notice">This repository is unavailable. Choose another repository.</p>}

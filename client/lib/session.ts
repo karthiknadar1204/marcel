@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { backendOrigin } from "./backend";
 
+import type { Project, ProjectList } from "./projects";
 import type { RepositoryAccess } from "@/lib/github-types";
 
 export type WorkspaceUser = { name: string; email: string; workspaceSlug: string };
@@ -11,7 +12,9 @@ type LoginPath = "/login" | "/login?next=import";
 
 const workspaceSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{4,}$/;
 
-async function sessionRequest(path: "/api/auth/get-session" | "/api/auth/list-accounts" | "/api/github/repositories", query?: URLSearchParams) {
+type SessionPath = "/api/auth/get-session" | "/api/auth/list-accounts" | "/api/github/repositories" | "/api/projects" | `/api/projects/${string}`;
+
+async function sessionRequest(path: SessionPath, query?: URLSearchParams, mutation?: { method: string; body?: string }) {
   const cookieStore = await cookies();
   const token = cookieStore.get("__Secure-marcel.session_token") ?? cookieStore.get("marcel.session_token");
   if (!token) return null;
@@ -19,7 +22,11 @@ async function sessionRequest(path: "/api/auth/get-session" | "/api/auth/list-ac
   const url = new URL(path, backendOrigin);
   if (query) url.search = query.toString();
   return fetch(url, {
-    headers: { cookie: `${token.name}=${encodeURIComponent(token.value)}` },
+    ...mutation,
+    headers: {
+      cookie: `${token.name}=${encodeURIComponent(token.value)}`,
+      ...(mutation && { "Content-Type": "application/json" }),
+    },
     cache: "no-store",
   });
 }
@@ -65,4 +72,29 @@ export async function getRepositoryAccess(account: string | undefined): Promise<
   if (response?.status === 404) return { status: "account_missing" };
   if (!response?.ok) return { status: "unavailable" };
   return response.json();
+}
+
+function projectPath(id: string): `/api/projects/${string}` {
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) notFound();
+  return `/api/projects/${id}`;
+}
+
+export async function getProjects(page: number): Promise<ProjectList | null> {
+  const response = await sessionRequest("/api/projects", new URLSearchParams({ page: String(page) })).catch(() => undefined);
+  if (response === null || response?.status === 401) redirect("/login");
+  if (!response?.ok) return null;
+  return response.json();
+}
+
+export async function getProject(id: string): Promise<Project | null> {
+  const response = await sessionRequest(projectPath(id)).catch(() => undefined);
+  if (response === null || response?.status === 401) redirect("/login");
+  if (response?.status === 404) notFound();
+  if (!response?.ok) return null;
+  return response.json();
+}
+
+export function mutateProject(id: string | null, method: "POST" | "PUT" | "DELETE", body?: string) {
+  const path = id === null ? "/api/projects" : projectPath(id);
+  return sessionRequest(path, undefined, { method, body }).catch(() => undefined);
 }

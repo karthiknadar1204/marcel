@@ -32,14 +32,14 @@ export function ProjectSetupSkeleton() {
 }
 
 export function ProjectListSkeleton() {
-  return <LoadingRegion label="Loading workspace projects"><div className="drafts-title"><h2 className="section-name">Projects</h2></div>
+  return <LoadingRegion label="Loading workspace projects"><div className="projects-title"><h2 className="section-name">Projects</h2></div>
     <div className="workspace-panel sk-project"><Skeleton className="sk-icon" /><div className="sk-stack"><Skeleton className="sk-name" /><Skeleton className="sk-branch" /></div></div>
   </LoadingRegion>;
 }
 
-export function DraftOverviewSkeleton() {
-  return <LoadingRegion label="Loading project draft"><div className="draft-heading"><Skeleton className="sk-title" /></div>
-    <div className="workspace-panel draft-facts">{[0, 1, 2, 3].map(row => <div key={row}><Skeleton className="sk-label" /><Skeleton className="sk-name" /></div>)}</div>
+export function ProjectOverviewSkeleton() {
+  return <LoadingRegion label="Loading project"><div className="project-heading"><Skeleton className="sk-title" /></div>
+    <div className="workspace-panel project-facts">{[0, 1, 2, 3].map(row => <div key={row}><Skeleton className="sk-label" /><Skeleton className="sk-name" /></div>)}</div>
     <h2 className="section-name">Deployments</h2><div className="workspace-panel deployment-empty"><Skeleton className="sk-icon" /><Skeleton className="sk-name" /></div>
   </LoadingRegion>;
 }
