@@ -54,19 +54,6 @@ a:focus-visible {
   outline-offset: 5px;
 }
 
-.page-shell {
-  width: min(100% - 2 * clamp(1.3rem, 5.5vw, 6rem), 78rem);
-  margin-inline: auto;
-}
-
-.site-header {
-  height: 5.25rem;
-  border-bottom: 1px solid var(--rule);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .wordmark {
   display: inline-flex;
   align-items: center;
@@ -83,28 +70,6 @@ a:focus-visible {
   height: 1.32rem;
   background: currentColor;
   clip-path: polygon(0 100%, 25% 0, 48% 0, 23% 100%, 32% 100%, 57% 0, 80% 0, 55% 100%, 64% 100%, 83% 25%, 100% 100%);
-}
-
-.source-link { min-height: 44px; padding-inline: 0; color: #c7c7c7; }
-.source-link:hover { color: white; }
-
-.login { padding: clamp(5rem, 18vh, 11rem) 0; }
-.login h1 {
-  font-weight: 540;
-  font-size: clamp(2.8rem, 6vw, 5rem);
-  letter-spacing: -.04em;
-  line-height: .99;
-}
-.login p {
-  margin-top: 1.6rem;
-  color: var(--muted-foreground);
-  font-size: clamp(1.02rem, 1.32vw, 1.2rem);
-  line-height: 1.55;
-}
-.login .source-link { margin-top: 1.6rem; }
-
-@media (max-width: 700px) {
-  .site-header { height: 4.5rem; }
 }
 
 @theme inline {

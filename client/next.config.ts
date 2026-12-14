@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 
+import { backendOrigin } from "./lib/backend";
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  async rewrites() {
+    return [{ source: "/api/auth/:path*", destination: `${backendOrigin}/api/auth/:path*` }];
+  },
   experimental: {
     agentFeedback: true,
   },
