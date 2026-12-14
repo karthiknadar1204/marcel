@@ -122,7 +122,6 @@
 .repo-import { max-width: 48rem; margin-inline: auto; }
 .repo-import h1 { margin: .9rem 0 1.65rem; }
 .import-source { padding: 1.25rem; }
-.workspace-loading { padding: 3rem; color: #aaa; }
 
 @media (max-width: 760px) {
   .overview-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "projects" "details"; }

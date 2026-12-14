@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+const origin = process.env.MARCEL_TEST_ORIGIN ?? "http://localhost:3000";
+
+for (const [path, login] of [
+  ["/example-1000", "/login"],
+  ["/example-1000/import", "/login?next=import"],
+]) {
+  test(`signed-out GET ${path} redirects before streaming the workspace`, async () => {
+    const response = await fetch(new URL(path, origin), { redirect: "manual" });
+    assert.equal(response.status, 307);
+    assert.equal(new URL(response.headers.get("location"), origin).href, new URL(login, origin).href);
+  });
+}
