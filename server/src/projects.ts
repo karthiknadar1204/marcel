@@ -1,0 +1,127 @@
+import { and, desc, eq } from 'drizzle-orm';
+import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { HTTPException } from 'hono/http-exception';
+import { z } from 'zod';
+import { auth } from './auth';
+import { db } from './config/db';
+import { projects, projectVariables } from './config/schema';
+import { resolveRepository } from './github';
+import { encryptVariables, projectImport, projectSettings } from './project-settings';
+
+export const projectRoutes = new Hono<{ Variables: { userId: string } }>();
+
+const owned = (userId: string, id: string) => and(eq(projects.userId, userId), eq(projects.id, id));
+const variableFields = { key: projectVariables.key, target: projectVariables.target };
+const missing = { error: 'Project not found.' };
+
+projectRoutes.use('*', async (c, next) => {
+  c.header('Cache-Control', 'private, no-store');
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) return c.json({ error: 'Sign in required.' }, 401);
+  if (c.req.method !== 'GET') {
+    const origin = c.req.header('Origin');
+    if (origin && origin !== new URL(process.env.BETTER_AUTH_URL!).origin) return c.json({ error: 'Invalid origin.' }, 403);
+    if (c.req.header('Content-Type')?.split(';')[0] !== 'application/json') return c.json({ error: 'Expected JSON.' }, 415);
+  }
+  c.set('userId', session.user.id);
+  await next();
+});
+
+projectRoutes.use('/:id', async (c, next) => {
+  if (!z.uuid().safeParse(c.req.param('id')).success) return c.json(missing, 404);
+  await next();
+});
+
+projectRoutes.use('*', bodyLimit({
+  maxSize: 512 * 1024,
+  onError: c => c.json({ error: 'Project settings exceed 512 KB.' }, 413),
+}));
+
+projectRoutes.onError((error, c) => {
+  if (error instanceof HTTPException) return c.json({ error: error.message }, error.status);
+  const cause = error.cause;
+  if (cause instanceof Error && 'code' in cause && cause.code === '23505') {
+    return c.json({ error: 'This workspace already uses that project name or repository directory.' }, 409);
+  }
+  return c.json({ error: 'Unable to access project data. Try again.' }, 500);
+});
+
+projectRoutes.get('/', async c => {
+  const page = z.coerce.number().int().min(1).max(100000).safeParse(c.req.query('page') ?? 1);
+  if (!page.success) return c.json({ error: 'Invalid page.' }, 400);
+  const size = 25;
+  const items = await db.select({
+    id: projects.id, name: projects.name, repository: projects.repository, root: projects.root,
+  }).from(projects).where(eq(projects.userId, c.get('userId')))
+    .orderBy(desc(projects.updatedAt), projects.id).limit(size + 1).offset((page.data - 1) * size);
+  return c.json({ projects: items.slice(0, size), hasMore: items.length > size });
+});
+
+projectRoutes.get('/:id', async c => {
+  const [project] = await db.select({
+    id: projects.id, name: projects.name, root: projects.root, githubAccountId: projects.githubAccountId,
+    repositoryId: projects.repositoryId, repository: projects.repository, branch: projects.branch, private: projects.private,
+  }).from(projects).where(owned(c.get('userId'), c.req.param('id')));
+  if (!project) return c.json(missing, 404);
+  const variables = await db.select(variableFields).from(projectVariables)
+    .where(eq(projectVariables.projectId, project.id)).orderBy(projectVariables.key, projectVariables.target);
+  return c.json({ ...project, variables });
+});
+
+projectRoutes.post('/', async c => {
+  const input = projectImport.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ error: 'Check the project name, directory and environment variables.' }, 400);
+  const { name, root, githubAccountId, repositoryId, variables } = input.data;
+  const userId = c.get('userId');
+  const source = await resolveRepository(c.req.raw.headers, githubAccountId, repositoryId);
+  if ('error' in source) return c.json({ error: source.error }, source.status);
+  const values = await encryptVariables(variables);
+  const result = await db.transaction(async tx => {
+    const [created] = await tx.insert(projects).values({
+      userId, name, root, githubAccountId, repositoryId, githubInstallationId: source.githubInstallationId,
+      repository: source.repo.fullName, branch: source.repo.defaultBranch, private: source.repo.private,
+    }).onConflictDoNothing().returning({ id: projects.id });
+    if (!created) {
+      const [existing] = await tx.select({ id: projects.id }).from(projects).where(and(
+        eq(projects.userId, userId), eq(projects.repositoryId, repositoryId), eq(projects.root, root),
+      ));
+      return existing ? { id: existing.id, created: false } : null;
+    }
+    if (values.length) await tx.insert(projectVariables).values(values.map(row => ({
+      ...row, projectId: created.id, encryptedValue: row.encryptedValue!,
+    })));
+    return { id: created.id, created: true };
+  });
+  if (!result) return c.json({ error: 'This workspace already has a project with that name.' }, 409);
+  return c.json(result, result.created ? 201 : 200);
+});
+
+projectRoutes.put('/:id', async c => {
+  const input = projectSettings.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ error: 'Check the project name, directory and environment variables.' }, 400);
+  const { name, root, variables } = input.data;
+  const id = c.req.param('id');
+  const values = await encryptVariables(variables);
+  const updated = await db.transaction(async tx => {
+    const [project] = await tx.update(projects).set({ name, root, updatedAt: new Date() })
+      .where(owned(c.get('userId'), id)).returning({ id: projects.id });
+    if (!project) return null;
+    const previous = await tx.delete(projectVariables).where(eq(projectVariables.projectId, id))
+      .returning({ ...variableFields, encryptedValue: projectVariables.encryptedValue });
+    const saved = new Map(previous.map(row => [`${row.key}:${row.target}`, row.encryptedValue]));
+    const next = values.map(row => {
+      const encryptedValue = row.encryptedValue ?? saved.get(`${row.key}:${row.target}`);
+      if (!encryptedValue) throw new HTTPException(409, { message: 'A saved variable has changed. Reload the project and try again.' });
+      return { ...row, projectId: id, encryptedValue };
+    });
+    if (next.length) await tx.insert(projectVariables).values(next);
+    return project;
+  });
+  return updated ? c.json(updated) : c.json(missing, 404);
+});
+
+projectRoutes.delete('/:id', async c => {
+  const [deleted] = await db.delete(projects).where(owned(c.get('userId'), c.req.param('id'))).returning({ id: projects.id });
+  return deleted ? c.body(null, 204) : c.json(missing, 404);
+});
