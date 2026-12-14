@@ -8,10 +8,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { getLinkedProviders, requireWorkspaceUser } from "@/lib/session";
 import { Workspace } from "./workspace";
 
-async function GoogleConnection() {
+async function ProviderConnection({ provider }: { provider: "google" | "github" }) {
   const providers = await getLinkedProviders();
   if (!providers) return <span className="connection-state">Unavailable</span>;
-  return providers.includes("google")
+  return providers.includes(provider)
     ? <span className="connection-state is-connected"><IconCircleCheck aria-hidden="true" /> Connected</span>
     : <span className="connection-state">Not connected</span>;
 }
@@ -51,12 +51,12 @@ export default async function Overview({ params }: PageProps<"/[workspaceSlug]">
               <li>
                 <span className="provider-symbol"><Image src="/google.svg" width={18} height={18} alt="" /></span>
                 <div><h3>Google</h3><p>Account sign-in</p></div>
-                <Suspense fallback={<span className="connection-state">Checking…</span>}><GoogleConnection /></Suspense>
+                <Suspense fallback={<span className="connection-state">Checking…</span>}><ProviderConnection provider="google" /></Suspense>
               </li>
               <li>
                 <span className="provider-symbol"><IconBrandGithub aria-hidden="true" /></span>
-                <div><h3>GitHub</h3><p>Repository access</p></div>
-                <span className="connection-state">Coming soon</span>
+                <div><h3>GitHub</h3><p><Link href={`/${user.workspaceSlug}/import`}>Repository access</Link></p></div>
+                <Suspense fallback={<span className="connection-state">Checking…</span>}><ProviderConnection provider="github" /></Suspense>
               </li>
             </ul>
           </section>

@@ -1,0 +1,12 @@
+{
+  "name": "Marcel Local by Karthik",
+  "url": "https://github.com/karthiknadar1204/marcel",
+  "description": "Connect GitHub and choose a repository in your Marcel workspace.",
+  "callback_urls": ["http://localhost:3000/api/auth/callback/github"],
+  "setup_url": "http://localhost:3000/dashboard/import",
+  "setup_on_update": true,
+  "request_oauth_on_install": false,
+  "public": false,
+  "default_permissions": { "metadata": "read", "emails": "read" },
+  "default_events": []
+}

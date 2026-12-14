@@ -3,25 +3,27 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { backendOrigin } from "./backend";
 
+import type { RepositoryAccess } from "../../shared/github";
+
 export type WorkspaceUser = { name: string; email: string; workspaceSlug: string };
 type Session = { user: WorkspaceUser };
 type LoginPath = "/login" | "/login?next=import";
 
 const workspaceSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{4,}$/;
 
-async function authRequest(endpoint: "get-session" | "list-accounts") {
+async function sessionRequest(path: "/api/auth/get-session" | "/api/auth/list-accounts" | "/api/github/repositories") {
   const cookieStore = await cookies();
   const token = cookieStore.get("__Secure-marcel.session_token") ?? cookieStore.get("marcel.session_token");
   if (!token) return null;
 
-  return fetch(new URL(`/api/auth/${endpoint}`, backendOrigin), {
+  return fetch(new URL(path, backendOrigin), {
     headers: { cookie: `${token.name}=${encodeURIComponent(token.value)}` },
     cache: "no-store",
   });
 }
 
 export async function getSession(): Promise<Session | null> {
-  const response = await authRequest("get-session");
+  const response = await sessionRequest("/api/auth/get-session");
   if (!response) return null;
   if (!response.ok) throw new Error("Unable to read the Marcel session");
   const session: Session | null = await response.json();
@@ -46,11 +48,18 @@ export async function requireWorkspaceUser(slug: string, loginPath: LoginPath) {
 
 export async function getLinkedProviders(): Promise<string[] | null> {
   try {
-    const response = await authRequest("list-accounts");
+    const response = await sessionRequest("/api/auth/list-accounts");
     if (!response?.ok) return null;
     const accounts: { providerId: string }[] = await response.json();
     return accounts.map(account => account.providerId);
   } catch {
     return null;
   }
+}
+
+export async function getRepositoryAccess(): Promise<RepositoryAccess> {
+  const response = await sessionRequest("/api/github/repositories").catch(() => undefined);
+  if (response === null || response?.status === 401) redirect("/login?next=import");
+  if (!response?.ok) return { status: "unavailable" };
+  return response.json();
 }
