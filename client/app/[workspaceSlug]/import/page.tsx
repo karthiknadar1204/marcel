@@ -11,13 +11,20 @@ import { ConnectGitHub, RepositoryPicker } from "./repository-picker";
 
 export const metadata: Metadata = { title: "New project | Marcel" };
 
+function connectionError(error: string | string[]) {
+  if (error === "account_already_linked_to_different_user") return "This GitHub account is already connected to another workspace.";
+  if (error === "github_access") return "Marcel couldn’t check repository access. Try Manage GitHub access again.";
+  return "GitHub authorization didn’t finish. You can try again.";
+}
+
 async function GitHubSource({ workspace, account }: { workspace: string; account: string | undefined }) {
   const path = `/${workspace}/import`;
   const access = await getRepositoryAccess(account);
   switch (access.status) {
     case "connect":
       return <div className="workspace-panel repo-prompt"><span className="provider-symbol"><IconBrandGithub /></span><h2>Import Git repository</h2>
-        <p>Connect your GitHub account to choose a repository.</p><ConnectGitHub path={path} mode="connect" />
+        <p>Grant read access on GitHub, then choose a repository here.</p>
+        <ConnectGitHub path={path} mode="connect" />
       </div>;
     case "unconfigured":
       return <p className="workspace-panel repo-notice">GitHub access has not been configured for this Marcel instance.</p>;
@@ -35,7 +42,7 @@ async function GitHubSource({ workspace, account }: { workspace: string; account
       return access.selection ? <RepositoryPanel path={path} selection={access.selection}>{content}</RepositoryPanel> : <section className="workspace-panel">{content}</section>;
     }
     case "ready":
-      return <RepositoryPicker key={access.selection.activeId} selection={access.selection} repositories={access.repositories} workspace={workspace} installURL={access.installURL} />;
+      return <RepositoryPicker key={access.selection.activeId} selection={access.selection} repositories={access.repositories} workspace={workspace} />;
   }
 }
 
@@ -49,7 +56,7 @@ export default async function ImportProject({ params, searchParams }: PageProps<
       <div className="repo-import">
         <Link className="guide-link" href={`/${user.workspaceSlug}`}><IconArrowLeft aria-hidden="true" /> Overview</Link>
         <h1>New project</h1>
-        {error && <p role="alert" className="repo-notice">{error === "account_already_linked_to_different_user" ? "This GitHub account is already connected to another Marcel account." : "GitHub authorization didn’t finish. You can try again."}</p>}
+        {error && <p role="alert" className="repo-notice">{connectionError(error)}</p>}
         <Suspense key={requestedAccount ?? "default"} fallback={repository ? <ProjectSetupSkeleton /> : <RepositoryPickerSkeleton />}>
           <GitHubSource workspace={user.workspaceSlug} account={requestedAccount} />
         </Suspense>

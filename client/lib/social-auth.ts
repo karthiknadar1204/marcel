@@ -5,6 +5,10 @@ const origins: Record<Provider, string> = {
   github: "https://github.com",
 };
 
+export function connectGitHub(errorPath: string) {
+  return openSocialAuth("github", "/dashboard/import?github=connected", errorPath);
+}
+
 export async function openSocialAuth(provider: Provider, callbackURL: string, errorCallbackURL: string) {
   const action = provider === "google" ? "sign-in/social" : "link-social";
   const response = await fetch(`/api/auth/${action}`, {

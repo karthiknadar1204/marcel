@@ -9,7 +9,7 @@ import {
   DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
-import { openSocialAuth } from "@/lib/social-auth";
+import { connectGitHub } from "@/lib/social-auth";
 import type { GitHubSelection } from "@/lib/github-types";
 import { RepositoryFieldsSkeleton } from "../workspace-skeletons";
 
@@ -25,7 +25,7 @@ export function RepositoryPanel({ selection, path, children }: { selection: GitH
     setError(false);
     setConnecting(true);
     try {
-      await openSocialAuth("github", path, accountPath(selection.activeId));
+      await connectGitHub(accountPath(selection.activeId));
     } catch {
       setConnecting(false);
       setError(true);

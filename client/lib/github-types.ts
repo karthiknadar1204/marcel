@@ -11,4 +11,4 @@ export type GitHubSelection = { activeId: string; accounts: GitHubAccount[] };
 export type RepositoryAccess =
   | { status: "unconfigured" | "connect" | "account_missing" }
   | { status: "unavailable" | "rate_limited" | "reconnect"; selection?: GitHubSelection }
-  | { status: "ready"; installURL: string; repositories: Repository[]; selection: GitHubSelection };
+  | { status: "ready"; repositories: Repository[]; selection: GitHubSelection };

@@ -11,7 +11,7 @@ import {
   ComboboxList, ComboboxTrigger, ComboboxValue,
 } from "@/components/ui/combobox";
 import { ProjectSetup } from "./project-setup";
-import { openSocialAuth } from "@/lib/social-auth";
+import { connectGitHub } from "@/lib/social-auth";
 import type { GitHubSelection, Repository } from "@/lib/github-types";
 
 export function ConnectGitHub({ path, mode }: { path: string; mode: "connect" | "reconnect" }) {
@@ -21,7 +21,7 @@ export function ConnectGitHub({ path, mode }: { path: string; mode: "connect" | 
     setPending(true);
     setFailed(false);
     try {
-      await openSocialAuth("github", path, path);
+      await connectGitHub(path);
     } catch {
       setFailed(true);
       setPending(false);
@@ -38,9 +38,10 @@ export function ConnectGitHub({ path, mode }: { path: string; mode: "connect" | 
 const allOwners = "All owners";
 const batchSize = 40;
 
-export function RepositoryPicker({ repositories, workspace, installURL, selection }: { repositories: Repository[]; workspace: string; installURL: string; selection: GitHubSelection }) {
+export function RepositoryPicker({ repositories, workspace, selection }: { repositories: Repository[]; workspace: string; selection: GitHubSelection }) {
   const path = `/${workspace}/import`;
   const accountPath = `${path}?account=${encodeURIComponent(selection.activeId)}`;
+  const managePath = `/dashboard/import?github=manage&account=${encodeURIComponent(selection.activeId)}`;
   const [owner, setOwner] = useState(allOwners);
   const owners = [...new Set(repositories.map(repo => repo.fullName.split("/")[0]))].sort();
   const params = useSearchParams();
@@ -113,6 +114,9 @@ export function RepositoryPicker({ repositories, workspace, installURL, selectio
         </div>
       </div>
     )}
-    <footer className="picker-footer"><span>Missing a repository?</span><a className="guide-link" href={installURL}>Manage GitHub access <IconExternalLink aria-hidden="true" /></a></footer>
+    <footer className="picker-footer">
+      <span>Missing a repository?</span>
+      <a className="guide-link" href={managePath}>Manage GitHub access <IconExternalLink aria-hidden="true" /></a>
+    </footer>
   </RepositoryPanel>;
 }

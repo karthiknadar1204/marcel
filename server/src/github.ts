@@ -54,11 +54,11 @@ async function accessibleRepositories(accessToken: string, selectedId: number | 
   return [...repositories.values()];
 }
 
-async function repositoryList(token: string | undefined, slug: string) {
+async function repositoryList(token: string | undefined) {
   if (!token) return { status: 'reconnect' } as const;
   try {
     const repositories = await accessibleRepositories(token, undefined);
-    return { status: 'ready', installURL: `https://github.com/apps/${slug}/installations/new`, repositories } as const;
+    return { status: 'ready', repositories } as const;
   } catch (error) {
     if (error instanceof GitHubError && error.limited) return { status: 'rate_limited' } as const;
     if (error instanceof GitHubError && error.status === 401) return { status: 'reconnect' } as const;
@@ -82,10 +82,10 @@ export async function selectAccount(headers: Headers, requestedId: string | unde
 async function repositoryAccess(headers: Headers, requestedId: string | undefined): Promise<RepositoryAccess> {
   const selected = await selectAccount(headers, requestedId);
   if (selected.status !== 'selected') return selected;
-  const { active, accounts, token, slug } = selected;
+  const { active, accounts, token } = selected;
   const [choices, listing] = await Promise.all([
     Promise.all(accounts.map(account => githubAccount(account.accountId, token))),
-    repositoryList(token, slug),
+    repositoryList(token),
   ]);
   return { ...listing, selection: { activeId: active.accountId, accounts: choices } };
 }
