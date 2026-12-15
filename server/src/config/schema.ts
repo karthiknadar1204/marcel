@@ -130,8 +130,8 @@ export const deployments = pgTable('deployments', {
     ${table.status} in ('failed', 'canceled') or (${table.status} = 'queued') = (${table.startedAt} is null)
   `),
   uniqueIndex('deployments_project_request').on(table.projectId, table.requestId).where(sql`${table.requestId} is not null`),
-  index('deployments_project_history').on(table.projectId, table.createdAt.desc(), table.id.desc()),
-  index('deployments_project_environment_history').on(table.projectId, table.environment, table.createdAt.desc(), table.id.desc()),
+  index('deployments_project_created_at').on(table.projectId, table.createdAt, table.id),
+  index('deployments_project_environment_created_at').on(table.projectId, table.environment, table.createdAt, table.id),
   index('deployments_project_commit').on(table.projectId, table.commitSha),
 ]);
 

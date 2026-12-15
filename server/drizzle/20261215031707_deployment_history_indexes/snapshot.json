@@ -1,0 +1,194 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "214eb6f2-a22e-4e7d-a02f-ecc14c4748e0",
+  "prevIds": [
+    "5bec04a4-3556-4f1a-935c-14ebc45c390d"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "deployments",
+        "deployments_project_history"
+      ],
+      "writes": [
+        "s|idx|public.deployments_project_history",
+        "n|idx|public.deployments_project_history",
+        "e|idx|public.deployments_project_history",
+        "n|rel|public.deployments_project_history"
+      ],
+      "reads": [
+        "e|tbl|public.deployments",
+        "n|sch|public",
+        "e|col|public.deployments.project_id",
+        "e|col|public.deployments.created_at",
+        "e|col|public.deployments.id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "deployments",
+        "deployments_project_environment_history"
+      ],
+      "writes": [
+        "s|idx|public.deployments_project_environment_history",
+        "n|idx|public.deployments_project_environment_history",
+        "e|idx|public.deployments_project_environment_history",
+        "n|rel|public.deployments_project_environment_history"
+      ],
+      "reads": [
+        "e|tbl|public.deployments",
+        "n|sch|public",
+        "e|col|public.deployments.project_id",
+        "e|col|public.deployments.environment",
+        "e|col|public.deployments.created_at",
+        "e|col|public.deployments.id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "deployments",
+        "deployments_project_created_at"
+      ],
+      "writes": [
+        "s|idx|public.deployments_project_created_at",
+        "n|idx|public.deployments_project_created_at",
+        "e|idx|public.deployments_project_created_at",
+        "n|rel|public.deployments_project_created_at"
+      ],
+      "reads": [
+        "n|tbl|public.deployments",
+        "n|sch|public",
+        "n|col|public.deployments.project_id",
+        "n|col|public.deployments.created_at",
+        "n|col|public.deployments.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "deployments",
+        "deployments_project_environment_created_at"
+      ],
+      "writes": [
+        "s|idx|public.deployments_project_environment_created_at",
+        "n|idx|public.deployments_project_environment_created_at",
+        "e|idx|public.deployments_project_environment_created_at",
+        "n|rel|public.deployments_project_environment_created_at"
+      ],
+      "reads": [
+        "n|tbl|public.deployments",
+        "n|sch|public",
+        "n|col|public.deployments.project_id",
+        "n|col|public.deployments.environment",
+        "n|col|public.deployments.created_at",
+        "n|col|public.deployments.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployments",
+        "name": "deployments_project_created_at",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployments",
+        "name": "deployments_project_environment_created_at",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "environment",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"deployments_project_history\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"deployments_project_environment_history\"]"
+    }
+  ]
+}
