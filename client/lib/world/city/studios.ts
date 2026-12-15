@@ -5,7 +5,7 @@ import type { Studio } from "../types"
 import { lots, landmarks, neighbourhoods, plotsPerNeighbourhood, type Lot } from "../layout"
 import { Ground } from "./ground"
 import { Batch, Shapes } from "./shapes"
-import { accents } from "./signs"
+import { accent, cladding, facade } from "./facades"
 
 const pearl = "#fff2dc"
 const ink = "#1d3c48"
@@ -62,8 +62,8 @@ function canopy(b: Batch, slot: number, color: string) {
 }
 
 function store(b: Batch, slot: number) {
-  const color = accents[slot % accents.length]
-  const wall = plaster[(slot + Math.floor(slot / 8) * 3) % 8]
+  const color = accent(slot)
+  const wall = cladding(slot, plaster[(slot + Math.floor(slot / 8) * 3) % 8])
   b.box(0, 2.25, -0.79, 9.66, 4.5, 8.2, wall)
   b.box(0, 0.2, -0.79, 9.76, 0.4, 8.32, "#967c71")
   for (const side of [-1, 1]) {
@@ -181,11 +181,14 @@ function studio(b: Batch, lot: Lot) {
   const { slot, x, z, dir } = lot
   b.place(x, 0, z, dir === 1 ? 0 : Math.PI)
   store(b, slot)
-  const count = slot < lots.length ? [1, 1, 2, 0, 1, 2, 0, 1, 1, 2, 1, 0, 2, 1, 1, 2][slot % 16] : 0
+  if (slot >= lots.length) {
+    landmark(b, slot, 4.7)
+    return
+  }
+  if (neighbourhoods[Math.floor(slot / plotsPerNeighbourhood)].id !== "creative") return
+  const count = [1, 1, 2, 0, 1, 2, 0, 1, 1, 2, 1, 0, 2, 1, 1, 2][slot % 16]
   for (let i = 0; i < count; i++) windowsAt(b, slot, 6.14 + 2.95 * i, i)
-  const top = count * 2.95 + 4.7
-  if (slot >= lots.length) landmark(b, slot, top)
-  else roof(b, slot, top)
+  roof(b, slot, count * 2.95 + 4.7)
 }
 
 function openStudio(street: Batch, lot: Lot, project: Studio) {
@@ -250,6 +253,8 @@ function shopfronts(parent: Group, row: Lot[]) {
         const project = occupied.get(lot.slot)
         if (project) openStudio(batch, lot, project)
         else studio(batch, lot)
+        batch.place(lot.x, 0, lot.z, lot.dir === 1 ? 0 : Math.PI)
+        facade(batch, lot.slot)
       }
       batch.finish(shapes, root)
     },

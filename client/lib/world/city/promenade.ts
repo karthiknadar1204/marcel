@@ -180,8 +180,9 @@ export function promenade(parent: Group, shapes: Shapes, ground: Ground, obstacl
       }
       const inner = t > 0 ? 5.75 : 10.5
       placePalm(s * inner, t * 4.28)
-      placePalm(s * 26.5, t * 10.36)
-      for (const x of [4.79, 26.5, 48]) {
+      const pole = s < 0 && t < 0 ? 30.9 : 26.5
+      placePalm(s * pole, t * 10.36)
+      for (const x of [4.79, pole, 48]) {
         placeLamp(x * s, t * 10.5)
         b.column(x * s, 5.17, t * 10.5, 0.075, 1.65, metal)
         b.shape("rock", x * s, 6.06, t * 10.5, 0.26, 0.26, 0.26, honey)
@@ -206,8 +207,8 @@ export function promenade(parent: Group, shapes: Shapes, ground: Ground, obstacl
         if (s === t && z === 30) continue
         placeTree(s * (z % 12 === 0 ? 60.66 : 65.73), z * t, random() < 0.33)
       }
-      festoon(b, 4.79 * s, 10.5 * t, 21.71 * s)
-      festoon(b, 26.5 * s, 10.5 * t, 21.5 * s)
+      festoon(b, 4.79 * s, 10.5 * t, (pole - 4.79) * s)
+      festoon(b, pole * s, 10.5 * t, (48 - pole) * s)
     }
     for (const z of [-54, 54]) placeLamp(s * 16.6, z)
     for (const x of [-47, -41, -34, -23]) placeTree(x, 60 + s * 5, random() < 0.42)

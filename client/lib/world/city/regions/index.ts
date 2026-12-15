@@ -1,5 +1,6 @@
 import type { Group, Vector3 } from "three"
 import { alpine, bridges, desert, downtown, inside, marina, northwest, regions, southwest } from "../../region"
+import { lots } from "../../layout"
 import type { Obstacle } from "../../types"
 import { Wayfinding } from "../airport/signs"
 import type { Shapes } from "../shapes"
@@ -21,6 +22,9 @@ export function districts(root: Group, shapes: Shapes, obstacles: Obstacle[]) {
     if (site.area === northwest) rotors.push(...turbines(site))
     if (site.area === marina) beachfront(site)
     if (site.area === southwest) sailRock(site)
+    for (const lot of lots) {
+      if (inside(site.area, lot.x, lot.z, 0)) site.ground.cast(lot.x, lot.z, 10, 10, 8)
+    }
     site.finish()
     root.add(site.root)
   }

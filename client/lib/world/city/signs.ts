@@ -7,6 +7,8 @@ import {
   SRGBColorSpace,
 } from "three"
 import { landmarks, lots } from "../layout"
+import { scoreboards } from "./scoreboards"
+import { accent } from "./facades"
 import type { Studio } from "../types"
 
 const facades = [...lots, ...landmarks]
@@ -20,7 +22,6 @@ const signs = [
   ...lots.map((l) => "Open plot · " + String(l.slot + 1).padStart(2, "0")),
   ...landmarks.map((l) => l.name),
 ]
-export const accents = ["#188379", "#db594e", "#4469a0", "#bf6a39", "#188888", "#d14b64", "#7761a7", "#638336"]
 const night = "#132b3d"
 const paper = "#fff9e8"
 
@@ -39,7 +40,7 @@ function shortText(value: string, limit: number) {
 
 function paintTile(ctx: CanvasRenderingContext2D, slot: number, studio: Studio | undefined) {
   const name = studio?.name ?? signs[slot]
-  const color = studio?.color ?? accents[slot % accents.length]
+  const color = studio?.color ?? accent(slot)
   const highlight = contrast(color)
   const initial = !studio && slot < lots.length ? "+" : Array.from(name)[0]?.toUpperCase() || "+"
   const domain = studio
@@ -144,6 +145,7 @@ function atlasGeometry(occupied: Set<number>, visiting: number | undefined) {
 export class Signs {
   private readonly ctx: CanvasRenderingContext2D
   private readonly texture: CanvasTexture
+  private readonly scores = scoreboards()
   private readonly marks = new Map<number, string>()
   readonly mesh: Mesh<BufferGeometry, MeshBasicMaterial>
 
@@ -159,11 +161,13 @@ export class Signs {
     this.texture.colorSpace = SRGBColorSpace
     this.texture.anisotropy = 4
     this.mesh = new Mesh(atlasGeometry(new Set(), undefined), new MeshBasicMaterial({ map: this.texture }))
+    this.mesh.add(this.scores.mesh)
     this.mesh.name = "Studio signs"
   }
 
   private arrangement = ""
   refresh(studios: Studio[], visiting: number | undefined) {
+    this.scores.refresh(studios, visiting)
     const key = JSON.stringify([visiting, studios.map((s) => s.slot)])
     if (key !== this.arrangement) {
       this.mesh.geometry.dispose()
@@ -199,6 +203,7 @@ export class Signs {
   }
 
   dispose() {
+    this.scores.dispose()
     this.marks.clear()
     this.texture.dispose()
     this.mesh.material.dispose()
