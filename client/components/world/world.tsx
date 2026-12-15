@@ -22,9 +22,10 @@ import Link from "next/link";
 import { useWorld, type WorldState } from "@/hooks/use-world";
 import { circuit, skyCircuit, displayTime, locationName, souvenirs } from "@/lib/world/activities";
 import { nearSlot } from "@/lib/world/engine";
-import { isPreview, record, updateStudio } from "@/lib/world/directory";
+import { isPick, isPreview, record, updateStudio } from "@/lib/world/directory";
 import { landmarks, lots } from "@/lib/world/layout";
 import { defaultFurniture } from "@/lib/world/interior/furniture";
+import { SaveProject } from "./studio";
 import { Furnish } from "./furnish";
 import type { Studio, World } from "@/lib/world/types";
 import { boardingPoint, isAircraft } from "@/lib/world/geography";
@@ -88,10 +89,17 @@ function Proximity({ w }: { w: WorldState }) {
           <StudioIcon studio={studio} />
           <span>
             {studio.name}
-            <small>View project</small>
+            <small>
+              {isPreview(studio)
+                ? "Private preview"
+                : isPick(studio)
+                  ? new URL(studio.url).hostname
+                  : `${studio.visits} ${studio.visits === 1 ? "visitor" : "visitors"} · ${studio.clicks} ${studio.clicks === 1 ? "click" : "clicks"}`}
+            </small>
           </span>
           <IconChevronRight />
         </button>
+        {!isPreview(studio) && <SaveProject w={w} studio={studio} />}
         <a
           className="mw-primary"
           aria-label="Visit site"
@@ -125,7 +133,7 @@ function Proximity({ w }: { w: WorldState }) {
       </section>
     );
   }
-  if (w.hud.nearbyCar)
+  if (w.hud.nearbyCar && (!studio || studio.slug === dismissed))
     return (
       <section className="mw-near mw-glass">
         <button className="mw-row" aria-label="Take car" onClick={() => interact(w)}>
@@ -164,9 +172,14 @@ function Proximity({ w }: { w: WorldState }) {
           </span>
           <IconChevronRight />
         </button>
+        {w.hud.nearbyCar && (
+          <button className="mw-icon" onClick={() => interact(w)} title="Take car (E)" aria-label="Take car">
+            <IconCar />
+          </button>
+        )}
         {(!isPreview(studio) || !studio.hosted) && (
           <button className="mw-primary" aria-label="Enter studio" onClick={() => w.enter(studio)}>
-            Enter <kbd>E</kbd>
+            Enter {!w.hud.nearbyCar && <kbd>E</kbd>}
           </button>
         )}
         <button className="mw-icon" onClick={() => setDismissed(studio.slug)} aria-label="Dismiss studio">

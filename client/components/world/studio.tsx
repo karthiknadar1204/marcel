@@ -115,7 +115,7 @@ export function StudioForm({ w }: { w: WorldState }) {
         ).find((s) => s.slug === preview.slug);
         if (placed) w.visit(placed);
         w.patch({ draft: placed ?? preview });
-        w.toast("Private preview saved on this device");
+        w.toast("Private preview saved · Walk inside to decorate");
         return;
       }
       const design = {
@@ -274,6 +274,22 @@ export function StudioForm({ w }: { w: WorldState }) {
   );
 }
 
+export function SaveProject({ w, studio: s }: { w: WorldState; studio: Studio }) {
+  const saved = w.progress.saved.includes(s.slug);
+  function save() {
+    if (!saved && w.progress.saved.length >= 512) {
+      w.toast("Remove a saved project to make room for another.");
+      return;
+    }
+    w.patch({ saved: saved ? w.progress.saved.filter((x) => x !== s.slug) : [...w.progress.saved, s.slug] });
+  }
+  return (
+    <button className="mw-icon" aria-label={saved ? "Unsave project" : "Save project"} onClick={save}>
+      {saved ? <IconBookmarkFilled /> : <IconBookmark />}
+    </button>
+  );
+}
+
 export function StudioDetails({ w }: { w: WorldState }) {
   const studio = w.studios.find((s) => s.slug === w.selected);
   const [status, setStatus] = useState("");
@@ -282,7 +298,6 @@ export function StudioDetails({ w }: { w: WorldState }) {
   if (!studio) return <p>This studio is no longer available.</p>;
   const s = studio;
   const draft = isPreview(s);
-  const saved = w.progress.saved.includes(s.slug);
   const path = "/studios/" + s.slug;
   async function action(task: () => Promise<void>) {
     setBusy(true);
@@ -310,13 +325,6 @@ export function StudioDetails({ w }: { w: WorldState }) {
     w.patch({ saved: w.progress.saved.filter((x) => x !== s.slug) });
     w.close();
     w.toast("Studio removed");
-  }
-  function save() {
-    if (!saved && w.progress.saved.length >= 512) {
-      setStatus("Remove a saved project to make room for another.");
-      return;
-    }
-    w.patch({ saved: saved ? w.progress.saved.filter((x) => x !== s.slug) : [...w.progress.saved, s.slug] });
   }
   return (
     <div className="mw-stack">
@@ -359,9 +367,7 @@ export function StudioDetails({ w }: { w: WorldState }) {
         </a>
         {!draft && (
           <>
-            <button className="mw-icon" aria-label={saved ? "Unsave project" : "Save project"} onClick={save}>
-              {saved ? <IconBookmarkFilled /> : <IconBookmark />}
-            </button>
+            <SaveProject w={w} studio={s} />
             <button
               className="mw-icon"
               aria-label="Copy studio link"

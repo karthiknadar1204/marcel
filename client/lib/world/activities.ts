@@ -13,6 +13,11 @@ export const souvenirs = [
   { x: 38, z: 56, name: "Sunset" },
   { x: 0, z: 63, name: "Harbour" },
   { x: -30, z: 80, name: "Lagoon" },
+  ...destinations.map(({ x, z, yaw, name }) => ({
+    x: x + Math.round(Math.sin(yaw) * 14),
+    z: z + Math.round(Math.cos(yaw) * 14),
+    name,
+  })),
 ];
 
 export const circuit = [
