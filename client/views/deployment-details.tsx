@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { targetLabels } from "@/types/projects";
 import { getDeployment } from "@/lib/api/projects";
 import { DeploymentStatus, DeploymentTime, duration } from "@/components/deployments/deployment-summary";
+import { Redeploy } from "@/components/deployments/redeploy";
 import { CancelBuild } from "@/components/deployments/cancel-build";
 import { BuildLogs } from "@/components/deployments/build-progress";
 import { ReleaseAction } from "@/components/deployments/release-action";
@@ -24,7 +25,7 @@ export async function DeploymentDetails({ path, workspace, projectId, deployment
   if (previewUrl) domains.set(previewUrl, "Deployment");
   if (deployment.branchUrl) domains.set(deployment.branchUrl, "Branch");
   if (live) domains.set(production.url, "Production");
-  const trigger = { push: "Git push", pull_request: "Pull request", manual: "Manual deployment", redeploy: "Promotion" }[deployment.trigger];
+  const trigger = { push: "Git push", pull_request: "Pull request", manual: "Manual deployment", redeploy: deployment.rebuiltFromId ? "Redeploy" : "Promotion" }[deployment.trigger];
 
   return <>
     <Link className="guide-link" href={path + "/deployments"}><IconArrowLeft />Deployments</Link>
@@ -34,6 +35,8 @@ export async function DeploymentDetails({ path, workspace, projectId, deployment
         <div className="release-buttons">
           {visit && <Link className={buttonVariants({ variant: "outline" })}
             href={`${path}/logs?deployment=${deploymentId}&range=1440`}>Runtime logs</Link>}
+          {!active && <Redeploy workspace={workspace} projectId={projectId} autoAssign={production.autoAssign}
+            deployment={{ id: deployment.id, commitSha, commitMessage: deployment.commitMessage, environment, status, branch, createdAt: deployment.createdAt }} />}
           {active && status !== "publishing" && <CancelBuild workspace={workspace} projectId={projectId} deploymentId={deploymentId} />}
           {!live && previewUrl && status === "ready" &&
             <ReleaseAction {...release} key={production.revision} target={{ id: deploymentId, commitSha }}
@@ -62,6 +65,7 @@ export async function DeploymentDetails({ path, workspace, projectId, deployment
             <dd><IconGitCommit /><a className="source-commit" title={commitSha} href={`https://github.com/${repository}/commit/${commitSha}`} target="_blank" rel="noreferrer">
               <code>{commitSha.slice(0, 7)}</code> {deployment.commitMessage}
             </a></dd>
+            {deployment.rebuiltFromId && <dd><Link href={`${path}/deployments/${deployment.rebuiltFromId}`}>Rebuilt from {deployment.rebuiltFromId.slice(0, 8)}</Link></dd>}
             {deployment.promotedFromId && <dd><Link href={`${path}/deployments/${deployment.promotedFromId}`}>Promoted from {deployment.promotedFromId.slice(0, 8)}</Link></dd>}
           </dl>
         </div>
@@ -82,6 +86,11 @@ export async function DeploymentDetails({ path, workspace, projectId, deployment
         {deployment.installCommand && <div><dt>Install command</dt><dd><code>{deployment.installCommand}</code></dd></div>}
         {deployment.buildCommand && <div><dt>Build command</dt><dd><code>{deployment.buildCommand}</code></dd></div>}
         {deployment.outputDirectory && <div><dt>Output directory</dt><dd><code>{deployment.outputDirectory}</code></dd></div>}
+        {deployment.buildSettings && <>
+          <div><dt>Build machine</dt><dd>Node.js {deployment.buildSettings.node} · {deployment.buildSettings.machine === "large" ? "2 vCPU · 4 GB" : "1 vCPU · 2 GB"} · {deployment.buildSettings.minutes} min limit</dd></div>
+          <div><dt>Cache</dt><dd>{deployment.buildSettings.restoreCache ? "Reuse when available" : "Clean build"}</dd></div>
+          {!!deployment.buildSettings.checks.length && <div><dt>Required checks</dt><dd>{deployment.buildSettings.checks.join(", ")}</dd></div>}
+        </>}
         {deployment.outputBytes !== null && <div><dt>Build output</dt><dd>{formatSize(deployment.outputBytes)}</dd></div>}
       </dl>
     </details>

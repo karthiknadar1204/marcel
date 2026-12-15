@@ -46,7 +46,7 @@ export async function DeploymentHistory({ workspace, projectId, query }: Props) 
             <Link className="production-commit" href={list + "/" + item.deploymentId}>
               <code>{item.commitSha.slice(0, 7)}</code><span>{item.commitMessage}</span>
             </Link>
-            <span>{item.actor} · <DeploymentTime createdAt={item.createdAt} /></span>
+            <span>{item.actor}{item.reason && " · " + item.reason} · <DeploymentTime createdAt={item.createdAt} /></span>
             <div className="release-route">
               {item.previousId && item.previousId !== item.deploymentId && <>
                 <Link href={list + "/" + item.previousId}><code>{item.previousId.slice(0, 8)}</code></Link> →{" "}

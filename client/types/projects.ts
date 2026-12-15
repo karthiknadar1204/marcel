@@ -1,3 +1,5 @@
+import type { BuildSettings } from "./build";
+
 export type VariableTarget = "both" | "production" | "preview";
 export type Variable = { key: string; target: VariableTarget };
 export type ProjectSummary = { id: string; name: string; root: string; repository: string };
@@ -56,6 +58,7 @@ export type Release = {
   revision: number;
   action: "deploy" | "promote" | "rollback" | "resume";
   actor: string;
+  reason: string | null;
   previousId: string | null;
   deploymentId: string;
   commitSha: string;
@@ -80,6 +83,8 @@ export type Deployment = DeploymentSummary & Pick<SourceDetails, "framework" | "
   branchUrl: string | null;
   pullRequest: number | null;
   trigger: "push" | "pull_request" | "manual" | "redeploy";
+  rebuiltFromId: string | null;
+  buildSettings: (BuildSettings & { restoreCache: boolean }) | null;
   promotedFromId: string | null;
   previouslyLive: boolean;
   production: Production;
@@ -88,6 +93,7 @@ export type Deployment = DeploymentSummary & Pick<SourceDetails, "framework" | "
   failureReason: string | null;
 };
 export type Project = ProjectSummary & ProjectSource & {
+  buildSettings: BuildSettings | null;
   automaticBuilds: boolean;
   branch: string;
   source: SourceDetails | null;

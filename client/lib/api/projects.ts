@@ -61,6 +61,12 @@ export function stopDeployment(id: string, deploymentId: string) {
   }).catch(() => undefined);
 }
 
+export function projectAction(id: string, action: "build-settings" | "redeploy" | "domains", input: object) {
+  return sessionRequest(`${projectPath(id)}/${action}`, undefined, {
+    method: "POST", body: JSON.stringify(input),
+  }).catch(() => undefined);
+}
+
 export function createDeployment(id: string, input: DeploymentRequest) {
   return sessionRequest(`${projectPath(id)}/deployments`, undefined, {
     method: "POST", body: JSON.stringify(input),

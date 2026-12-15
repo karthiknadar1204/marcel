@@ -3,6 +3,7 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { getProject } from "@/lib/api/projects";
 import { ProjectSetup } from "@/components/projects/project-setup";
+import { BuildConfiguration } from "@/components/projects/build-settings";
 import { DeleteProject } from "@/components/projects/delete-project";
 
 type Props = { workspace: string; id: string; editing: boolean };
@@ -40,6 +41,9 @@ export async function ProjectSettings({ workspace, id, editing }: Props) {
       </>}
       <div><dt>Environment variables</dt><dd><Link className="preview-url" href={path + "/environment"}>Manage variables ({project.variables.length})</Link></dd></div>
     </dl>
+    <BuildConfiguration key={id} workspace={workspace} id={id} initial={project.buildSettings}
+      updatedAt={project.updatedAt} source={project.source && { installCommand: project.source.installCommand,
+        buildCommand: project.source.buildCommand, outputDirectory: project.source.outputDirectory }} />
     <div className="project-management">
       {project.source && <a className="guide-link" href={`/api/projects/${project.id}/archive`} download><IconDownload />Download source</a>}
       <DeleteProject workspace={workspace} id={project.id} name={project.name} />
