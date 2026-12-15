@@ -47,6 +47,7 @@ export async function getDeployment(userId: string, projectId: string, deploymen
     deployment.buildStartedAt ? buildMessages(deploymentId) : '',
     productionState({ id: projectId, name: deployment.projectName }),
   ]);
-  const { previewHost, ...details } = deployment;
-  return { ...details, production, buildLog, previewUrl: details.status === 'ready' && previewHost ? previewUrl(previewHost) : null };
+  const { previewHost, branchHost, ...details } = deployment;
+  return { ...details, production, buildLog, branchUrl: details.status === 'ready' && branchHost ? previewUrl(branchHost) : null,
+    previewUrl: details.status === 'ready' && previewHost ? previewUrl(previewHost) : null };
 }

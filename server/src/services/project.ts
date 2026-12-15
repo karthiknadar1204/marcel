@@ -1,6 +1,8 @@
 import { symmetricEncrypt } from 'better-auth/crypto';
 import { rm } from 'node:fs/promises';
 import { removeRelease } from '../integrations/aws/storage';
+import { deleteRuntime } from '../integrations/aws/runtime';
+import { deleteDistribution } from '../integrations/aws/cdn';
 import {
   findProject, findProjectName, insertProject, listOwnedProjects, listVariables, removeProject, saveProject,
 } from '../repositories/project';
@@ -36,7 +38,7 @@ export async function getProject(userId: string, id: string) {
     recentDeployments(id, 5, 0),
     productionState(project),
   ]);
-  return { ...project, variables, deployments, production };
+  return { ...project, variables, deployments, production, automaticBuilds: !!process.env.MARCEL_HOSTING_STACK && project.connected };
 }
 
 export async function getHistory(userId: string, id: string, view: 'deployments' | 'releases', page: number) {
@@ -105,6 +107,10 @@ export async function editProject(userId: string, id: string, headers: Headers, 
 export async function deleteProject(userId: string, id: string) {
   const releases = await removeProject(userId, id);
   if (!releases) throw new ServiceError(404, 'Project not found.');
+  if (releases.length && process.env.MARCEL_HOSTING_STACK) {
+    await deleteRuntime(id);
+    void deleteDistribution(id).catch(() => console.error('CDN cleanup failed', id));
+  }
   for (const release of releases) {
     await removeRelease(release.id).catch(() => console.error('Release cleanup failed', release.id));
   }

@@ -2,6 +2,8 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { db, type Transaction } from '../config/db';
 import { deployments, productionReleases, productionRoutes, projects, user } from '../models';
 import { previewUrl, productionHost } from '../config/preview';
+import { routeVersion } from '../integrations/aws/runtime';
+import { productionDomain } from '../integrations/aws/cdn';
 
 type Route = typeof productionRoutes.$inferSelect;
 type Project = Pick<typeof projects.$inferSelect, 'id' | 'name'>;
@@ -25,12 +27,32 @@ export function clearPending(tx: Transaction, projectId: string, deploymentId: s
     .where(and(eq(productionRoutes.projectId, projectId), eq(productionRoutes.pendingId, deploymentId)));
 }
 
+export function prepareDomain(projectId: string, deploymentId: string, version: string) {
+  return db.transaction(async tx => {
+    const match = and(eq(productionRoutes.projectId, projectId), eq(productionRoutes.pendingId, deploymentId));
+    const [route] = await tx.select().from(productionRoutes).where(match).for('update');
+    if (!route || route.currentId) return;
+    const origin = await routeVersion(projectId, 'production', version);
+    if (route.host.endsWith('.cloudfront.net')) return route.host;
+    const host = await productionDomain(projectId, origin);
+    await tx.update(productionRoutes).set({ host }).where(match);
+    return host;
+  });
+}
+
 export async function switchProduction(tx: Transaction, route: Route, action: Action, deploymentId: string, actorId: string) {
   const { projectId, currentId: previousId } = route;
   const autoAssign = action === 'rollback' ? false : action === 'resume' ? true : route.autoAssign;
   const revision = route.revision + 1;
+  const [target] = await tx.select({ version: deployments.runtimeVersion }).from(deployments)
+    .where(and(eq(deployments.projectId, projectId), eq(deployments.id, deploymentId), eq(deployments.status, 'ready')));
+  let host = route.host;
+  if (target?.version && previousId !== deploymentId) {
+    const origin = await routeVersion(projectId, 'production', target.version);
+    if (!host.endsWith('.cloudfront.net')) host = await productionDomain(projectId, origin);
+  }
   await tx.update(productionRoutes).set({
-    currentId: deploymentId, pendingId: action === 'resume' ? route.pendingId : null, autoAssign, revision,
+    host, currentId: deploymentId, pendingId: action === 'resume' ? route.pendingId : null, autoAssign, revision,
   }).where(eq(productionRoutes.projectId, projectId));
   await tx.insert(productionReleases).values({ projectId, revision, action, actorId, previousId, deploymentId, autoAssign });
 }

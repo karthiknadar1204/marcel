@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../config/db';
 import { GitHubError } from '../integrations/github/client';
+import { branchAlias, retireAlias } from '../integrations/aws/runtime';
 import { branchRoutes, deployments, projects } from '../models';
 import { enqueueBuild, findRequest } from '../repositories/deployment';
 import { lockRoute, scheduleProduction } from '../repositories/production';
@@ -35,8 +36,11 @@ async function applyDelivery(event: Delivery, project: Project) {
         if (!(error instanceof GitHubError && error.status === 404)) throw error;
       }
     }
-    return db.delete(branchRoutes).where(and(where, pullRequest ? eq(branchRoutes.pullRequest, pullRequest) : undefined))
-      .returning({ host: branchRoutes.host });
+    return db.transaction(async tx => {
+      const [removed] = await tx.delete(branchRoutes).where(and(where, pullRequest ? eq(branchRoutes.pullRequest, pullRequest) : undefined))
+        .returning({ host: branchRoutes.host });
+      if (removed?.host) await retireAlias(projectId, branchAlias(branch));
+    });
   }
 
   if (await source.head(branch) !== event.sha) return;

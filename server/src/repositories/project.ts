@@ -31,7 +31,7 @@ export async function findProject(userId: string, id: string) {
   const [project] = await db.select({
     id: projects.id, name: projects.name, root: projects.root, githubAccountId: projects.githubAccountId,
     repositoryId: projects.repositoryId, repository: projects.repository, branch: projects.branch, private: projects.private,
-    source: projects.source, updatedAt: projects.updatedAt,
+    source: projects.source, updatedAt: projects.updatedAt, connected: sql<boolean>`${projects.githubInstallationId} is not null`,
   }).from(projects).where(owned(userId, id));
   return project;
 }

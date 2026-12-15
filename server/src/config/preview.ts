@@ -6,6 +6,7 @@ export function previewHost(project: string, id: string) {
 }
 
 export function previewUrl(host: string) {
+  if (host.endsWith('.on.aws') || host.endsWith('.cloudfront.net')) return 'https://' + host;
   return previewOrigin.protocol + '//' + host;
 }
 

@@ -1,3 +1,4 @@
+import { recordEvent, notifyDeployment } from './deployment-events';
 import { and, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import { db } from '../config/db';
 import { clearPending } from './production';
@@ -38,7 +39,7 @@ export async function claimBuildJob(source: 'queued' | 'expired') {
       .returning({ id: deployments.id, status: deployments.status }),
   );
   const recorded = db.$with('recorded').as(
-    db.insert(deploymentEvents).select(db.select({ deploymentId: preparing.id, status: preparing.status }).from(preparing)),
+    db.insert(deploymentEvents).select(db.select({ deploymentId: preparing.id, status: preparing.status }).from(preparing)).returning({ notice: notifyDeployment }),
   );
 
   const jobs = await db.with(candidate, claimed, preparing, recorded).select({
@@ -85,7 +86,7 @@ export function finishPreparation(lease: BuildLease, result: PreparationResult) 
       await tx.update(deployments).set({ status: 'failed', finishedAt: sql`now()`, failureReason: result.reason })
         .where(eq(deployments.id, deploymentId));
     }
-    await tx.insert(deploymentEvents).values({
+    await recordEvent(tx, {
       deploymentId, status: result.status === 'failed' ? 'failed' : 'preparing',
       message: result.status === 'failed' ? result.reason : `Prepared ${result.files} source files.`,
     });

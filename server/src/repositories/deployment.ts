@@ -1,6 +1,7 @@
+import { recordEvent } from './deployment-events';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db, type Transaction } from '../config/db';
-import { buildJobs, deploymentEvents, deployments, productionReleases, projects, projectVariables } from '../models';
+import { branchRoutes, buildJobs, deploymentEvents, deployments, productionReleases, projects, projectVariables } from '../models';
 
 const summary = {
   id: deployments.id, status: deployments.status, environment: deployments.environment,
@@ -10,7 +11,7 @@ const summary = {
 
 export async function enqueueBuild(tx: Transaction, input: typeof deployments.$inferInsert) {
   const [deployment] = await tx.insert(deployments).values(input).returning(summary);
-  await tx.insert(deploymentEvents).values({ deploymentId: deployment.id, status: deployment.status });
+  await recordEvent(tx, { deploymentId: deployment.id, status: deployment.status });
   const variables = await tx.select({ key: projectVariables.key, encryptedValue: projectVariables.encryptedValue })
     .from(projectVariables).where(and(eq(projectVariables.projectId, input.projectId),
       inArray(projectVariables.target, ['both', deployment.environment]))).orderBy(projectVariables.target);
@@ -63,6 +64,7 @@ export async function buildMessages(deploymentId: string) {
 export async function findDeployment(userId: string, projectId: string, deploymentId: string) {
   const [deployment] = await db.select({
     ...summary, projectName: projects.name, repository: deployments.repository, root: deployments.root,
+    trigger: deployments.trigger, branchHost: branchRoutes.host, pullRequest: branchRoutes.pullRequest,
     framework: deployments.framework, installCommand: deployments.installCommand,
     buildCommand: deployments.buildCommand, outputDirectory: deployments.outputDirectory,
     buildStartedAt: buildJobs.buildStartedAt, buildFinishedAt: buildJobs.buildFinishedAt,
@@ -72,6 +74,7 @@ export async function findDeployment(userId: string, projectId: string, deployme
     outputBytes: sql<number | null>`(${buildJobs.artifact}->>'size')::integer`,
     sourcePrepared: sql<boolean>`coalesce(${buildJobs.status} = 'prepared', false)`, failureReason: deployments.failureReason,
   }).from(deployments).innerJoin(projects, eq(projects.id, deployments.projectId))
+    .leftJoin(branchRoutes, and(eq(branchRoutes.projectId, projects.id), eq(branchRoutes.deploymentId, deployments.id)))
     .leftJoin(buildJobs, eq(buildJobs.deploymentId, deployments.id))
     .where(and(eq(projects.userId, userId), eq(projects.id, projectId), eq(deployments.id, deploymentId)));
   return deployment;

@@ -1,8 +1,9 @@
+import { recordEvent } from './deployment-events';
 import { and, eq, lte, or, sql } from 'drizzle-orm';
 import { leaseExpiry, ownsJob, type BuildLease } from './build-queue';
 import { db } from '../config/db';
 import { clearPending } from './production';
-import { buildJobs, deployments, deploymentEvents, projects, user, type BuildArtifact } from '../models';
+import { buildJobs, deployments, projects, user, type BuildArtifact } from '../models';
 
 export const buildStartMessage = 'Starting isolated build.';
 
@@ -33,7 +34,7 @@ export function claimExecution(id: string | null) {
     }).where(eq(buildJobs.deploymentId, deploymentId)).returning({ startedAt: buildJobs.buildStartedAt });
     if (!job.buildStartedAt) {
       await tx.update(deployments).set({ status: 'building' }).where(eq(deployments.id, deploymentId));
-      await tx.insert(deploymentEvents).values({ deploymentId, status: 'building', message: buildStartMessage });
+      await recordEvent(tx, { deploymentId, status: 'building', message: buildStartMessage });
     }
     return { ...job, leaseToken, buildStartedAt: claimed.startedAt! };
   });
@@ -65,7 +66,7 @@ export function finishExecution(lease: BuildLease, result: { artifact: BuildArti
     await tx.update(deployments).set({ status, failureReason: reason, finishedAt: success ? null : sql`now()` })
       .where(eq(deployments.id, deploymentId));
     if (!success && deployment.environment === 'production') await clearPending(tx, deployment.projectId, deploymentId);
-    await tx.insert(deploymentEvents).values({
+    await recordEvent(tx, {
       deploymentId, status, message: reason ?? 'Build succeeded. Output staged for publishing.',
     });
     return true;
@@ -76,6 +77,6 @@ export async function recordBuildLog(lease: BuildLease, message: string) {
   await db.transaction(async tx => {
     const [job] = await tx.select({ deploymentId: buildJobs.deploymentId }).from(buildJobs)
       .where(ownsJob(lease)).for('update');
-    if (job) await tx.insert(deploymentEvents).values({ ...job, status: 'building', message });
+    if (job) await recordEvent(tx, { ...job, status: 'building', message });
   });
 }

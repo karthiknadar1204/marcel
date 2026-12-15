@@ -23,7 +23,8 @@ live('production changes content at a stable URL, preserves previews and rolls b
   const owner = crypto.randomUUID();
   const projectId = crypto.randomUUID();
   const path = '/api/projects/' + projectId;
-  const server = Bun.serve({ hostname: '127.0.0.1', port: Number(previewOrigin.port), fetch: app.fetch, idleTimeout: 30 });
+  const hosted = !!process.env.MARCEL_HOSTING_STACK;
+  const server = hosted ? null : Bun.serve({ hostname: '127.0.0.1', port: Number(previewOrigin.port), fetch: app.fetch, idleTimeout: 30 });
   const { test: helpers } = await betterAuth({ ...auth.options, plugins: [testUtils()] }).$context;
   try {
     await db.insert(user).values({ id: owner, name: 'Release test', email: owner + '@example.test', workspaceSlug: owner });
@@ -70,6 +71,16 @@ live('production changes content at a stable URL, preserves previews and rolls b
       return result;
     }
     async function html(url: string) {
+      if (!server) {
+        expect(url.startsWith('https://')).toBe(true);
+        for (let attempt = 0; attempt < 80; attempt++) {
+          const result = await fetch(url, { signal: AbortSignal.timeout(15000) }).catch(() => null);
+          if (result?.ok) return result.text();
+          await result?.body?.cancel();
+          await Bun.sleep(3000);
+        }
+        throw new Error('Public address did not become healthy.');
+      }
       const response = await fetch(server.url, { headers: { Host: new URL(url).host } });
       expect(response.status).toBe(200);
       return response.text();
@@ -78,6 +89,7 @@ live('production changes content at a stable URL, preserves previews and rolls b
     const first = await deploy('02c41ba1e85cadee05aa5d724cfd3d28291d2148', 'production', false);
     const a = await run(first, true);
     const url = a.production.url;
+    if (hosted) expect(new URL(url).host.endsWith('.cloudfront.net')).toBe(true);
     expect(a.production.current.id).toBe(first);
     expect(await html(url)).toContain('<html>');
 
@@ -110,14 +122,15 @@ live('production changes content at a stable URL, preserves previews and rolls b
     expect(await html(b.previewUrl)).toContain('<html lang="en">');
     expect(await html(a.previewUrl)).toContain('<html>');
   } finally {
-    server.stop(true);
+    server?.stop(true);
     const { headers } = await helpers.login({ userId: owner });
     headers.set('content-type', 'application/json');
     const items = await db.select({ id: deployments.id }).from(deployments).where(eq(deployments.projectId, projectId));
     await app.request(path, { method: 'DELETE', headers });
     for (const { id } of items) {
       await storage.send(new DeleteObjectCommand({ Bucket, Key: 'outputs/' + id + '/1.tgz' }));
+      if (hosted) await storage.send(new DeleteObjectCommand({ Bucket, Key: 'outputs/' + id + '/static.zip' }));
     }
     await helpers.deleteUser(owner);
   }
-}, 720000);
+}, 1200000);
