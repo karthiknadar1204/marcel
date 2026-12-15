@@ -20,6 +20,9 @@ test('project endpoints require a session', async () => {
   for (const route of ['branches', 'commits', 'detect']) {
     expect((await app.request('/api/github/source/' + route)).status).toBe(401);
   }
+  const deployments = `${endpoint}/${crypto.randomUUID()}/deployments`;
+  expect((await app.request(deployments, { method: 'POST' })).status).toBe(401);
+  expect((await app.request(`${deployments}/${crypto.randomUUID()}`)).status).toBe(401);
   for (const method of ['GET', 'POST', 'PUT', 'DELETE']) {
     const path = method === 'GET' || method === 'POST' ? endpoint : `${endpoint}/${crypto.randomUUID()}`;
     const response = await app.request(path, { method });
@@ -122,6 +125,7 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     expect(project.repository).toBe(repo);
     expect(project.root).toBe('client');
     expect(project.source).toEqual(preview);
+    expect(project.deployments).toEqual([]);
     if (process.env.TEST_INSTALLATION_ID) {
       const [saved] = await db.select({ installationId: projects.githubInstallationId })
         .from(projects).where(eq(projects.id, id));
@@ -155,17 +159,38 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
       expect((await app.request(url, { method, headers: guest.headers, body })).status).toBe(404);
     }
     expect((await app.request(endpoint + '/invalid', { headers })).status).toBe(404);
+    const deploy = (requestId: string, credentials: Headers) => app.request(url + '/deployments', {
+      method: 'POST', headers: credentials, body: JSON.stringify({
+        requestId, environment: 'preview', commitSha: revision.sha, projectUpdatedAt: project.updatedAt,
+      }),
+    });
+    const requestId = crypto.randomUUID();
+    expect((await deploy(requestId, guest.headers)).status).toBe(404);
+    const queued = await deploy(requestId, headers);
+    expect(queued.status).toBe(201);
+    const deployment = await queued.json();
+    const permalink = url + '/deployments/' + deployment.id;
+    expect((await app.request(permalink, { headers: guest.headers })).status).toBe(404);
     const edit = (data: typeof update) => app.request(url, { method: 'PUT', headers, body: JSON.stringify(data) });
     expect((await edit({ ...update, variables: [{ key: 'MISSING', target: 'both' }] })).status).toBe(409);
     expect((await edit({ ...update, root: 'server' })).status).toBe(200);
     const changed = await (await app.request(url, { headers })).json();
     expect(changed.source.framework).toBe('Hono');
     expect(changed.source.buildCommand).toBeNull();
+    expect(changed.deployments).toEqual([deployment]);
+    expect((await deploy(crypto.randomUUID(), headers)).status).toBe(409);
+    expect((await (await deploy(requestId, headers)).json()).id).toBe(deployment.id);
+    const snapshot = await (await app.request(permalink, { headers })).json();
+    expect(snapshot).toMatchObject({
+      ...deployment, commitSha: revision.sha, root: 'client', framework: 'Next.js', status: 'queued',
+    });
+    expect(JSON.stringify(snapshot)).not.toContain(value);
     const stored = await db.select().from(projectVariables).where(eq(projectVariables.projectId, id));
     const savedVariable = stored.find(row => row.target === 'preview')!;
     expect(savedVariable.encryptedValue).not.toContain(value);
     expect(await symmetricDecrypt({ key: process.env.PROJECT_ENCRYPTION_KEY!, data: savedVariable.encryptedValue })).toBe(value);
     expect((await app.request(url, { method: 'DELETE', headers })).status).toBe(204);
+    expect((await app.request(permalink, { headers })).status).toBe(404);
     expect((await app.request(url, { headers })).status).toBe(404);
     expect(await db.select().from(projectVariables).where(eq(projectVariables.projectId, id))).toHaveLength(0);
   } finally {

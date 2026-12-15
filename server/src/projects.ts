@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { auth } from './auth';
 import { db } from './config/db';
 import { projects, projectVariables } from './config/schema';
+import { deploymentRequest, getDeployment, queueDeployment, recentDeployments } from './deployments';
 import { inspectSource } from './framework';
 import { GitHubSource, installationSource, sourceError, type Revision } from './github-source';
 import { resolveRepository } from './github';
@@ -30,7 +31,7 @@ projectRoutes.use('*', async (c, next) => {
   await next();
 });
 
-projectRoutes.use('/:id', async (c, next) => {
+projectRoutes.use('/:id/*', async (c, next) => {
   if (!z.uuid().safeParse(c.req.param('id')).success) return c.json(missing, 404);
   await next();
 });
@@ -63,12 +64,30 @@ projectRoutes.get('/', async c => {
 projectRoutes.get('/:id', async c => {
   const [project] = await db.select({
     id: projects.id, name: projects.name, root: projects.root, githubAccountId: projects.githubAccountId,
-    repositoryId: projects.repositoryId, repository: projects.repository, branch: projects.branch, private: projects.private, source: projects.source,
+    repositoryId: projects.repositoryId, repository: projects.repository, branch: projects.branch, private: projects.private,
+    source: projects.source, updatedAt: projects.updatedAt,
   }).from(projects).where(owned(c.get('userId'), c.req.param('id')));
   if (!project) return c.json(missing, 404);
-  const variables = await db.select(variableFields).from(projectVariables)
-    .where(eq(projectVariables.projectId, project.id)).orderBy(projectVariables.key, projectVariables.target);
-  return c.json({ ...project, variables });
+  const [variables, deployments] = await Promise.all([
+    db.select(variableFields).from(projectVariables)
+      .where(eq(projectVariables.projectId, project.id)).orderBy(projectVariables.key, projectVariables.target),
+    recentDeployments(project.id),
+  ]);
+  return c.json({ ...project, variables, deployments });
+});
+
+projectRoutes.post('/:id/deployments', async c => {
+  const input = deploymentRequest.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ error: 'Invalid deployment request.' }, 400);
+  const result = await queueDeployment(c.get('userId'), c.req.param('id'), input.data);
+  return c.json(result.deployment, result.created ? 201 : 200);
+});
+
+projectRoutes.get('/:id/deployments/:deploymentId', async c => {
+  const { id, deploymentId } = c.req.param();
+  if (!z.uuid().safeParse(deploymentId).success) return c.json({ error: 'Deployment not found.' }, 404);
+  const deployment = await getDeployment(c.get('userId'), id, deploymentId);
+  return deployment ? c.json(deployment) : c.json({ error: 'Deployment not found.' }, 404);
 });
 
 async function projectSource(headers: Headers, accountId: string, repoId: number, root: string, revision: Revision) {
@@ -83,7 +102,6 @@ async function projectSource(headers: Headers, accountId: string, repoId: number
 
 projectRoutes.get('/:id/archive', async c => {
   const id = c.req.param('id');
-  if (!z.uuid().safeParse(id).success) return c.json(missing, 404);
   const [project] = await db.select({
     githubAccountId: projects.githubAccountId, repositoryId: projects.repositoryId, source: projects.source,
   }).from(projects).where(owned(c.get('userId'), id));

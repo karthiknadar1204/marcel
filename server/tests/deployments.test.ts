@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { betterAuth } from 'better-auth';
+import { testUtils } from 'better-auth/plugins';
 import { and, eq, gt, sql } from 'drizzle-orm';
+import app from '../src/app';
+import { auth } from '../src/auth';
 import { db } from '../src/config/db';
 import { buildJobs, deploymentEvents, deployments, projects, user } from '../src/config/schema';
 
@@ -28,6 +32,47 @@ describe.skipIf(!branch)('deployment storage on Neon', () => {
   afterAll(async () => {
     if (created) await db.delete(user).where(eq(user.id, userId));
   });
+
+  test('concurrent requests queue the selected revision with one event and one job', async () => {
+    const { test: helpers } = await betterAuth({ ...auth.options, plugins: [testUtils()] }).$context;
+    const { headers } = await helpers.login({ userId });
+    headers.set('content-type', 'application/json');
+    const [project] = await db.insert(projects).values({
+      ...source, repositoryId: 456, userId, name: 'manual', githubAccountId: '1', private: true,
+    }).returning();
+    const url = `/api/projects/${project.id}/deployments`;
+    const input = {
+      requestId: crypto.randomUUID(), commitSha: deployment.commitSha,
+      projectUpdatedAt: project.updatedAt.toISOString(), environment: 'preview',
+    };
+    const submit = (data: object) => app.request(url, { method: 'POST', headers, body: JSON.stringify(data) });
+    expect((await submit(input)).status).toBe(409);
+    await db.update(projects).set({ source: {
+      branch: 'feature', sha: input.commitSha, message: 'Add site', author: null, date: null,
+      framework: 'Vite', packageManager: 'bun', installCommand: 'bun install',
+      buildCommand: 'bun run build', outputDirectory: 'dist',
+    } }).where(eq(projects.id, project.id));
+    expect((await submit({ ...input, buildCommand: 'override' })).status).toBe(400);
+    expect((await submit({ ...input, commitSha: 'b'.repeat(40) })).status).toBe(409);
+    expect((await submit({ ...input, environment: 'both' })).status).toBe(400);
+    const responses = await Promise.all([submit(input), submit(input)]);
+    expect(responses.map(r => r.status).sort()).toEqual([200, 201]);
+    const [first, second] = await Promise.all(responses.map(r => r.json()));
+    expect(first).toEqual(second);
+    expect(first).toMatchObject({ branch: 'feature', commitSha: input.commitSha, status: 'queued' });
+    expect((await submit({ ...input, environment: 'production' })).status).toBe(409);
+    const records = await db.select().from(deployments).where(eq(deployments.projectId, project.id));
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ id: first.id, trigger: 'manual', repositoryId: 456, root: 'web' });
+    const events = await db.select().from(deploymentEvents).where(eq(deploymentEvents.deploymentId, first.id));
+    expect(events.map(event => event.status)).toEqual(['queued']);
+    const jobs = await db.select().from(buildJobs).where(eq(buildJobs.deploymentId, first.id));
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ status: 'queued', attempts: 0 });
+    const next = await submit({ ...input, requestId: crypto.randomUUID(), environment: 'production' });
+    expect(next.status).toBe(201);
+    expect((await next.json()).id).not.toBe(first.id);
+  }, 30000);
 
   test('deduplicates a request but permits a new deployment of the same commit', async () => {
     const requestId = crypto.randomUUID();

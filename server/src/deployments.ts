@@ -1,0 +1,68 @@
+import { and, desc, eq } from 'drizzle-orm';
+import { HTTPException } from 'hono/http-exception';
+import { z } from 'zod';
+import { db } from './config/db';
+import { buildJobs, deploymentEnvironment, deploymentEvents, deployments, projects } from './config/schema';
+import { sha } from './github-source';
+
+export const deploymentRequest = z.strictObject({
+  requestId: z.uuid(),
+  environment: z.enum(deploymentEnvironment.enumValues),
+  commitSha: sha,
+  projectUpdatedAt: z.iso.datetime(),
+});
+
+const summary = {
+  id: deployments.id, status: deployments.status, environment: deployments.environment,
+  branch: deployments.branch, commitSha: deployments.commitSha, commitMessage: deployments.commitMessage,
+  createdAt: deployments.createdAt,
+};
+
+export function queueDeployment(userId: string, projectId: string, input: z.infer<typeof deploymentRequest>) {
+  return db.transaction(async tx => {
+    const [project] = await tx.select().from(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.userId, userId))).for('update');
+    if (!project) throw new HTTPException(404, { message: 'Project not found.' });
+
+    const { requestId, environment } = input;
+    const [existing] = await tx.select(summary).from(deployments)
+      .where(and(eq(deployments.projectId, projectId), eq(deployments.requestId, requestId)));
+    if (existing) {
+      if (existing.commitSha !== input.commitSha || existing.environment !== environment) {
+        throw new HTTPException(409, { message: 'That request was used for a different deployment.' });
+      }
+      return { deployment: existing, created: false };
+    }
+
+    const { source, repository, repositoryId, githubInstallationId, root } = project;
+    if (!source) throw new HTTPException(409, { message: 'Select a commit in Edit setup before deploying.' });
+    if (source.sha !== input.commitSha || project.updatedAt.toISOString() !== input.projectUpdatedAt) {
+      throw new HTTPException(409, { message: 'Project settings changed. Reload and review them before deploying.' });
+    }
+    const [deployment] = await tx.insert(deployments).values({
+      projectId, requestId, environment, trigger: 'manual', repository, repositoryId, githubInstallationId, root,
+      branch: source.branch, commitSha: source.sha, commitMessage: source.message,
+      commitAuthor: source.author, commitDate: source.date ? new Date(source.date) : null,
+      framework: source.framework, packageManager: source.packageManager, installCommand: source.installCommand,
+      buildCommand: source.buildCommand, outputDirectory: source.outputDirectory,
+    }).returning(summary);
+    await tx.insert(deploymentEvents).values({ deploymentId: deployment.id, status: deployment.status });
+    await tx.insert(buildJobs).values({ deploymentId: deployment.id });
+    return { deployment, created: true };
+  });
+}
+
+export function recentDeployments(projectId: string) {
+  return db.select(summary).from(deployments).where(eq(deployments.projectId, projectId))
+    .orderBy(desc(deployments.createdAt), desc(deployments.id)).limit(5);
+}
+
+export async function getDeployment(userId: string, projectId: string, deploymentId: string) {
+  const [deployment] = await db.select({
+    ...summary, projectName: projects.name, repository: deployments.repository, root: deployments.root,
+    framework: deployments.framework, installCommand: deployments.installCommand,
+    buildCommand: deployments.buildCommand, outputDirectory: deployments.outputDirectory,
+  }).from(deployments).innerJoin(projects, eq(projects.id, deployments.projectId))
+    .where(and(eq(projects.userId, userId), eq(projects.id, projectId), eq(deployments.id, deploymentId)));
+  return deployment;
+}
