@@ -1,9 +1,9 @@
-import { and, eq, gt, lte, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import { db } from './config/db';
 import { buildJobs, deploymentEvents, deployments } from './config/schema';
 
 export const leaseSeconds = 60;
-const leaseExpiry = sql`now() + make_interval(secs => ${leaseSeconds})`;
+export const leaseExpiry = sql`now() + make_interval(secs => ${leaseSeconds})`;
 const leaseFields = {
   deploymentId: buildJobs.deploymentId,
   leaseToken: sql<string>`${buildJobs.leaseToken}`.as('lease_token'),
@@ -49,9 +49,9 @@ export async function claimBuildJob(source: 'queued' | 'expired') {
 }
 
 export type ClaimedBuild = NonNullable<Awaited<ReturnType<typeof claimBuildJob>>>;
-type BuildLease = Pick<ClaimedBuild, 'deploymentId' | 'leaseToken'>;
+export type BuildLease = Pick<ClaimedBuild, 'deploymentId' | 'leaseToken'>;
 
-function ownsJob(lease: BuildLease) {
+export function ownsJob(lease: BuildLease) {
   return and(
     eq(buildJobs.deploymentId, lease.deploymentId), eq(buildJobs.leaseToken, lease.leaseToken),
     eq(buildJobs.status, 'running'), gt(buildJobs.leaseExpiresAt, sql`clock_timestamp()`),
@@ -60,7 +60,7 @@ function ownsJob(lease: BuildLease) {
 
 export async function renewBuildLease(lease: BuildLease) {
   const rows = await db.update(buildJobs).set({ leaseExpiresAt: leaseExpiry, updatedAt: sql`now()` })
-    .from(deployments).where(and(ownsJob(lease), eq(buildJobs.deploymentId, deployments.id), eq(deployments.status, 'preparing')))
+    .from(deployments).where(and(ownsJob(lease), eq(buildJobs.deploymentId, deployments.id), inArray(deployments.status, ['preparing', 'building'])))
     .returning({ id: buildJobs.deploymentId });
   return rows.length === 1;
 }
@@ -76,6 +76,7 @@ export function finishPreparation(lease: BuildLease, result: PreparationResult) 
     const [job] = await tx.update(buildJobs).set({
       status: result.status, leaseToken: null, leaseExpiresAt: null, updatedAt: sql`now()`,
       lastError: result.status === 'failed' ? result.reason : null,
+      variables: result.status === 'failed' ? [] : undefined,
     }).where(ownsJob(lease)).returning({ id: buildJobs.deploymentId });
     if (!job) return false;
     if (result.status === 'failed') {

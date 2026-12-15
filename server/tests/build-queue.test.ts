@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { eq, sql } from 'drizzle-orm';
 import { claimBuildJob, finishPreparation, renewBuildLease } from '../src/build-queue';
+import { claimExecution, finishExecution, recordTask } from '../src/build-execution';
 import { db } from '../src/config/db';
 import { buildJobs, deploymentEvents, deployments, projects, user } from '../src/config/schema';
 import { queueDeployment } from '../src/deployments';
@@ -58,7 +59,7 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     await db.update(deployments).set({ githubInstallationId: 1 }).where(eq(deployments.id, first));
     const worker = Bun.spawn([process.execPath, 'run', 'worker', '--once'], {
       cwd: import.meta.dir + '/..', stdout: 'pipe', stderr: 'pipe',
-      env: { ...process.env, GITHUB_APP_PRIVATE_KEY_PATH: '' },
+      env: { ...process.env, GITHUB_APP_PRIVATE_KEY_PATH: '', MARCEL_BUILD_STACK: '' },
     });
     expect(await worker.exited).toBe(1);
     expect(await history(first)).toEqual(['queued', 'preparing', 'failed']);
@@ -104,6 +105,43 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     expect(await claimBuildJob('queued')).toBeNull();
     expect(await history(delayed)).toEqual(['queued']);
     expect(await history(canceled)).toEqual(['queued']);
+  }, 30000);
+
+  test('serializes workspace builds and resumes the same task after a worker restart', async () => {
+    const first = await enqueue();
+    const second = await enqueue();
+    for (const id of [first, second]) {
+      const job = (await claimBuildJob('queued'))!;
+      expect(job.deploymentId).toBe(id);
+      expect(await finishPreparation(job, { status: 'prepared', files: 1 })).toBe(true);
+    }
+    const claims = await Promise.all([claimExecution(null), claimExecution(null)]);
+    const running = claims.filter(job => job !== null);
+    expect(running).toHaveLength(1);
+    const [build] = running;
+    const next = build.deploymentId === first ? second : first;
+    expect(await claimExecution(next)).toBeNull();
+    const task = 'test-task-' + crypto.randomUUID();
+    expect(await recordTask(build, task)).toBe(true);
+    expect(await renewBuildLease(build)).toBe(true);
+    await db.update(buildJobs).set({ leaseExpiresAt: sql`now() - interval '1 second'` })
+      .where(eq(buildJobs.deploymentId, build.deploymentId));
+    const resumed = (await claimExecution(null))!;
+    expect(resumed).toMatchObject({ taskArn: task, attempts: 1, buildStartedAt: build.buildStartedAt });
+    expect(resumed.leaseToken).not.toBe(build.leaseToken);
+    expect(await recordTask(build, 'stale')).toBe(false);
+    expect(await finishExecution(build, { error: 'stale' })).toBe(false);
+    expect(await finishExecution(resumed, { error: 'Build failed' })).toBe(true);
+    expect(await history(build.deploymentId)).toEqual(['queued', 'preparing', 'preparing', 'building', 'failed']);
+    const nextBuild = (await claimExecution(null))!;
+    expect(nextBuild.deploymentId).toBe(next);
+    const artifact = { key: 'outputs/' + next, size: 123, sha256: 'test-checksum' };
+    expect(await finishExecution(nextBuild, { artifact })).toBe(true);
+    expect(await finishExecution(nextBuild, { error: 'replay' })).toBe(false);
+    const [stored] = await db.select().from(buildJobs).where(eq(buildJobs.deploymentId, next));
+    expect(stored).toMatchObject({ artifact, status: 'succeeded', leaseToken: null, leaseExpiresAt: null });
+    expect(await history(next)).toEqual(['queued', 'preparing', 'preparing', 'building', 'publishing']);
+    expect(await claimExecution(null)).toBeNull();
   }, 30000);
 
   test('an expired lease can be replaced once without restarting the deployment', async () => {

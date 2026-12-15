@@ -10,6 +10,7 @@ export const awsConfig = {
 const buildStack = z.object({
   Bucket: z.string().min(1),
   Cluster: z.string().min(1),
+  LogGroup: z.string().min(1),
   TaskDefinition: z.string().min(1),
   Subnet: z.string().min(1),
   SecurityGroup: z.string().min(1),

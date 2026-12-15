@@ -13,6 +13,10 @@ export function projectSourceDirectory(projectId: string) {
   return join(store, projectId);
 }
 
+export function removeCheckout(projectId: string, deploymentId: string) {
+  return rm(join(projectSourceDirectory(projectId), deploymentId), { recursive: true, force: true });
+}
+
 type Checkout = {
   deploymentId: string;
   attempts: number;

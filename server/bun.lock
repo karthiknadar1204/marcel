@@ -6,6 +6,7 @@
       "name": "server",
       "dependencies": {
         "@aws-sdk/client-cloudformation": "^3.1190.0",
+        "@aws-sdk/client-cloudwatch-logs": "^3.1190.0",
         "@aws-sdk/client-ecs": "^3.1190.0",
         "@aws-sdk/client-s3": "^3.1190.0",
         "@aws-sdk/s3-request-presigner": "^3.1190.0",
@@ -31,6 +32,8 @@
     "@aws-sdk/checksums": ["@aws-sdk/checksums@3.1002.10", "", { "dependencies": { "@aws-sdk/core": "^3.982.0", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.42.0", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-AIjpFxaRHjfiRFWpGUWiz6sssKaP0FR0Ehfkldf0xFaETvuhW/9cGN2x10wJfgiABLu8Evt9w8v/xMZe1uYLtQ=="],
 
     "@aws-sdk/client-cloudformation": ["@aws-sdk/client-cloudformation@3.1190.0", "", { "dependencies": { "@aws-sdk/core": "^3.982.0", "@aws-sdk/credential-provider-node": "^3.973.0", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.42.0", "@smithy/fetch-http-handler": "^5.8.1", "@smithy/node-http-handler": "^4.14.2", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-WYr12sXLZvwGtysb66GV86Pu113mTYGEBgEL8SDRdT8PLW/yVeknBYblWxO7W6oU+AljL+qPy3p+AQ2rqST0sQ=="],
+
+    "@aws-sdk/client-cloudwatch-logs": ["@aws-sdk/client-cloudwatch-logs@3.1190.0", "", { "dependencies": { "@aws-sdk/core": "^3.982.0", "@aws-sdk/credential-provider-node": "^3.973.0", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.42.0", "@smithy/fetch-http-handler": "^5.8.1", "@smithy/node-http-handler": "^4.14.2", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-6ccjVBHkNcHN1w4cz6RVlpTWgHA2/xonVPmx/m3rF/HmkDYzsuvHcK/yV+fjWGVwZHqfdcxjvXtaR6/YdFwAVg=="],
 
     "@aws-sdk/client-ecr": ["@aws-sdk/client-ecr@3.1190.0", "", { "dependencies": { "@aws-sdk/core": "^3.982.0", "@aws-sdk/credential-provider-node": "^3.973.0", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.42.0", "@smithy/fetch-http-handler": "^5.8.1", "@smithy/node-http-handler": "^4.14.2", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-KXn8oTI+O8gNtrQp+dZnLudo6aAt4HgTe8AKB2uuKTcG4vjS1cTYYHOUY8Hp8N4koBxIiTf4wylBqNrXcQTV5w=="],
 

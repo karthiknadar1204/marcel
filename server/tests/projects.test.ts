@@ -197,7 +197,7 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     const jobs = await db.select({ id: buildJobs.deploymentId }).from(buildJobs).limit(2);
     expect(jobs).toEqual([{ id: deployment.id }]);
     const worker = Bun.spawn([process.execPath, 'run', 'worker', '--once'], {
-      cwd: import.meta.dir + '/..', env: { ...process.env },
+      cwd: import.meta.dir + '/..', env: { ...process.env, MARCEL_BUILD_STACK: '' },
       stdout: 'pipe', stderr: 'pipe',
     });
     expect(await worker.exited).toBe(0);

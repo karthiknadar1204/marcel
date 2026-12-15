@@ -77,14 +77,25 @@ export function workspaceDeployments(userId: string) {
     .orderBy(desc(recent.createdAt), desc(recent.id)).limit(limit);
 }
 
+export async function buildMessages(deploymentId: string) {
+  const events = await db.select({ message: deploymentEvents.message }).from(deploymentEvents)
+    .where(and(eq(deploymentEvents.deploymentId, deploymentId), eq(deploymentEvents.status, 'building')))
+    .orderBy(deploymentEvents.sequence);
+  return events.map(event => event.message).join('\n');
+}
+
 export async function getDeployment(userId: string, projectId: string, deploymentId: string) {
   const [deployment] = await db.select({
     ...summary, projectName: projects.name, repository: deployments.repository, root: deployments.root,
     framework: deployments.framework, installCommand: deployments.installCommand,
     buildCommand: deployments.buildCommand, outputDirectory: deployments.outputDirectory,
+    buildStartedAt: buildJobs.buildStartedAt,
+    outputBytes: sql<number | null>`(${buildJobs.artifact}->>'size')::integer`,
     sourcePrepared: sql<boolean>`coalesce(${buildJobs.status} = 'prepared', false)`, failureReason: deployments.failureReason,
   }).from(deployments).innerJoin(projects, eq(projects.id, deployments.projectId))
     .leftJoin(buildJobs, eq(buildJobs.deploymentId, deployments.id))
     .where(and(eq(projects.userId, userId), eq(projects.id, projectId), eq(deployments.id, deploymentId)));
-  return deployment;
+  if (!deployment) return;
+  const buildLog = deployment.buildStartedAt ? await buildMessages(deploymentId) : '';
+  return { ...deployment, buildLog };
 }

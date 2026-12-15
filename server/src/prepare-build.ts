@@ -1,6 +1,5 @@
 import { rm } from 'node:fs/promises';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { finishPreparation, leaseSeconds, renewBuildLease, type ClaimedBuild } from './build-queue';
+import { finishPreparation, type ClaimedBuild } from './build-queue';
 import { downloadArchive, GitHubError, githubRequest, installationToken, repositoryData } from './github-client';
 import { prepareSource, removeAbandonedAttempts, SourceError } from './source-files';
 
@@ -27,48 +26,25 @@ function failureReason(error: unknown) {
   return 'Could not prepare the source files. Check the archive and worker storage.';
 }
 
-async function heartbeat(job: ClaimedBuild, controller: AbortController) {
-  const { signal } = controller;
+export async function prepareBuild(job: ClaimedBuild, store: string, signal: AbortSignal) {
+  let source;
   try {
-    while (!signal.aborted) {
-      await sleep(leaseSeconds * 1000 / 3, undefined, { signal });
-      if (!await renewBuildLease(job)) controller.abort();
-    }
+    await removeAbandonedAttempts(job, store);
+    const archive = await download(job, signal);
+    source = await prepareSource(archive, job, store, signal);
   } catch (error) {
     if (signal.aborted) return;
-    controller.abort();
-    return { error };
-  }
-}
-
-export async function prepareBuild(job: ClaimedBuild, store: string, shutdown: AbortSignal) {
-  const controller = new AbortController();
-  const signal = AbortSignal.any([controller.signal, shutdown]);
-  const renewal = heartbeat(job, controller);
-  try {
-    let source;
-    try {
-      await removeAbandonedAttempts(job, store);
-      const archive = await download(job, signal);
-      source = await prepareSource(archive, job, store, signal);
-    } catch (error) {
-      if (signal.aborted) return;
-      const reason = failureReason(error);
-      if (await finishPreparation(job, { status: 'failed', reason })) {
-        console.error('Source preparation failed', job.deploymentId, reason);
-        return 'failed';
-      }
-      return;
+    const reason = failureReason(error);
+    if (await finishPreparation(job, { status: 'failed', reason })) {
+      console.error('Source preparation failed', job.deploymentId, reason);
+      return 'failed';
     }
-    if (signal.aborted || !await finishPreparation(job, { status: 'prepared', files: source.files })) {
-      await rm(source.directory, { recursive: true, force: true });
-      return;
-    }
-    console.info('Source prepared', job.deploymentId, job.commitSha, source.buildDirectory);
-    return 'prepared';
-  } finally {
-    controller.abort();
-    const failure = await renewal;
-    if (failure) throw failure.error;
+    return;
   }
+  if (signal.aborted || !await finishPreparation(job, { status: 'prepared', files: source.files })) {
+    await rm(source.directory, { recursive: true, force: true });
+    return;
+  }
+  console.info('Source prepared', job.deploymentId, job.commitSha, source.buildDirectory);
+  return 'prepared';
 }

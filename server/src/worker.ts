@@ -1,6 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { claimBuildJob, leaseSeconds } from './build-queue';
 import { db } from './config/db';
+import { claimExecution } from './build-execution';
+import { loadBuildStack, type BuildStack } from './config/build-stack';
+import { executeBuild } from './fargate';
+import { withLease } from './lease';
 import { prepareBuild } from './prepare-build';
 import { projectSourceDirectory } from './source-files';
 
@@ -14,29 +18,42 @@ process.on('SIGTERM', () => shutdown.abort());
 function reportError(error: unknown) {
   const cause = error instanceof Error ? error.cause ?? error : error;
   const code = cause instanceof Error && 'code' in cause ? cause.code : 'unknown';
-  console.error('Deployment worker database error', code);
+  console.error('Deployment worker error', cause instanceof Error ? cause.name : 'unknown', code);
+}
+
+async function processNext(stack: BuildStack | null, recover: boolean, signal: AbortSignal) {
+  let build = stack && await claimExecution(null);
+  if (!build) {
+    const job = await claimBuildJob('queued') ?? (recover ? await claimBuildJob('expired') : null);
+    if (!job) return 'idle';
+    console.info('Preparing', job.deploymentId, 'attempt', job.attempts);
+    const source = projectSourceDirectory(job.projectId);
+    const outcome = await withLease(job, signal, active => prepareBuild(job, source, active));
+    if (outcome !== 'prepared' || signal.aborted) return 'failed';
+    build = stack && await claimExecution(job.deploymentId);
+  }
+  if (!build || !stack) return 'prepared';
+  return withLease(build, signal, active => executeBuild(build, stack, active));
 }
 
 async function run(once: boolean, signal: AbortSignal) {
+  const name = process.env.MARCEL_BUILD_STACK;
+  const stack = name ? await loadBuildStack(name) : null;
+  console.info(stack ? 'Fargate builds enabled' : 'Source preparation only');
   let recoverAt = 0;
   let retryMs = pollMs;
   while (!signal.aborted) {
     let delay = pollMs;
     try {
       const now = performance.now();
-      let job = await claimBuildJob('queued');
-      if (!job && now >= recoverAt && !signal.aborted) {
-        job = await claimBuildJob('expired');
-        if (!job) recoverAt = now + recoveryMs;
+      const outcome = await processNext(stack, now >= recoverAt, signal);
+      if (once) {
+        if (!outcome || outcome === 'failed') process.exitCode = 1;
+        return;
       }
-      if (job) {
-        console.info('Preparing', job.deploymentId, 'attempt', job.attempts);
-        const outcome = await prepareBuild(job, projectSourceDirectory(job.projectId), signal);
-        if (once && outcome !== 'prepared') process.exitCode = 1;
-      }
-      if (once) return;
       retryMs = pollMs;
-      if (job) continue;
+      if (outcome !== 'idle') continue;
+      if (now >= recoverAt) recoverAt = now + recoveryMs;
     } catch (error) {
       reportError(error);
       if (once) {
@@ -56,6 +73,9 @@ db.$client.on('error', reportError);
 try {
   console.info('Deployment worker started');
   await run(process.argv.includes('--once'), shutdown.signal);
+} catch (error) {
+  reportError(error);
+  process.exitCode = 1;
 } finally {
   await db.$client.end();
 }
