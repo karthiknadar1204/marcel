@@ -15,6 +15,7 @@ type Asset = { path: string; type: string; file: string };
 export async function staticPackage(files: Asset[], Bucket: string, id: string, signal: AbortSignal) {
   const entries: Record<string, Uint8Array> = Object.create(null);
   entries['marcel.mjs'] = await readFile(new URL('../../infra/static.mjs', import.meta.url));
+  entries['observe.mjs'] = await readFile(new URL('../../builder/observe.mjs', import.meta.url));
   entries['assets.json'] = Buffer.from(JSON.stringify(Object.fromEntries(files.map(f => [f.path, f.type]))));
   for (const { path, file } of files) entries['site/' + path] = await readFile(file, { signal });
   const Body = zipSync(entries, { level: 1 });

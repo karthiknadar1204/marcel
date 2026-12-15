@@ -85,6 +85,7 @@ async function packageNext(cwd, next) {
     await cp(await directory(cwd, 'public'), join(root, 'public'), { recursive: true });
   }
   await copyFile('/opt/marcel/runtime.mjs', join(root, 'marcel.mjs'));
+  for (const name of ['observe.mjs', 'tracing.cjs']) await copyFile('/opt/marcel/' + name, join(root, name));
   const files = await collect(root, true);
   await writeFile('files', files.map(file => './' + file).join('\n') + '\n', { flag: 'wx' });
   await run(['sh', '-c', 'zip -1 -X -q /work/output.zip -@ < /work/files'], root, env);

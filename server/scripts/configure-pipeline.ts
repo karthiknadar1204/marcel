@@ -33,6 +33,7 @@ async function packageWorker() {
   if (check.status !== 0) throw new Error(check.stderr.toString().slice(0, 600));
   return zipSync({
     'src/workers/cloud.mjs': result.outputFiles[0].contents,
+    'builder/observe.mjs': await readFile('builder/observe.mjs'),
     'infra/static.mjs': await readFile('infra/static.mjs'),
   }, { level: 6, mtime: new Date(2020, 0, 1) });
 }
