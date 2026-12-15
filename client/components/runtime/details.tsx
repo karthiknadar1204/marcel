@@ -70,6 +70,7 @@ function Details({ data, root, trace, selected }: {
       <div><span>Region</span>ap-southeast-2</div>
     </div>
     {trace && <Messages request={data} root={root} />}
+    {!traceId && <p className="mt-3 text-neutral-400">This release predates tracing. Redeploy to capture request paths, console output and spans.</p>}
     {data.truncated && <p>Some messages or spans exceeded the capture limit.</p>}
   </>;
 }

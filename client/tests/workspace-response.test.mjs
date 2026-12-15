@@ -24,3 +24,11 @@ for (const [path, login] of [
     assert.equal(new URL(response.headers.get("location"), origin).href, new URL(login, origin).href);
   });
 }
+
+test("runtime history, detail and live endpoints require a session", async () => {
+  const path = `/api/projects/${crypto.randomUUID()}/runtime`;
+  for (const suffix of ["", "/" + crypto.randomUUID(), "/events"]) {
+    const response = await fetch(new URL(path + suffix, origin), { redirect: "manual" });
+    assert.equal(response.status, 401);
+  }
+});

@@ -1,0 +1,36 @@
+[data-slot=sheet-content].runtime-detail {
+  background: #050505; width: min(100%, 31rem); max-width: 100%; padding: 1.15rem;
+  overflow-y: auto; display: block; color: #eee; border-color: #303030; font-size: .84rem;
+}
+.runtime-detail[data-trace=true] { width: min(100%, 48rem); }
+.runtime-detail h3, .rt-request-title, .rt-started, .rt-facts > div, .rt-logs header { justify-content: space-between; }
+.runtime-detail h3 { margin: 1.5rem 0 .65rem; font-size: .92rem; font-weight: 520; }
+.rt-request-title { margin: 1.65rem 0 1rem; overflow-wrap: anywhere; }
+.rt-facts, .rt-logs article { border: 1px solid #2c2c2c; background: #0b0b0b; padding: .6rem .8rem; border-radius: 7px; margin-top: .55rem; }
+.rt-facts > div { min-height: 34px; text-align: right; overflow-wrap: anywhere; }
+.rt-facts > div + div { border-top: 1px solid #222; }
+.rt-facts span, .rt-started time, .runtime-detail small, .rt-logs header { color: #999; }
+.rt-facts > div > span:first-child { margin-right: auto; flex: none; text-align: left; }
+.rt-facts code, .rt-logs pre { font: .75rem/1.6 var(--font-geist-mono), monospace; }
+.rt-facts a, .rt-logs a, .rt-crosslink { color: #72b4ff; }
+.rt-facts a svg, .rt-crosslink svg { display: inline; }
+.rt-crosslink { display: inline-block; margin-top: .9rem; }
+.rt-logs article { padding: .8rem; }
+.rt-logs header { justify-content: flex-start; margin-bottom: .5rem; font-size: .76rem; }
+.rt-logs a { margin-left: auto; }
+.rt-logs pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rt-logs [data-level=error] { color: #ff9494; background: #1b0c0c; border-color: #502626; }
+.rt-logs [data-level=warn] { color: #ffd090; }
+.waterfall button {
+  display: grid; align-items: center; grid-template-columns: 37% minmax(0,1fr) 5rem; width: 100%;
+  height: 34px; text-align: left; border-bottom: 1px solid #1d1d1d; font-size: .78rem; cursor: pointer;
+}
+.waterfall button:hover, .waterfall button[aria-pressed=true] { background: #191919; }
+.waterfall button > span:first-child { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; padding-right: .35rem; }
+.waterfall button > span:nth-child(2) { position: relative; display: block; height: 100%; background: repeating-linear-gradient(to right,#222 0 1px, transparent 1px 25%); }
+.waterfall-scale { display: flex; justify-content: space-between; margin: 0 5rem 0 37%; font-size: .69rem; color: #888; }
+.waterfall code { text-align: right; font-size: .71rem; }
+.waterfall i { position: absolute; top: 11px; background: #4189ff; height: 11px; border-radius: 2px; min-width: 2px; }
+.waterfall [data-kind=database] i { background: #ac86ff; }
+.waterfall [data-kind=http] i { background: #2ccca1; }
+.waterfall [data-error=true] i { background: #fb6464; }

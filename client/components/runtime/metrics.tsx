@@ -16,6 +16,12 @@ export function MetricsGrid({ stats, root, filters }: { stats: Stats; root: stri
     for (const [key, value] of Object.entries(extra)) query.set(key, value);
     return root + "/" + section + "?" + query;
   };
+  function axis(key: string, value: number) {
+    if (key === "rate") return value + "%";
+    if (key === "memory") return value + " MB";
+    if (key === "compute" || key === "p95") return value >= 1000 ? count(value / 1000) + "s" : count(value) + "ms";
+    return Intl.NumberFormat("en", { notation: "compact" }).format(value);
+  }
   const cards = [
     { key: "total", title: "Requests", value: count(t.total), label: count(t.total / (stats.interval / 60000)) + " / min", color: "#4598ff", format: count, href: link("logs", {}) },
     { key: "p95", title: "Request duration", value: duration(t.p95), label: "p95 · p50 " + duration(t.p50), color: "#ad88ff", format: duration, href: link("traces", {}) },
@@ -30,12 +36,15 @@ export function MetricsGrid({ stats, root, filters }: { stats: Stats; root: stri
         <Link href={href}>{title}<IconChevronRight /></Link>
         <div><strong>{value}</strong><small>{label}</small></div>
         <div className="metric-plot">
-          {t.total === 0 ? <p>No requests in this time range</p> :
+          {t.total === 0 ? <p>No requests in this time range</p> : key === "p95" && t.p95 === null ?
+            <p>No request timings in this time range</p> :
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <LineChart data={points} margin={{ left: 0, top: 10, right: 16, bottom: 0 }}>
                 <CartesianGrid vertical={false} stroke="#242424" />
                 <XAxis dataKey="timestamp" tickFormatter={v => tick(v, stats.interval)} tickLine={false} axisLine={false} minTickGap={50} />
-                <YAxis width={38} tickLine={false} axisLine={false} tickCount={4} tickFormatter={v => Intl.NumberFormat("en", { notation: "compact" }).format(v)} />
+                <YAxis width={key === "memory" ? 57 : 47} tickLine={false} axisLine={false} tickCount={4}
+                  domain={key === "rate" ? [0, 100] : [0, "auto"]} allowDecimals={key !== "total" && key !== "invocations"}
+                  tickFormatter={v => axis(key, v)} />
                 <Tooltip labelFormatter={v => new Date(Number(v)).toLocaleString()} formatter={v => [format(Number(v)), title]}
                   contentStyle={{ background: "#111", border: "1px solid #333", borderRadius: 6 }} />
                 <Line type="stepAfter" dataKey={key} stroke={color} strokeWidth={1.6}

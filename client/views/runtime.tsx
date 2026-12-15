@@ -59,7 +59,7 @@ export function RuntimeView({ id, workspace, view, releases }: Props) {
       <MetricsGrid stats={stats} root={root} filters={query.toString()} /> :
       <>
         {!traces && <Histogram stats={stats} />}
-        <RuntimeRows rows={rows} traces={traces} spans={spans} />
+        <RuntimeRows rows={rows} traces={traces} spans={spans} query={query.get("q") ?? ""} />
         {rows.length === 0 && <div className="rt-empty">
           {traces ? <IconScan /> : <IconListDetails />}
           <h2>No {traces ? "traces" : "requests"} in this view</h2>

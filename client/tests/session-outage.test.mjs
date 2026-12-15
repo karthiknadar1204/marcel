@@ -8,6 +8,7 @@ test("a failed session request keeps the original page available for retry", { s
   const project = "/example-1000/projects/sample-draft";
   for (const path of [
     "/login", "/example-1000", "/example-1000/import?repository=123", project,
+    project + "/logs", project + "/traces", project + "/observability",
     project + "/deployments?view=releases", project + "/deployments/sample-build",
   ]) {
     const response = await fetch(new URL(path, origin), { headers, redirect: "manual" });

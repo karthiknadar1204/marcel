@@ -1,3 +1,4 @@
+import { releaseOptions } from "@/lib/runtime";
 import { Suspense } from "react";
 import { ProjectOverviewSkeleton } from "@/components/workspace/workspace-skeletons";
 import { SessionUnavailable } from "@/components/auth/session-unavailable";
@@ -22,7 +23,7 @@ async function ProjectFrame({ user, projectId, children }: { user: WorkspaceUser
   if (!project) return <Workspace user={user}><p role="alert">Couldn’t load the project. <a href={`/${workspaceSlug}/projects/${projectId}`}>Try again</a></p></Workspace>;
 
   return <Workspace user={user} project={{ id: project.id, name: project.name,
-    releases: project.deployments.map(item => ({ id: item.id, label: item.commitSha.slice(0, 7) + " · " + item.branch })),
+    releases: releaseOptions(project.deployments),
     framework: project.source?.framework ?? null }}>
     {children}
   </Workspace>;

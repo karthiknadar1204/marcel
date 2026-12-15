@@ -3,7 +3,7 @@
 import { IconArrowLeft, IconCalendar, IconChevronDown, IconFilter, IconSearch } from "@tabler/icons-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -31,7 +31,7 @@ export function Choice({ name, label, options, fallback }: {
     <SelectTrigger aria-label={label}>
       {name === "range" && <IconCalendar />}<SelectValue />
     </SelectTrigger>
-    <SelectContent align="start" alignItemWithTrigger={false}>
+    <SelectContent align="start" alignItemWithTrigger={false} className="max-w-[min(24rem,90vw)]">
       {items.map(({ label, value }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
     </SelectContent>
   </Select>;
@@ -61,6 +61,17 @@ export function RuntimeFilters({ releases }: { releases: ReleaseOption[] }) {
   return <div className="runtime-filters">
     <header><strong>Filters</strong><Button variant="outline" size="xs" disabled={!query.size} onClick={resetFilters}>Reset</Button></header>
     <Choice name="range" label="Timeline" options={ranges} fallback="30" />
+    <details open={query.has("path") || undefined}>
+      <summary><IconChevronDown />Request path{query.has("path") && <i />}</summary>
+      <form className="rt-path-filter" onSubmit={event => {
+        event.preventDefault();
+        changeFilters({ path: String(new FormData(event.currentTarget).get("path") ?? "").trim() });
+      }}>
+        <Input key={query.get("path")} name="path" aria-label="Exact request path" maxLength={1024} placeholder="/api/time"
+          defaultValue={query.get("path") ?? ""} />
+        <Button size="sm" variant="outline" type="submit">Apply</Button>
+      </form>
+    </details>
     {filters.map(([name, label, options]) =>
       <details key={name} open={query.has(name) || undefined}>
         <summary><IconChevronDown />{label}{query.has(name) && <i />}</summary>
@@ -94,13 +105,12 @@ export function MobileFilters({ releases }: { releases: ReleaseOption[] }) {
 }
 
 export function RuntimeSearch({ view, initial }: { view: View; initial: string }) {
-  const [text, setText] = useState(initial);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (text === initial) return;
-    const timer = setTimeout(() => changeFilters({ q: text.trim() }), 300);
-    return () => clearTimeout(timer);
-  }, [initial, text]);
+    if (input.current) input.current.value = initial;
+    return () => clearTimeout(timer.current);
+  }, [initial]);
   useEffect(() => {
     function focus(event: KeyboardEvent) {
       if (event.key !== "/" || event.metaKey || event.ctrlKey || event.target instanceof HTMLInputElement) return;
@@ -113,7 +123,11 @@ export function RuntimeSearch({ view, initial }: { view: View; initial: string }
   const label = view === "logs" ? "Search logs" : "Search traces and spans";
   return <label className="runtime-search"><IconSearch />
     <Input type="search" aria-label={label} maxLength={160} ref={input} placeholder={label + "…"}
-      value={text} onChange={event => setText(event.target.value)} />
+      defaultValue={initial} onChange={event => {
+        const q = event.target.value;
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => changeFilters({ q }), 300);
+      }} />
     <kbd>/</kbd>
   </label>;
 }

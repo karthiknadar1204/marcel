@@ -1,3 +1,4 @@
+import type { DeploymentSummary } from "@/types/projects";
 import type { Stats } from "@/types/runtime";
 
 export async function readRuntime<T>(url: string): Promise<T> {
@@ -29,4 +30,10 @@ export function buckets({ start, interval, series }: Stats) {
       compute: tick?.compute ?? 0, memory: tick?.memory ?? null,
     };
   });
+}
+
+export function releaseOptions(deployments: DeploymentSummary[]) {
+  return deployments.map(({ id, branch, commitSha, environment }) => ({
+    id, label: `${commitSha.slice(0, 7)} · ${branch} · ${environment} · ${id.slice(0, 6)}`,
+  }));
 }

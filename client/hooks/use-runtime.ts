@@ -1,5 +1,6 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useSWRConfig } from "swr";
 import useSWRInfinite from "swr/infinite";
 import type { RuntimePage, View } from "@/types/runtime";
 import { readRuntime } from "@/lib/runtime";
@@ -15,6 +16,8 @@ export function changeFilters(values: Record<string, string>) {
 
 export function useRuntime(id: string, view: View) {
   const params = useSearchParams();
+  const selected = params.get("request");
+  const { mutate: revalidate } = useSWRConfig();
   const [live, setLive] = useState(false);
   const [offline, setOffline] = useState(false);
   const query = new URLSearchParams(params);
@@ -35,11 +38,15 @@ export function useRuntime(id: string, view: View) {
     stream.onmessage = () => {
       setOffline(false);
       if (timer) return;
-      timer = setTimeout(() => { timer = undefined; void mutate(); }, 350);
+      timer = setTimeout(() => {
+        timer = undefined;
+        void mutate();
+        if (selected) void revalidate(`${endpoint}/${encodeURIComponent(selected)}`);
+      }, 350);
     };
     stream.onerror = () => setOffline(true);
     return () => { clearTimeout(timer); stream.close(); };
-  }, [live, endpoint, mutate]);
+  }, [live, endpoint, mutate, selected, revalidate]);
 
   return {
     query, params, endpoint, live, offline, setLive, error, isValidating,
