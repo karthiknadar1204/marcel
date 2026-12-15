@@ -1,11 +1,13 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { eq, sql } from 'drizzle-orm';
+import app from '../src/app';
 import { claimBuildJob, finishPreparation, renewBuildLease } from '../src/build-queue';
 import { claimExecution, finishExecution, recordTask } from '../src/build-execution';
 import { db } from '../src/config/db';
 import { buildJobs, deploymentEvents, deployments, projects, user } from '../src/config/schema';
-import { queueDeployment } from '../src/deployments';
+import { getDeployment, queueDeployment } from '../src/deployments';
 import { claimPublication, finishPublication } from '../src/publication-queue';
+import { previewUrl } from '../src/preview-host';
 
 const branch = process.env.TEST_BRANCH;
 
@@ -145,6 +147,8 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     expect(await claimExecution(null)).toBeNull();
     const publish = (await claimPublication(next))!;
     expect(publish.artifact).toEqual(artifact);
+    expect((await getDeployment(userId, projectId, next))?.previewUrl).toBeNull();
+    expect((await app.request(previewUrl(publish.host))).status).toBe(404);
     expect(await renewBuildLease(publish)).toBe(true);
     expect(await claimPublication(null)).toBeNull();
     await db.update(buildJobs).set({ leaseExpiresAt: sql`now() - interval '1 second'` }).where(eq(buildJobs.deploymentId, next));
@@ -152,6 +156,8 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     expect(recovered.host).toBe(publish.host);
     expect(await finishPublication(publish, 'stale')).toBe(false);
     expect(await finishPublication(recovered, null)).toBe(true);
+    expect((await getDeployment(userId, projectId, next))?.previewUrl).toBe(previewUrl(publish.host));
+    expect((await getDeployment(userId, projectId, build.deploymentId))?.previewUrl).toBeNull();
     expect(await claimPublication(next)).toBeNull();
     expect(await history(next)).toEqual(['queued', 'preparing', 'preparing', 'building', 'publishing', 'ready']);
   }, 30000);

@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { releasePrefix, storage } from './config/storage';
+import { releasePrefix, removeRelease, storage } from './config/storage';
 import { finishPublication, type Publication } from './publication-queue';
 import { previewOrigin, previewUrl } from './preview-host';
 import { extractRelease, PublicationError } from './release-files';
@@ -75,7 +75,10 @@ export async function publish(job: Publication, bucket: string, signal: AbortSig
     await rm(directory, { recursive: true, force: true });
   }
   if (signal.aborted || !await finishPublication(job, reason)) return;
-  if (reason) return 'failed';
+  if (reason) {
+    await removeRelease(job.deploymentId).catch(() => console.error('Release cleanup failed', job.deploymentId));
+    return 'failed';
+  }
   console.info('Preview ready', previewUrl(job.host));
   return 'ready';
 }

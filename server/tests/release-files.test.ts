@@ -5,8 +5,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import app from '../src/app';
 import { extractRelease } from '../src/release-files';
-import { previewHost } from '../src/preview-host';
+import { previewHost, previewUrl } from '../src/preview-host';
 
 const index = { name: 'index.html', size: 4 };
 
@@ -49,4 +50,12 @@ test('preview hostnames are distinct, DNS-safe and stable for a deployment', () 
   expect(host.split('.')[0]).toMatch(/^[a-z0-9-]{1,63}$/);
   expect(host).toContain(id);
   expect(host).not.toBe(previewHost('My demo!'.repeat(20), crypto.randomUUID()));
+});
+
+test('preview hosts cannot access Marcel endpoints, credentials or non-static paths', async () => {
+  const origin = previewUrl(previewHost('demo', crypto.randomUUID()));
+  for (const path of ['/api/projects', '/api/auth/get-session', '/.env', '/%2e%2e%2findex.html', '/private.pem', '/%zz']) {
+    expect((await app.request(origin + path)).status).toBe(404);
+  }
+  expect((await app.request(origin, { method: 'POST' })).status).toBe(405);
 });

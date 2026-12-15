@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
@@ -6,7 +6,8 @@ import { rm } from 'node:fs/promises';
 import { z } from 'zod';
 import { auth } from './auth';
 import { db } from './config/db';
-import { projects, projectVariables } from './config/schema';
+import { deployments, projects, projectVariables } from './config/schema';
+import { removeRelease } from './config/storage';
 import {
   deploymentRequest, getDeployment, latestForProject, queueDeployment, recentDeployments, workspaceDeployments,
 } from './deployments';
@@ -192,10 +193,22 @@ projectRoutes.put('/:id', async c => {
 });
 
 projectRoutes.delete('/:id', async c => {
-  const [deleted] = await db.delete(projects).where(owned(c.get('userId'), c.req.param('id'))).returning({ id: projects.id });
-  if (!deleted) return c.json(missing, 404);
-  await rm(projectSourceDirectory(deleted.id), { recursive: true, force: true }).catch(() => {
-    console.error('Could not remove project source files', deleted.id);
+  const id = c.req.param('id');
+  const releases = await db.transaction(async tx => {
+    const [project] = await tx.select({ id: projects.id }).from(projects)
+      .where(owned(c.get('userId'), id)).for('update');
+    if (!project) return null;
+    const published = await tx.select({ id: deployments.id }).from(deployments)
+      .where(and(eq(deployments.projectId, id), isNotNull(deployments.previewHost)));
+    await tx.delete(projects).where(eq(projects.id, id));
+    return published;
+  });
+  if (!releases) return c.json(missing, 404);
+  for (const release of releases) {
+    await removeRelease(release.id).catch(() => console.error('Release cleanup failed', release.id));
+  }
+  await rm(projectSourceDirectory(id), { recursive: true, force: true }).catch(() => {
+    console.error('Could not remove project source files', id);
   });
   return c.body(null, 204);
 });

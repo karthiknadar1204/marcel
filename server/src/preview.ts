@@ -1,24 +1,11 @@
 import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { eq } from 'drizzle-orm';
 import type { MiddlewareHandler } from 'hono';
-import { loadBuildStack } from './config/build-stack';
 import { previewDb } from './config/db';
 import { buildJobs, deployments } from './config/schema';
-import { releasePrefix, storage } from './config/storage';
+import { previewBucket, releasePrefix, storage } from './config/storage';
 import { previewOrigin } from './preview-host';
 import { assetType } from './release-files';
-
-let bucket: Promise<string> | undefined;
-
-function previewBucket() {
-  const name = process.env.MARCEL_BUILD_STACK;
-  if (!name) throw new Error('Build stack missing');
-  bucket ??= loadBuildStack(name).then(stack => stack.Bucket).catch(error => {
-    bucket = undefined;
-    throw error;
-  });
-  return bucket;
-}
 
 function assetPath(pathname: string) {
   try {

@@ -16,7 +16,7 @@ export function DeleteProject({ workspace, id, name }: { workspace: string; id: 
     <AlertDialogContent>
       <AlertDialogHeader>
         <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
-        <AlertDialogDescription>This permanently removes the project, its deployments, build jobs and environment variables from Marcel. The GitHub repository stays intact.</AlertDialogDescription>
+        <AlertDialogDescription>This permanently removes the project, published previews, deployments, build jobs and environment variables from Marcel. The GitHub repository stays intact.</AlertDialogDescription>
       </AlertDialogHeader>
       {error && <p role="alert">{error}</p>}
       <AlertDialogFooter>
