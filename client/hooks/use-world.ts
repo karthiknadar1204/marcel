@@ -85,13 +85,27 @@ export function useWorld(world:World|null, target:string, origin:string) {
     chat("self","You",text);
     return true;
   }
+  async function snapshot(){
+    const runtime=game.current;
+    if(!runtime) return;
+    try {
+      const image=await runtime.snapshot();
+      const url=URL.createObjectURL(image);
+      const link=document.createElement("a");
+      link.download="marcel-world-"+Date.now()+".png";
+      link.href=url;
+      link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+      toast("Photo saved");
+    } catch {toast("Could not save the photo. Try again.");}
+  }
   function mute(id:string) {
     ignored.current.add(id);
     setMessages(prev=>prev.filter(m=>m.id!==id));
     toast("Player muted for this visit.");
   }
   const onPick=useEffectEvent((slot:number)=>{
-    if(slot>=32) { setPanel((["games","gestures","menu","avatar"] satisfies Panel[])[slot-32]);return; }
+    if(slot>=32) { setPanel((["games","chat","menu","avatar"] satisfies Panel[])[slot-32]);return; }
     const found=studios.find(s=>s.slot===slot+hud.pose.district*lots.length);
     if(found) openStudio(found);
     else { setSelected("");setPanel("design"); }
@@ -179,5 +193,5 @@ export function useWorld(world:World|null, target:string, origin:string) {
   useEffect(()=>{save(true,false);},[progress]);
   function focus(){canvas.current?.focus({preventScroll:true});}
   return { canvas, runtime:()=>game.current, sound:()=>audio.current, focus, progress,patch,me:data?.me,project,online,people,studios,visitor,
-    hud,toast,notice,panel,setPanel,close,selected,setSelected,openStudio,go,visit,enter,refresh,failed,messages,send,mute,offline:!data };
+    hud,toast,notice,panel,setPanel,close,selected,setSelected,openStudio,go,visit,enter,refresh,failed,messages,send,mute,snapshot,offline:!data };
 }

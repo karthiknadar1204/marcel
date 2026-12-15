@@ -1,4 +1,4 @@
-import { distance, spawn } from "./layout";
+import { distance, landmarks, spawn } from "./layout";
 import type { Point, Pose } from "./types";
 
 export const souvenirs = [
@@ -35,6 +35,8 @@ export const places = [
 
 export function locationName({x,z}:Point) {
   if (Math.max(Math.abs(x),Math.abs(z)) >= 70) return "Open water";
+  const place=landmarks.find(l=>Math.abs(x-l.x)<5.5 && Math.abs(z-l.z)<10);
+  if(place)return place.name;
   if (z > 51) return x > 18 ? "Sunset Beach" : "Harbour";
   if (z < -50) return x < -40 ? "Lighthouse" : x > 17 ? "Fairground" : "North Arcade";
   if (Math.abs(x) > 51) return x < 0 ? "West Gardens" : "East Park";

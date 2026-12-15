@@ -28,6 +28,7 @@ function ControlsPanel({w}:{w:WorldState}) {
         <button className="mw-primary" disabled={busy} onClick={login}>Sign in with Google</button>}
       <button className="mw-row" onClick={()=>w.patch({night:!p.night})}>Lighting <b>{p.night?"Dusk":"Day"}</b></button>
       <button className="mw-row" onClick={()=>{w.sound()?.toggle(p.muted);w.patch({muted:!p.muted});}}>City radio <b>{p.muted?"Off":"On"}</b></button>
+      {!w.failed && <button className="mw-row" onClick={()=>{void w.snapshot();w.close();}}>Save photo<kbd>P</kbd></button>}
       <button className="mw-row" onClick={()=>{w.go(spawn);}}>Return to Fountain Square<IconChevronRight/></button>
       <button className="mw-row" onClick={()=>w.setPanel("map")}>Find a project<IconChevronRight/></button>
     </div>

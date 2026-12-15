@@ -4,6 +4,7 @@ import type { Motion } from "./motion";
 export class Controls {
   private keys = new Set<string>();
   private pointer: {id:number; x:number; y:number; distance:number} | null = null;
+  private pinch: {id:number;x:number;y:number} | null=null;
   private released = 0;
   private jump = false;
   axis = { x: 0, y: 0 };
@@ -24,14 +25,34 @@ export class Controls {
     window.addEventListener("keyup", e => this.keys.delete(e.code), { signal });
     window.addEventListener("blur", () => this.clear(), { signal });
     canvas.addEventListener("pointerdown", e => {
-      if (this.paused || this.pointer) return;
+      if (this.paused || this.pinch) return;
+      if(this.pointer) {
+        if(e.pointerType==="touch") {
+          this.pointer.distance=Infinity;
+          canvas.setPointerCapture(e.pointerId);
+          this.pinch={id:e.pointerId,x:e.clientX,y:e.clientY};
+        }
+        return;
+      }
       canvas.focus({preventScroll:true});
       canvas.setPointerCapture(e.pointerId);
       this.pointer = {id:e.pointerId,x:e.clientX,y:e.clientY,distance:0};
     }, { signal });
     canvas.addEventListener("pointermove", e => {
       const p = this.pointer;
-      if (!p || p.id !== e.pointerId) return;
+      if(!p)return;
+      const q=this.pinch;
+      if(q){
+        const prev=Math.hypot(q.x-p.x,q.y-p.y);
+        const current=q.id===e.pointerId?q:p;
+        if(current.id!==e.pointerId)return;
+        current.x=e.clientX;
+        current.y=e.clientY;
+        const span=Math.hypot(q.x-p.x,q.y-p.y);
+        if(prev>12 && span>12)this.zoom=clamp(this.zoom*prev/span,0.52,3.8);
+        return;
+      }
+      if (p.id !== e.pointerId) return;
       const dx = e.clientX - p.x;
       const dy = e.clientY - p.y;
       p.distance += Math.hypot(dx,dy);
@@ -47,6 +68,7 @@ export class Controls {
       this.released = performance.now();
     }, { signal });
     canvas.addEventListener("lostpointercapture", e => {
+      if(this.pinch?.id===e.pointerId)this.pinch=null;
       if (this.pointer?.id === e.pointerId) this.pointer = null;
     }, { signal });
     canvas.addEventListener("wheel", e => {
@@ -60,6 +82,7 @@ export class Controls {
     this.axis = {x:0,y:0};
     this.jump = this.boost = false;
     this.pointer = null;
+    this.pinch=null;
   }
 
   get orbiting() { return !!this.pointer || performance.now() - this.released < 850; }

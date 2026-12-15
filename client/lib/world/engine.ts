@@ -169,6 +169,13 @@ export function createGame(canvas:HTMLCanvasElement, initial:Progress, studios:S
   frame=requestAnimationFrame(update);
   return {
     motion, controls, players, setProfile:actor.setProfile, setNight:sky.setNight,
+    snapshot() {
+      if(motion.room) renderer.render(room.scene,room.lens);
+      else renderer.render(scene,camera.lens);
+      return new Promise<Blob>((resolve,reject)=>canvas.toBlob(
+        blob=>blob ? resolve(blob) : reject(new Error("No image available")), "image/png"
+      ));
+    },
     pause(active:boolean) { controls.paused=active; controls.clear(); },
     setStudios(next: Studio[]) {
       studios=next;

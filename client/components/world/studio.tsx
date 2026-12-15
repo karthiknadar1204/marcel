@@ -63,6 +63,7 @@ export function StudioForm({w}:{w:WorldState}) {
     finally {setBusy(false);}
   }
   async function save(publish:boolean) {
+    if(busy)return;
     setBusy(true);setStatus("");
     const look={name:title.trim(),color,category,description:description.trim().replace(/\s+/g," ")};
     try {
@@ -150,7 +151,10 @@ export function StudioDetails({w}:{w:WorldState}) {
     w.patch({saved:w.progress.saved.filter(x=>x!==s.slug)});
     w.close();w.toast("Studio removed");
   }
-  const save=()=>w.patch({saved:saved?w.progress.saved.filter(x=>x!==s.slug):[...w.progress.saved,s.slug]});
+  function save() {
+    if(!saved && w.progress.saved.length>=512){setStatus("Remove a saved project to make room for another.");return;}
+    w.patch({saved:saved?w.progress.saved.filter(x=>x!==s.slug):[...w.progress.saved,s.slug]});
+  }
   return <div className="mw-stack">
     <div className="mw-sign" style={{backgroundColor:s.color}}>{s.banner&&<span style={{backgroundImage:"url("+JSON.stringify(s.banner)+")"}}/>}<strong>{s.name}</strong></div>
     <div className="mw-line">{s.verified&&<IconRosetteDiscountCheckFilled size={19} color="#087a67"/>}<b>{s.category}</b> · {new URL(s.url).hostname}</div>

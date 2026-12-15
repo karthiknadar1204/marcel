@@ -8,7 +8,7 @@ import { useWorld, type WorldState } from "@/hooks/use-world";
 import { circuit, displayTime, locationName, souvenirs } from "@/lib/world/activities";
 import { nearSlot } from "@/lib/world/engine";
 import { isPick, record, updateStudio } from "@/lib/world/directory";
-import { lots } from "@/lib/world/layout";
+import { landmarks, lots } from "@/lib/world/layout";
 import { defaultFurniture } from "@/lib/world/interior/furniture";
 import { Furnish } from "./furnish";
 import type { Studio, World } from "@/lib/world/types";
@@ -56,7 +56,14 @@ function Proximity({w}:{w:WorldState}) {
     {studio.slug!=="private-draft" && <button className="mw-primary" aria-label="Enter studio" onClick={()=>w.enter(studio)}>Enter</button>}
     <button className="mw-icon" onClick={()=>setDismissed(studio.slug)} aria-label="Dismiss studio"><IconX/></button>
   </section>;
-  if(!w.progress.tutorial) return null;
+  const place=landmarks.find(l=>Math.abs(pose.x-l.x)<5 && Math.abs(pose.z-l.z-l.dir*6.6)<3.3);
+  if(place){
+    const [label,panel]=([["Play a game","games"],["Open chat","chat"],["City radio","menu"],["Style your avatar","avatar"]] as const)[place.slot-32];
+    return <section className="mw-near mw-glass">
+      <button className="mw-row" onClick={()=>w.setPanel(panel)}><span>{place.name}<small>{label}</small></span><IconChevronRight/></button>
+    </section>
+  }
+  if(!w.progress.tutorial || pose.mode!=="walk") return null;
   return <div className="mw-tutorial mw-glass">
     <span className="mw-desktop"><kbd>W A S D</kbd> Move · Drag to look · Scroll to zoom</span>
     <span className="mw-mobile">Move with the stick · Drag to look</span>

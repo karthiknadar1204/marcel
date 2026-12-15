@@ -2,11 +2,13 @@ import { useState } from "react";
 import { IconArrowUpRight, IconBookmarkFilled, IconMapPin, IconSearch } from "@tabler/icons-react";
 import type { WorldState } from "@/hooks/use-world";
 import { circuit, places, souvenirs } from "@/lib/world/activities";
-import { inDistrict, landmarks, lots, spawn } from "@/lib/world/layout";
+import { arrival, inDistrict, landmarks, lots, spawn } from "@/lib/world/layout";
 import type { Studio } from "@/lib/world/types";
 
 export function MapArt({w,full}:{w:WorldState;full:boolean}) {
-  const {pose,heading,race}=w.hud;
+  const {pose:current,heading,race}=w.hud;
+  const room=current.room && w.studios.find(s=>s.slug===current.room);
+  const pose=room ? arrival(room.slot) : current;
   const local=inDistrict(w.studios,pose.district);
   const size=full?172:96;
   const left=full?-86:pose.x-size/2;
@@ -26,7 +28,7 @@ export function MapArt({w,full}:{w:WorldState;full:boolean}) {
     </g>)}
     {souvenirs.map((pt,i)=>w.progress.collected.includes(i)?null:<path key={i} transform={"translate("+pt.x+" "+pt.z+")"} d="M0 -3L1 -1L3 0L1 1L0 3L-1 1L-3 0L-1 -1Z" stroke="white" strokeWidth=".65" fill="#eb9825"/>)}
     {race && <circle cx={circuit[race.index].x} cy={circuit[race.index].z} r="4" fill="#00bd98" stroke="#fff" strokeWidth="1.4"/>}
-    {w.people.map(p=><circle key={p.id} cx={p.pose.x} cy={p.pose.z} r="2" stroke="white" fill="#333"/>)}
+    {!room && w.people.map(p=><circle key={p.id} cx={p.pose.x} cy={p.pose.z} r="2" stroke="white" fill="#333"/>)}
     <g transform={"translate("+pose.x+" "+pose.z+") rotate("+(180-heading*180/Math.PI)+")"}>
       <path d="M0 -5L4 4L0 2L-4 4Z" strokeLinejoin="round" stroke="#fff" strokeWidth="1.4" fill="#172438"/>
     </g>

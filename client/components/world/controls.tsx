@@ -26,6 +26,7 @@ export function useShortcuts(w:WorldState) {
     if (e.target instanceof HTMLButtonElement && e.code==="Enter") return;
     if (w.progress.tutorial && /^(Key[WASD]|Arrow)/.test(e.code)) w.patch({tutorial:false});
     switch(e.code) {
+      case "KeyP": e.preventDefault();void w.snapshot();break;
       case "KeyM": e.preventDefault();w.setPanel("map");break;
       case "KeyF": w.runtime()?.camera();break;
       case "KeyG": w.setPanel("games");break;
