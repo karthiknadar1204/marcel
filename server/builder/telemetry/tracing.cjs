@@ -34,7 +34,7 @@ const processor = {
     }
     const [kind, name] = describe(span);
     capture.spans.push({
-      id: spanId, parent: span.parentSpanContext?.spanId, kind, name: capture.clean(name).slice(0, 160),
+      id: spanId, parent: span.parentSpanContext?.spanId, kind, name: capture.clean(name).slice(0, 160).toWellFormed(),
       start: Math.max(0, ms(span.startTime) - capture.time), duration: ms(span.duration),
       error: span.status.code === SpanStatusCode.ERROR,
     });

@@ -4,7 +4,7 @@ import { deployments as d, projects, requests as r } from '../models';
 import type { RuntimeQuery } from '../validators/runtime';
 import { cutoff } from './runtime-ingest';
 
-const duration = sql<number>`coalesce(${r.duration}, ${r.invocation})`;
+const duration = r.duration;
 const failed = sql`(${r.failure} is not null or ${r.status} >= 500)`;
 const owned = (userId: string, id: string) => and(eq(r.projectId, id), eq(projects.userId, userId), gte(r.startedAt, cutoff));
 const release = { environment: d.environment, commit: d.commitSha, branch: d.branch };
@@ -53,8 +53,8 @@ export async function runtimePage(user: string, id: string, query: RuntimeQuery)
     ...release, requestId: r.requestId, deploymentId: r.deploymentId, startedAt: r.startedAt, method: r.method,
     path: r.path, host: r.host, status: r.status, duration, traceId: r.traceId, failure: r.failure, root: r.root,
     spans: query.traced ? r.spans : sql`'[]'::jsonb`,
-    message: sql<string>`coalesce((select entry->>'message' from jsonb_array_elements(${r.logs}) entry
-      order by (entry->>'level' = 'error') desc limit 1), '')`,
+    message: sql<string>`split_part(coalesce((select entry->>'message' from jsonb_array_elements(${r.logs}) entry
+      order by (entry->>'level' = 'error') desc limit 1), ''), chr(10), 1)`,
     count: sql<number>`jsonb_array_length(${r.logs})`,
   }).from(r).innerJoin(d, source).innerJoin(projects, eq(projects.id, r.projectId))
     .where(and(where, before)).orderBy(desc(r.startedAt), desc(r.requestId)).limit(51);

@@ -19,13 +19,15 @@ let current;
 for (const level of ['debug', 'info', 'log', 'warn', 'error']) {
   const original = console[level].bind(console);
   console[level] = (...args) => {
-    const message = clean(format(...args)).slice(0, 2048);
+    const text = clean(format(...args));
+    const message = text.slice(0, 2048).toWellFormed();
     if (!current) return original(message);
     const { record, started, tracer } = current;
     if (record.logs.length >= 32) {
       record.truncated = true;
       return;
     }
+    if (message.length < text.length) record.truncated = true;
     record.logs.push({ level, message, offset: performance.now() - started, span: tracer?.activeId() });
   };
 }
@@ -36,12 +38,25 @@ export function observe(handle, tracer) {
     const started = performance.now();
     const record = {
       requestId: context.awsRequestId, method: event.requestContext.http.method,
-      path: clean(event.rawPath.split('?')[0]).slice(0, 1024),
-      host: clean(event.headers.host || '').slice(0, 255),
+      path: clean(event.rawPath.split('?')[0]).slice(0, 1024).toWellFormed(),
+      host: clean(event.headers.host || '').slice(0, 255).toWellFormed(),
       traceId: randomBytes(16).toString('hex'), root: randomBytes(8).toString('hex'),
       startedAt: Date.now(), logs: [], spans: [], truncated: false,
     };
     current = { record, started, tracer };
+    const snapshot = () => {
+      record.duration = performance.now() - started;
+      emit('MARCEL_REQUEST ' + JSON.stringify(record));
+    };
+    const deadline = setTimeout(snapshot, Math.max(1, context.getRemainingTimeInMillis() - 200));
+    deadline.unref();
+    if (!tracer) {
+      const parent = /^00-([a-f0-9]{32})-([a-f0-9]{16})-[a-f0-9]{2}$/.exec(event.headers.traceparent);
+      if (parent && !/^0+$/.test(parent[1]) && !/^0+$/.test(parent[2])) {
+        record.traceId = parent[1];
+        record.parent = parent[2];
+      }
+    }
     const serve = () => {
       emit('MARCEL_START ' + JSON.stringify(record));
       return handle(event, (statusCode, headers, cookies) => {
@@ -59,9 +74,9 @@ export function observe(handle, tracer) {
       console.error(error);
       throw new Error('Request processing failed');
     } finally {
+      clearTimeout(deadline);
       current = undefined;
-      record.duration = performance.now() - started;
-      emit('MARCEL_REQUEST ' + JSON.stringify(record));
+      snapshot();
     }
   });
 }
