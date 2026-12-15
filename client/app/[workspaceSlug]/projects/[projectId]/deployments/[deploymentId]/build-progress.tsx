@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { Spinner } from "@/components/ui/spinner";
 
-export function SourceProgress({ queued }: { queued: boolean }) {
+export function BuildProgress({ label }: { label: string }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
 
@@ -21,5 +21,5 @@ export function SourceProgress({ queued }: { queued: boolean }) {
     };
   }, [refreshing, router]);
 
-  return <><Spinner aria-hidden="true" />{queued ? "Waiting for a worker" : "Fetching and verifying source…"}</>;
+  return <><Spinner aria-hidden="true" />{label}</>;
 }

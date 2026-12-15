@@ -7,7 +7,7 @@ import { getDeployment, requireWorkspaceUser } from "@/lib/session";
 import { Workspace } from "../../../../workspace";
 import { DeploymentSkeleton } from "../../../../workspace-skeletons";
 import { DeploymentStatus, DeploymentTime } from "../../../../deployment-summary";
-import { SourceProgress } from "./source-progress";
+import { BuildProgress } from "./build-progress";
 
 export const metadata: Metadata = { title: "Deployment | Marcel" };
 
@@ -38,10 +38,13 @@ async function DeploymentDetails({ path, projectId, deploymentId }: { path: stri
     <dl className="workspace-panel project-facts">
       <div><dt>Environment</dt><dd>{targetLabels[environment]}</dd></div>
       <div><dt>Created</dt><dd><DeploymentTime createdAt={deployment.createdAt} /></dd></div>
-      {(status === "queued" || status === "preparing") && <div><dt>Source files</dt><dd aria-live="polite">
-        {deployment.sourcePrepared
-          ? <><IconCircleCheck aria-hidden="true" />Verified and ready for build</>
-          : <SourceProgress queued={status === "queued"} />}
+      {(status === "queued" || status === "preparing" || status === "building") &&
+        <div><dt>{status === "building" ? "Build" : "Source files"}</dt><dd aria-live="polite">
+          <BuildProgress label={status === "queued" ? "Waiting for a worker" : status === "building"
+            ? "Running isolated build…" : deployment.sourcePrepared ? "Waiting for a builder" : "Fetching and verifying source…"} />
+        </dd></div>}
+      {deployment.outputBytes && <div><dt>Build output</dt><dd>
+        <IconCircleCheck aria-hidden="true" />{formatSize(deployment.outputBytes)} · Staged for publishing
       </dd></div>}
       {deployment.failureReason && <div><dt>Failure reason</dt><dd role="alert">{deployment.failureReason}</dd></div>}
       <div><dt>Git repository</dt><dd><IconBrandGithub aria-hidden="true" />{repository}</dd></div>
@@ -51,6 +54,10 @@ async function DeploymentDetails({ path, projectId, deploymentId }: { path: stri
         {deployment.commitMessage}
       </dd></div>
     </dl>
+    {deployment.buildLog && <section aria-label="Build logs">
+      <h2 className="section-name">Build logs</h2>
+      <pre className="workspace-panel build-log" tabIndex={0}>{deployment.buildLog}</pre>
+    </section>}
     <h2 className="section-name">Build settings</h2>
     <dl className="workspace-panel project-facts">
       <div><dt>Framework</dt><dd>{deployment.framework}</dd></div>
@@ -60,4 +67,10 @@ async function DeploymentDetails({ path, projectId, deploymentId }: { path: stri
       {deployment.outputDirectory && <div><dt>Output directory</dt><dd><code>{deployment.outputDirectory}</code></dd></div>}
     </dl>
   </>;
+}
+
+function formatSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${(bytes / 1024 ** 2).toFixed(1)} MiB`;
 }

@@ -41,6 +41,9 @@ export type Deployment = DeploymentSummary & Pick<SourceDetails, "framework" | "
   repository: string;
   root: string;
   sourcePrepared: boolean;
+  buildStartedAt: string | null;
+  buildLog: string;
+  outputBytes: number | null;
   failureReason: string | null;
 };
 export type Project = ProjectSummary & ProjectSource & {

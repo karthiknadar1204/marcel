@@ -255,6 +255,19 @@
 .deployment-status::before { content: ""; border-radius: 50%; width: .42rem; height: .42rem; background: #aaa; }
 .deployment-status[data-status="ready"]::before { background: #46cc94; }
 .deployment-status[data-status="failed"]::before { background: #ff7373; }
+.deployment-status[data-status="building"]::before { background: #f7b955; }
+.deployment-status[data-status="publishing"]::before { background: #75adff; }
+.workspace .build-log {
+  overflow: auto;
+  max-height: 22rem;
+  margin: 0 0 1.7rem;
+  padding: 1rem 1.3rem;
+  background: #080808;
+  color: #d0d0d0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: .8rem/1.75 var(--font-geist-mono, ui-monospace), monospace;
+}
 .deployment-source span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .deployment-list svg { width: 1rem; height: 1rem; color: var(--ws-muted); }
 .deployment-source svg { display: inline; margin-right: .32rem; }
