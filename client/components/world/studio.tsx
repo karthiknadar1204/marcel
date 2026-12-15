@@ -1,15 +1,18 @@
-import { PlotPicker } from "./plots";
-import { useState } from "react";
+import { NeighbourhoodPicker } from "./neighbourhood-picker";
+import { Upvote } from "./competition";
 import {
-  IconArrowUpRight,
-  IconBookmark,
-  IconBookmarkFilled,
-  IconCopy,
-  IconFlag,
-  IconRosetteDiscountCheckFilled,
-} from "@tabler/icons-react";
+  areaForSlot,
+  capacity,
+  categoryName,
+  domain,
+  freeSlot,
+  categories,
+  type Category,
+} from "@/lib/world/weekly";
+import { useState } from "react";
+import { IconArrowUpRight, IconBookmark, IconBookmarkFilled, IconCopy, IconFlag } from "@tabler/icons-react";
 import type { WorldState } from "@/hooks/use-world";
-import { openSocialAuth } from "@/lib/social-auth";
+
 import { cleanUrl, directory, isPick, isPreview, record, request, updateStudio } from "@/lib/world/directory";
 import { localProgress, persist } from "@/lib/world/progress";
 import type { Studio } from "@/lib/world/types";
@@ -53,14 +56,20 @@ function forgetGuestDraft() {
 export function StudioForm({ w }: { w: WorldState }) {
   const existing = w.studios.find((s) => s.slug === w.selected && s.mine && !isPreview(s));
   const available =
-    w.me?.projects.filter((project) => !w.studios.some((s) => !isPreview(s) && s.projectId === project.id)) ?? [];
+    w.me?.projects.filter(
+      (project) => ![...w.studios, ...(w.inactive ?? [])].some((s) => !isPreview(s) && s.projectId === project.id),
+    ) ?? [];
   const [projectId, setProjectId] = useState(available.find((p) => "preview:" + p.id === w.selected)?.id ?? "");
   const draft = existing ?? (projectId ? null : w.progress.draft);
   const project = available.find((p) => p.id === projectId);
-  const [slot, setSlot] = useState<number | null>(existing?.slot ?? w.plot ?? draft?.slot ?? null);
+  const full = w.rankings.length >= capacity;
+  const canPublish = !!w.week;
+  const initialCategory = w.plot !== null ? areaForSlot(w.plot)?.id : undefined;
   const [raw, setRaw] = useState(draft?.url ?? "");
   const [name, setName] = useState(draft?.name ?? "");
-  const [category, setCategory] = useState(draft?.category ?? "App");
+  const [category, setCategory] = useState<Category>(
+    initialCategory ?? categories.find((id) => id === draft?.category) ?? "saas",
+  );
   const [description, setDescription] = useState(draft?.description ?? "");
   const [accent, setAccent] = useState(draft?.color ?? "");
   const [banner, setBanner] = useState(draft?.banner ?? "");
@@ -94,11 +103,16 @@ export function StudioForm({ w }: { w: WorldState }) {
     try {
       if (!look.name) throw new Error("Enter a project link or select a project.");
       const address = cleanUrl(url);
+      if (!existing && w.rankings.some((s) => domain(s.url) === domain(address)))
+        throw new Error("This domain already has a studio this week.");
       if (!publish) {
+        const used = new Set(w.studios.filter((s) => !isPick(s) && s.slug !== "private-draft").map((s) => s.slot));
+        const slot = freeSlot(used, category, initialCategory === category ? (w.plot ?? undefined) : undefined);
+        if (slot === undefined) throw new Error("All preview plots are occupied. You can still join the queue.");
         const preview: Studio = {
           ...look,
           url: address,
-          slot: slot ?? 0,
+          slot,
           furniture: draft?.furniture,
           slug: "private-draft",
           visits: 0,
@@ -120,12 +134,17 @@ export function StudioForm({ w }: { w: WorldState }) {
       }
       const design = {
         ...look,
-        ...(slot !== null && slot !== existing?.slot && { slot }),
+
         ...(!existing && draft?.furniture && { furniture: draft.furniture }),
         ...(banner !== existing?.banner && { banner }),
       };
       const studio = existing
-        ? await updateStudio("/" + existing.slug, "PATCH", design)
+        ? await updateStudio("/" + existing.slug, "PATCH", {
+            name: design.name,
+            color: design.color,
+            description: design.description,
+            banner: design.banner,
+          })
         : await updateStudio("", "POST", {
             ...design,
             ...(project ? { projectId: project.id } : { url: address }),
@@ -135,8 +154,13 @@ export function StudioForm({ w }: { w: WorldState }) {
         forgetGuestDraft();
       }
       await w.refresh();
-      w.visit(studio);
-      w.toast(existing ? "Studio updated" : "Your studio is live");
+      if (studio.status === "queued") {
+        w.openStudio(studio);
+        w.toast("Added to the weekly queue");
+      } else {
+        w.visit(studio);
+        w.toast(existing ? "Studio updated" : "Live in " + areaForSlot(studio.slot).name);
+      }
     } catch (error) {
       await w.refresh();
       setStatus(failure(error));
@@ -154,9 +178,22 @@ export function StudioForm({ w }: { w: WorldState }) {
       className="mw-stack mw-studio-form"
       onSubmit={(e) => {
         e.preventDefault();
-        void save(!!w.me);
+        void save(canPublish);
       }}
     >
+      {!existing && (
+        <div className="mw-form-note">
+          <b>
+            {w.rankings.length} / {capacity} weekly spots
+          </b>
+          <progress aria-label="Weekly capacity" max={capacity} value={w.rankings.length} />
+        </div>
+      )}
+      {!existing && full && (
+        <div className="mw-queue-note">
+          This week is full. {w.week?.queued ?? 0} waiting. The next lineup opens Monday at 00:00 UTC.
+        </div>
+      )}
       {!existing && available.length > 0 && (
         <label>
           Project source
@@ -196,12 +233,6 @@ export function StudioForm({ w }: { w: WorldState }) {
         {banner && <span style={{ backgroundImage: "url(" + JSON.stringify(banner) + ")" }} />}
         <strong>{title || "Your project"}</strong>
       </div>
-      <PlotPicker
-        studios={w.studios}
-        slot={slot}
-        select={setSlot}
-        original={existing ?? w.studios.find((s) => s.projectId === projectId)}
-      />
       <label>
         Studio name
         <input
@@ -220,15 +251,8 @@ export function StudioForm({ w }: { w: WorldState }) {
           onChange={(e) => setDescription(e.target.value)}
         />
       </label>
+      {!existing && <NeighbourhoodPicker studios={w.rankings} category={category} choose={setCategory} />}
       <div className="mw-line">
-        <label>
-          Category
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
-            {["App", "Developer tools", "Open source", "Design", "Portfolio", "AI", "Game", "Other"].map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </label>
         <label>
           Sign colour
           <input type="color" value={color} onChange={(e) => setAccent(e.target.value)} />
@@ -252,19 +276,29 @@ export function StudioForm({ w }: { w: WorldState }) {
         </button>
       )}
       {status && <p role="alert">{status}</p>}
-      {w.me && !existing && !project && (
+      {!existing && canPublish && (
+        <p>
+          Public until the next Monday reset. Your layout stays in My studios for resubmission.
+          {!w.me && " Keep this browser’s cookies to manage your project."}
+        </p>
+      )}
+      {!canPublish && <p>Publishing is offline. Save a private preview and try again later.</p>}
+      <button className="mw-primary" disabled={busy || (!canPublish && !!existing)}>
+        {busy
+          ? "Saving…"
+          : existing
+            ? "Save changes"
+            : !canPublish
+              ? "Preview in world"
+              : full
+                ? "Join queue"
+                : "Publish studio"}
+      </button>
+      {canPublish && !existing && !project && !full && (
         <button type="button" className="mw-secondary" onClick={() => save(false)} disabled={busy}>
           Preview in world
         </button>
       )}
-      {w.me ? (
-        <p>Visitors can see your project details, artwork and production link.</p>
-      ) : (
-        <p>Preview privately, then sign in to publish your studio to the city.</p>
-      )}
-      <button className="mw-primary" disabled={busy}>
-        {busy ? "Saving…" : existing ? "Save changes" : w.me ? "Publish studio" : "Preview in world"}
-      </button>
       {w.progress.draft && !existing && !project && (
         <button type="button" onClick={discard}>
           Discard draft
@@ -291,7 +325,7 @@ export function SaveProject({ w, studio: s }: { w: WorldState; studio: Studio })
 }
 
 export function StudioDetails({ w }: { w: WorldState }) {
-  const studio = w.studios.find((s) => s.slug === w.selected);
+  const studio = w.studios.find((s) => s.slug === w.selected) ?? w.inactive?.find((s) => s.slug === w.selected);
   const [status, setStatus] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -310,15 +344,14 @@ export function StudioDetails({ w }: { w: WorldState }) {
       setBusy(false);
     }
   }
-  async function signIn() {
-    sessionStorage.setItem("marcel:world:publish", "yes");
-    await openSocialAuth("google", "/world", "/world");
-  }
-  async function verify() {
-    await updateStudio("/" + s.slug + "/verify", "PUT", {});
+  async function resubmit() {
+    const next = await updateStudio("/" + s.slug + "/resubmit", "POST", {});
     await w.refresh();
-    setStatus("Domain verified");
+    if (next.status === "active") w.visit(next);
+    else w.openStudio(next);
+    w.toast(next.status === "queued" ? "Added to the queue" : "Welcome back to the city");
   }
+  const inactive = s.status === "queued" || s.status === "past";
   async function remove() {
     await request(path, "DELETE", {});
     await w.refresh();
@@ -333,17 +366,40 @@ export function StudioDetails({ w }: { w: WorldState }) {
         <strong>{s.name}</strong>
       </div>
       <div className="mw-line">
-        {s.verified && <IconRosetteDiscountCheckFilled size={19} color="#087a67" />}
-        <b>{s.category}</b> · {new URL(s.url).hostname}
+        <b>{categoryName(s.category)}</b> · {new URL(s.url).hostname}
       </div>
       {s.description && <p>{s.description}</p>}
-      {!draft && !isPick(s) && (
+      {s.status === "queued" && (
+        <div className="mw-queue-note">
+          Queue position {s.queuePosition}. Up to 100 projects enter the city each Monday at 00:00 UTC.
+        </div>
+      )}
+      {s.status === "past" && (
+        <>
+          <p>This studio has left the weekly lineup. Submit it again to reuse its design.</p>
+          <button className="mw-primary" disabled={busy} onClick={() => action(resubmit)}>
+            {w.rankings.length >= capacity ? "Join queue" : "Resubmit studio"}
+          </button>
+        </>
+      )}
+      {s.status === "active" && (
+        <>
+          <div className="mw-rank-line">
+            <button onClick={() => w.setPanel("leaderboard")}>
+              {s.votes && s.rank ? "#" + s.rank + " · " : ""}
+              {areaForSlot(s.slot)?.name}
+            </button>
+            <Upvote studio={s} w={w} />
+          </div>
+        </>
+      )}
+      {s.status === "active" && (
         <p>
           {s.visits} studio {s.visits === 1 ? "visitor" : "visitors"} · {s.clicks} website{" "}
-          {s.clicks === 1 ? "click" : "clicks"} · {s.verified ? "Verified" : "Community link"}
+          {s.clicks === 1 ? "click" : "clicks"}
         </p>
       )}
-      {!w.failed && (
+      {!w.failed && !inactive && (
         <div className="mw-line">
           {w.hud.pose.room !== s.slug && (!draft || !s.hosted) && (
             <button className="mw-primary" onClick={() => w.enter(s)}>
@@ -365,7 +421,7 @@ export function StudioDetails({ w }: { w: WorldState }) {
         >
           Visit website <IconArrowUpRight size={16} />
         </a>
-        {!draft && (
+        {!draft && !inactive && (
           <>
             <SaveProject w={w} studio={s} />
             <button
@@ -400,28 +456,10 @@ export function StudioDetails({ w }: { w: WorldState }) {
       {draft && s.hosted && (
         <p>Only you can see this production project here. Publish a studio to let others visit.</p>
       )}
-      {draft && !w.me && (
-        <button className="mw-primary" disabled={busy} onClick={() => action(signIn)}>
-          Sign in to publish
-        </button>
-      )}
-      {s.mine && (
+      {s.mine && !inactive && (
         <button className="mw-secondary" onClick={() => w.editStudio(s)}>
           {draft && s.hosted ? "Set up studio" : draft ? "Edit preview" : "Edit studio"}
         </button>
-      )}
-      {s.mine && s.ownership && (
-        <details>
-          <summary>Verify your domain</summary>
-          <p>Add a TXT record in your domain’s DNS settings.</p>
-          <small>Name</small>
-          <code>{s.ownership.name}</code>
-          <small>Value</small>
-          <code>{s.ownership.value}</code>
-          <button className="mw-secondary" disabled={busy} onClick={() => action(verify)}>
-            Check verification
-          </button>
-        </details>
       )}
       {s.mine &&
         !draft &&
@@ -438,7 +476,9 @@ export function StudioDetails({ w }: { w: WorldState }) {
           </button>
         ))}
       {status && <p role="status">{status}</p>}
-      <button onClick={() => w.setPanel("map")}>Back to map</button>
+      <button onClick={() => w.openMap(inactive ? "Mine" : "Projects")}>
+        {inactive ? "My studios" : "Back to map"}
+      </button>
     </div>
   );
 }

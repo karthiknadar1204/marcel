@@ -1,3 +1,5 @@
+import { createAirshow } from "./airshow";
+import { createAwards, nearAward } from "./awards";
 import { projectPins } from "./project-pins";
 import { recreation } from "./recreation";
 import { runwayStart } from "./geography";
@@ -16,7 +18,7 @@ import { studioRoom } from "./room";
 import { Motion } from "./motion";
 import { createPlayers } from "./players";
 import type { Progress } from "./progress";
-import type { Furniture, Pose, Studio } from "./types";
+import type { Furniture, Pose, Studio, Winner } from "./types";
 
 export type Hud = {
   pose: Pose;
@@ -38,6 +40,7 @@ type Events = {
   move: (pose: Pose, now: number) => void;
   hud: (state: Hud) => void;
   pick: (slot: number) => void;
+  award: (target: "leader" | "board" | "hall") => void;
   collect: (id: number) => void;
   finish: (time: number, flight: boolean) => void;
   land: (name: string, score: number) => void;
@@ -60,6 +63,8 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
   pins.assign(inDistrict(studios, initial.pose.district));
   const activities = recreation(scene);
   const room = studioRoom(scene);
+  const awards = createAwards(scene, city.obstacles);
+  const airshow = createAirshow(scene);
   const crowd = createCrowd(scene, city.obstacles);
   let carColor = initial.profile.color;
   const actor = createActor(initial.profile);
@@ -75,7 +80,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
   );
   const point = new T.Vector3();
   const pointer = new T.Vector2();
-  function slotAt(x: number, y: number) {
+  function slotAt(x: number, y: number): number | "board" | "hall" | "leader" {
     const rect = canvas.getBoundingClientRect();
     ray.setFromCamera(
       pointer.set((2 * (x - rect.left)) / rect.width - 1, 1 - (2 * (y - rect.top)) / rect.height),
@@ -88,6 +93,8 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     }
     const pin = pins.pick(ray);
     if (pin !== undefined) return pin;
+    const award = awards.pick(ray) ?? airshow.pick(ray);
+    if (award) return award;
     let min = ["glide", "plane", "helicopter"].includes(motion.pose.mode) ? 150 : 55,
       id = -1;
     for (const [i, box] of boxes.entries()) {
@@ -102,14 +109,15 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
   }
   function pick(x: number, y: number) {
     const slot = slotAt(x, y);
-    if (slot >= 0) events.pick(slot);
+    if (typeof slot === "string") events.award(slot);
+    else if (slot >= 0) events.pick(slot);
   }
   const controls = new Controls(canvas, motion, pick, abort.signal);
   canvas.addEventListener(
     "pointermove",
     (event) => {
       if (event.pointerType !== "mouse" || event.buttons || controls.paused) return;
-      canvas.toggleAttribute("data-interactive", slotAt(event.clientX, event.clientY) >= 0);
+      canvas.toggleAttribute("data-interactive", slotAt(event.clientX, event.clientY) !== -1);
     },
     { signal: abort.signal },
   );
@@ -139,7 +147,8 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
       pins.assign(studio ? [] : local);
     }
     race = null;
-    controls.pitch = 0.37;
+    const view = nearAward(target);
+    controls.pitch = view === "board" ? 0.19 : view === "hall" ? 0.24 : distance(target, spawn) < 1 ? 0.265 : 0.37;
     controls.zoom = 1;
     camera.reset = true;
   }
@@ -215,6 +224,9 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     }
     actor.update(p, elapsed, dt);
     players.update(elapsed, dt, p);
+    const position = motion.room ? room.lens.position : actor.root.position;
+    awards.update(elapsed, dt, position);
+    airshow.update(elapsed, dt, position);
     if (motion.room) {
       room.update(elapsed, dt, p, canvas.clientWidth, canvas.clientHeight, controls.zoom);
       pins.update(p, elapsed);
@@ -325,6 +337,10 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
       controls.paused = active;
       controls.clear();
     },
+    setRankings(studios: Studio[], winners: Winner[]) {
+      awards.refresh(studios, winners);
+      airshow.refresh(studios, winners);
+    },
     setStudios(next: Studio[]) {
       studios = next;
       const local = inDistrict(next, motion.pose.district);
@@ -413,6 +429,8 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
       items.dispose();
       pins.dispose();
       activities.dispose();
+      airshow.dispose();
+      awards.dispose();
       city.dispose();
       room.dispose();
       sky.dispose();

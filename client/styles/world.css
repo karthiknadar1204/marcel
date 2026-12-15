@@ -216,12 +216,3 @@
  .mw-touch button{height:42px;width:42px;}
  .mw-touch .mw-stick{height:92px;width:92px;}
 }
-.mw-plots {border-radius:16px;background:#f3f7f7;padding:0 8px;}
-.mw-plot-map{padding:0 6px 12px;display:grid;gap:5px;}
-.mw-plot-map .mw-line{justify-content:space-between;}
-.mw-plot-map small,.mw-plot-map p {text-align:center;font-size:12px;margin:6px 0;color:#62737b;}
-.mw-plot-map>button {color:var(--sea);font-weight:550;font-size:13px;}
-.mw-plots-row {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;}
-.mw-plots-row button {display:grid;place-items:center;border-radius:6px;border:1px solid #bad7cc;color:#116d56;font-size:12px;background:#fff;height:30px;}
-.mw-plots-row button[aria-pressed=true],.mw-plots-row button:hover:enabled {background:#087864;color:#fff;}
-.mw-plots-row button:disabled {background:#ced4d7;color:#52616c;border-color:transparent;}

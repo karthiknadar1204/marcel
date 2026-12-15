@@ -1,14 +1,17 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createAudio } from "@/lib/world/audio";
 import { displayTime, souvenirs } from "@/lib/world/activities";
-import { personalDirectory, directoryData } from "@/lib/world/directory";
+import { personalDirectory, directoryData, updateStudio } from "@/lib/world/directory";
 import { createGame, initialHud, type Game } from "@/lib/world/engine";
 import { arrival, lots, spawn } from "@/lib/world/layout";
+import { hallWinners, standings } from "@/lib/world/weekly";
 import { connectWorld } from "@/lib/world/live";
 import { localProgress, restore, restingPose, saveRemote, visitorId, type Progress } from "@/lib/world/progress";
 import type { Player, Pose, Studio, World } from "@/lib/world/types";
 
 export type Panel =
+  | "leaderboard"
+  | "hall"
   | "furnish"
   | "map"
   | "studio"
@@ -36,9 +39,10 @@ export function useWorld(world: World | null, target: string, origin: string) {
     const transfer = !!me && sessionStorage.getItem("marcel:world:publish") === "yes";
     const source = !me || transfer ? guest : null;
     const saved = restore(me ?? null, source, local, visitor);
-    const dest = personalDirectory(world, saved.draft).find(
-      (s) => s.slug === target || (project && s.projectId === project),
-    );
+    const city = personalDirectory(world, saved.draft);
+    saved.pose = { ...saved.pose, district: 0 };
+    if (saved.pose.room && !city.some((s) => s.slug === saved.pose.room)) saved.pose = { ...spawn };
+    const dest = city.find((s) => s.slug === target || (project && s.projectId === project));
     if (dest && !history.state?.worldArrival) saved.pose = arrival(dest.slot);
     return saved;
   });
@@ -47,15 +51,15 @@ export function useWorld(world: World | null, target: string, origin: string) {
       project &&
       !history.state?.worldArrival &&
       me?.projects.some((p) => p.id === project) &&
-      !world?.studios.some((s) => s.projectId === project)
+      ![...(world?.studios ?? []), ...(world?.mine ?? [])].some((s) => s.projectId === project)
     )
       return "design";
     return me && progress.draft && sessionStorage.getItem("marcel:world:publish") ? "design" : null;
   });
   const [selected, setSelected] = useState(project ? "preview:" + project : "");
-  const [mapStart, setMapStart] = useState<"Projects" | "Places">("Projects");
+  const [mapStart, setMapStart] = useState<"Projects" | "Places" | "Mine">("Projects");
   const [plot, setPlot] = useState<number | null>(null);
-  function openMap(tab: "Projects" | "Places") {
+  function openMap(tab: "Projects" | "Places" | "Mine") {
     setMapStart(tab);
     setPanel("map");
   }
@@ -83,6 +87,12 @@ export function useWorld(world: World | null, target: string, origin: string) {
   const ignored = useRef(new Set<string>());
   const studios = useMemo(() => personalDirectory(data, progress.draft), [data, progress.draft]);
   const pending = useRef(false);
+  const rankings = useMemo(() => standings(data?.studios ?? []), [data]);
+  const winners = useMemo(() => hallWinners(data?.history ?? []), [data]);
+  const refreshing = useRef<Promise<void> | null>(null);
+  const dirty = useRef(false);
+  const [voting, setVoting] = useState<string | null>(null);
+  const voteInFlight = useRef(false);
 
   function toast(text: string) {
     setNotice(text);
@@ -114,7 +124,20 @@ export function useWorld(world: World | null, target: string, origin: string) {
     go(arrival(s.slot));
     if (failed) openStudio(s);
   }
-  async function refresh() {
+  function refresh() {
+    dirty.current = true;
+    refreshing.current ??= reconcile().finally(() => {
+      refreshing.current = null;
+    });
+    return refreshing.current;
+  }
+  async function reconcile() {
+    while (dirty.current) {
+      dirty.current = false;
+      await fetchDirectory();
+    }
+  }
+  async function fetchDirectory() {
     try {
       const next = await directoryData();
       if ((me?.id ?? null) !== (next.me?.id ?? null)) {
@@ -124,6 +147,29 @@ export function useWorld(world: World | null, target: string, origin: string) {
       setData(next);
     } catch {
       toast("Couldn't refresh projects. Please retry.");
+    }
+  }
+  async function vote(studio: Studio) {
+    if (!data?.week || studio.voted || studio.status !== "active" || voteInFlight.current) return;
+    voteInFlight.current = true;
+    setVoting(studio.slug);
+    try {
+      const next = await updateStudio("/" + studio.slug + "/vote", "POST", { startsAt: data.week.startsAt });
+      setData((previous) =>
+        !previous || previous.week?.startsAt !== data.week?.startsAt
+          ? previous
+          : {
+              ...previous,
+              studios: previous.studios.map((s) => (s.slug === next.slug ? next : s)),
+            },
+      );
+      audio.current?.collect();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Unable to upvote this project.");
+    } finally {
+      await refresh();
+      voteInFlight.current = false;
+      setVoting(null);
     }
   }
   function chat(id: string, name: string, text: string) {
@@ -160,16 +206,25 @@ export function useWorld(world: World | null, target: string, origin: string) {
     toast("Player muted for this visit.");
   }
   const onPick = useEffectEvent((slot: number) => {
-    if (slot >= 32) {
-      setPanel((["games", "chat", "menu", "avatar"] satisfies Panel[])[slot - 32]);
+    if (slot >= lots.length) {
+      setPanel((["games", "chat", "menu", "avatar"] satisfies Panel[])[slot - lots.length]);
       return;
     }
     const found = studios.find((s) => s.slot === slot + hud.pose.district * lots.length);
     if (found) openStudio(found);
     else designAt(slot + hud.pose.district * lots.length);
   });
+  const onAward = useEffectEvent((place: "hall" | "leader" | "board") => {
+    const leader = rankings[0];
+    if (place === "leader" && leader?.votes) visit(leader);
+    else setPanel(place === "hall" ? "hall" : "leaderboard");
+  });
   const update = useEffectEvent(() => {
     void refresh();
+  });
+  const syncRadio = useEffectEvent((hud:typeof initialHud)=>{
+    audio.current?.locate(hud.pose,studios);
+    setHud(hud);
   });
   const [flush] = useState(() => saveRemote(me?.id ?? "guest", progress));
   const save = useEffectEvent((cloud: boolean, final: boolean) => {
@@ -193,8 +248,9 @@ export function useWorld(world: World | null, target: string, origin: string) {
     try {
       runtime = createGame(canvas.current, progress, studios, {
         move: (pose, now) => live.current?.move(publicPose(pose), now),
-        hud: setHud,
+        hud: syncRadio,
         pick: onPick,
+        award: onAward,
         lost,
         collect(i) {
           sound.collect();
@@ -220,6 +276,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
       lost();
     }
     game.current = runtime;
+    runtime?.setRankings(rankings, winners);
     runtime?.pause(!!panel);
     if (target || project) {
       if (target && !studios.some((s) => s.slug === target))
@@ -246,7 +303,10 @@ export function useWorld(world: World | null, target: string, origin: string) {
     };
     window.addEventListener("pointerdown", resume, { once: true });
     let ticks = 0;
-    const interval = setInterval(() => save(++ticks % 4 === 0, false), 2000);
+    const interval = setInterval(() => {
+      save(++ticks % 4 === 0, false);
+      if (ticks % 30 === 0 && !document.hidden) update();
+    }, 2000);
     const pagehide = () => save(true, true);
     const visibility = () => {
       if (document.hidden) pagehide();
@@ -283,6 +343,24 @@ export function useWorld(world: World | null, target: string, origin: string) {
     game.current?.setStudios(studios);
   }, [studios]);
   useEffect(() => {
+    game.current?.setRankings(rankings, winners);
+  }, [rankings, winners]);
+  const rollover = data?.week?.endsAt;
+  useEffect(() => {
+    if (!rollover) return;
+    const delay = Date.parse(rollover) - Date.now();
+    const timeout = window.setTimeout(() => update(), Math.max(1000, delay + 300));
+    return () => clearTimeout(timeout);
+  }, [rollover]);
+  useEffect(() => {
+    if (!panel || panel !== "furnish" || studios.some((s) => s.mine && s.slug === hud.pose.room)) return;
+    const timeout = window.setTimeout(() => {
+      setPanel(null);
+      toast("That studio has left the weekly lineup.");
+    }, 200);
+    return () => clearTimeout(timeout);
+  }, [panel, studios, hud.pose.room]);
+  useEffect(() => {
     game.current?.pause(!!panel);
   }, [panel]);
   useEffect(() => {
@@ -314,6 +392,13 @@ export function useWorld(world: World | null, target: string, origin: string) {
     online,
     people,
     studios,
+    rankings,
+    winners,
+    week: data?.week,
+    archives: data?.history,
+    inactive: data?.mine,
+    voting,
+    vote,
     visitor,
     hud,
     toast,

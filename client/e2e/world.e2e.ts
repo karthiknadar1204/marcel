@@ -31,7 +31,7 @@ test("an avatar and an edited private project survive refresh", async ({ page })
   await ready(page);
   await page.locator(".mw-near .mw-row").click();
   await expect(page.getByText("Underwater photography")).toBeVisible();
-  await expect(button(page, "Sign in to publish")).toBeVisible();
+  await expect(button(page, "Edit preview")).toBeVisible();
   await button(page, "Close").click();
   await button(page, "Avatar").click();
   await expect(page.getByLabel("Display name")).toHaveValue("Mira");
@@ -222,7 +222,7 @@ test("a city pin and the display inside its studio both open the project", async
   await page.goto("/world");
   await ready(page);
   const canvas = page.locator(".mw-scene");
-  const pin = { x: 414, y: 166 };
+  const pin = { x: 422, y: 237 };
   await canvas.hover({ position: pin });
   await expect(canvas).toHaveCSS("cursor", "pointer");
   await canvas.click({ position: pin });
@@ -274,16 +274,18 @@ test("walk through a studio doorway, bookmark the project, and walk back out", a
   await expect(page.locator(".mw-results")).toContainText("Three.js");
 });
 
-test("plot selection, 3D dragging, furniture search and undo persist in a private studio", async ({ page }) => {
+test("neighbourhood selection, 3D dragging, furniture search and undo persist in a private studio", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1390, height: 835 });
   await page.goto("/world");
   await ready(page);
   await button(page, "Add project").click();
   await page.getByLabel("Project link").fill("https://example.org/orbit");
   await page.getByLabel("Studio name").fill("Orbit Space");
-  await page.getByText("Choose plot").click();
-  await button(page, "Plot 7").click();
-  await expect(page.getByText("District 1 · Plot 7")).toBeVisible();
+  const area = page.getByRole("button", { name: /Creative Quarter/ });
+  await area.click();
+  await expect(area).toHaveAttribute("aria-pressed", "true");
   await button(page, "Preview in world").click();
   await button(page, "Enter studio").click();
   await button(page, "Decorate").click();

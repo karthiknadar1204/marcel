@@ -1,3 +1,5 @@
+import { nearAward } from "@/lib/world/awards";
+import { Upvote } from "./competition";
 import { useEffect, useRef, useState } from "react";
 import {
   IconArrowUpRight,
@@ -14,6 +16,7 @@ import {
   IconPlus,
   IconSearch,
   IconStarFilled,
+  IconTrophy,
   IconUser,
   IconUsers,
   IconX,
@@ -99,6 +102,7 @@ function Proximity({ w }: { w: WorldState }) {
           </span>
           <IconChevronRight />
         </button>
+        <Upvote w={w} studio={studio} compact />
         {!isPreview(studio) && <SaveProject w={w} studio={studio} />}
         <a
           className="mw-primary"
@@ -139,6 +143,22 @@ function Proximity({ w }: { w: WorldState }) {
       <IconCar />
     </button>
   );
+  const placeAward = pose.mode === "walk" ? nearAward(pose) : null;
+  if (placeAward)
+    return (
+      <section className="mw-near mw-glass">
+        <button className="mw-row" onClick={() => w.setPanel(placeAward === "hall" ? "hall" : "leaderboard")}>
+          <IconTrophy />
+          <span>
+            {placeAward === "hall" ? "Hall of Fame" : "Weekly leaderboard"}
+            <small>{placeAward === "hall" ? "See previous winners" : "Discover the top projects"}</small>
+          </span>
+          {!car && <kbd>E</kbd>}
+          <IconChevronRight />
+        </button>
+        {car}
+      </section>
+    );
   if (car && !site && (slot === undefined || studio?.slug === dismissed))
     return (
       <section className="mw-near mw-glass">
@@ -347,6 +367,15 @@ export default function Experience({
               </button>
             </div>
             <nav className="mw-cluster" aria-label="World navigation">
+              <button
+                className="mw-board-link mw-glass"
+                aria-label="Weekly leaderboard"
+                title="Weekly leaderboard (L)"
+                onClick={() => w.setPanel("leaderboard")}
+              >
+                <IconTrophy size={19} />
+                <span>Leaderboard</span>
+              </button>
               <button
                 className="mw-explore mw-glass"
                 title="Explore projects (M)"

@@ -1,3 +1,4 @@
+import { nearAward } from "@/lib/world/awards";
 import { useEffect, useEffectEvent, useRef, type PointerEvent } from "react";
 import {
   IconArrowBigUp,
@@ -87,6 +88,11 @@ export function interact(w: WorldState) {
     w.toast("Drive with WASD · B to brake · E to get out");
     return;
   }
+  const award = nearAward(pose);
+  if (award) {
+    w.setPanel(award === "hall" ? "hall" : "leaderboard");
+    return;
+  }
   const slot = nearSlot(pose);
   if (slot !== undefined) {
     const studio = w.studios.find((s) => s.slot === slot + pose.district * lots.length);
@@ -100,7 +106,7 @@ export function interact(w: WorldState) {
   }
   const place = landmarks.find((l) => Math.abs(pose.x - l.x) < 5 && Math.abs(pose.z - l.z - l.dir * 6.6) < 3.3);
   if (place) {
-    w.setPanel((["games", "chat", "menu", "avatar"] as const)[place.slot - 32]);
+    w.setPanel((["games", "chat", "menu", "avatar"] as const)[place.slot - lots.length]);
     return;
   }
   board(w, boardingPoint(pose));
@@ -126,6 +132,9 @@ export function useShortcuts(w: WorldState) {
     if (e.target instanceof HTMLButtonElement && e.code === "Enter") return;
     if (w.progress.tutorial && /^(Key[WASD]|Arrow)/.test(e.code)) w.patch({ tutorial: false });
     switch (e.code) {
+      case "KeyL":
+        w.setPanel("leaderboard");
+        break;
       case "KeyP":
         e.preventDefault();
         void w.snapshot();

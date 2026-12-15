@@ -1,3 +1,4 @@
+import { Competition } from "./competition";
 import { useEffect, useRef, useState } from "react";
 import { IconArrowUpRight, IconChevronRight, IconX } from "@tabler/icons-react";
 import Link from "next/link";
@@ -13,6 +14,8 @@ import { ride, rides, launchStunts } from "./controls";
 import { airport } from "@/lib/world/geography";
 
 const titles = {
+  leaderboard: "Weekly leaderboard",
+  hall: "Hall of Fame",
   map: "World map",
   avatar: "Your avatar",
   studio: "Project studio",
@@ -91,6 +94,14 @@ function ControlsPanel({ w }: { w: WorldState }) {
           Find a project
           <IconChevronRight />
         </button>
+        <button className="mw-row" onClick={() => w.setPanel("hall")}>
+          Hall of Fame
+          <IconChevronRight />
+        </button>
+        <button className="mw-row" onClick={() => w.openMap("Mine")}>
+          My studios
+          <IconChevronRight />
+        </button>
         <button className="mw-row" onClick={() => w.openMap("Places")}>
           Explore the regional map
           <IconChevronRight />
@@ -115,6 +126,8 @@ function ControlsPanel({ w }: { w: WorldState }) {
           "Look around or zoom",
           "1  2  3  4  5",
           "Walk, skate, drive, boat, glide",
+          "L",
+          "Weekly leaderboard",
           "M / F",
           "Map or camera",
           "6  7  8",
@@ -188,6 +201,9 @@ function Chat({ w }: { w: WorldState }) {
 function Panel({ w }: { w: WorldState }) {
   const { panel, progress: p } = w;
   switch (panel) {
+    case "leaderboard":
+    case "hall":
+      return <Competition w={w} />;
     case "studio":
       return <StudioDetails w={w} />;
     case "design":
@@ -357,6 +373,7 @@ export function Panels({ w }: { w: WorldState }) {
     const el = dialog.current;
     if (!panel || !el) return;
     el.showModal();
+    el.scrollTop = 0;
     if ((panel === "map" && !matchMedia("(pointer: coarse)").matches) || panel === "chat")
       el.querySelector<HTMLInputElement>("input:not([type=file])")?.focus();
     return () => el.close();
@@ -384,6 +401,11 @@ export function Panels({ w }: { w: WorldState }) {
         </div>
         <div className="mw-body">
           <Panel w={w} />
+          {w.notice && (
+            <p role="status" className="mw-feedback">
+              {w.notice}
+            </p>
+          )}
         </div>
       </div>
     </dialog>

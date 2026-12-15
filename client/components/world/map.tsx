@@ -2,11 +2,28 @@ import { useMemo, useState } from "react";
 import { IconArrowUpRight, IconBookmarkFilled, IconSearch } from "@tabler/icons-react";
 import type { WorldState } from "@/hooks/use-world";
 import { circuit, skyCircuit, places, souvenirs } from "@/lib/world/activities";
-import { arrival, distance, inDistrict, landmarks, lots, spawn } from "@/lib/world/layout";
+import {
+  arrival,
+  distance,
+  inDistrict,
+  landmarks,
+  lots,
+  spawn,
+  neighbourhoodAt,
+  neighbourhoods,
+  type Neighbourhood,
+} from "@/lib/world/layout";
+import { areaForSlot, categoryName } from "@/lib/world/weekly";
+import { boardEntrance, hallEntrance } from "@/lib/world/awards";
 import type { Pose, Studio } from "@/lib/world/types";
 import { mapWidth, PlaceIcon, project, RegionalMap, TravelPins, type Place } from "./regional-map";
 import "@/styles/world-map.css";
 
+const destinations = [
+  ...places,
+  { name: "Leaderboard", ...boardEntrance },
+  { name: "Hall of Fame", ...hallEntrance },
+];
 const portAndAirport = (
   <g>
     <rect x="114" y="-91" width="108" height="182" rx="4" fill="#b5ce9f" stroke="#ffe6af" strokeWidth="3" />
@@ -37,7 +54,7 @@ const portAndAirport = (
         width="9.4"
         height="9"
         rx="1.3"
-        fill={l.slot < 32 ? "#bcada3" : "#d88a57"}
+        fill={l.slot < lots.length ? areaForSlot(l.slot).color : "#d88a57"}
       />
     ))}
   </g>
@@ -50,14 +67,25 @@ function radarSpan(pose: Pose) {
   return 96 + Math.min(194, Math.max(distanceZoom, motionZoom));
 }
 
-export function MapArt({ w, full, overview }: { w: WorldState; full: boolean; overview?: boolean }) {
+export function MapArt({
+  w,
+  full,
+  overview,
+  area,
+}: {
+  w: WorldState;
+  full: boolean;
+  overview?: boolean;
+  area?: Neighbourhood;
+}) {
   const { pose: current, heading, race } = w.hud;
   const room = current.room && w.studios.find((s) => s.slug === current.room);
   const pose = room ? arrival(room.slot) : current;
   const local = useMemo(() => inDistrict(w.studios, pose.district), [w.studios, pose.district]);
   const size = overview ? mapWidth : full ? 172 : radarSpan(pose);
-  const left = (full ? 0 : pose.x) - size / 2;
-  const top = (full ? 0 : pose.z) - size / 2;
+  const center = area && area.id !== "creative" && !overview ? area : { x: 0, z: 0 };
+  const left = (full ? center.x : pose.x) - size / 2;
+  const top = (full ? center.z : pose.z) - size / 2;
   const scale = overview ? 4.4 : full ? 1 : size / 90;
   const course = race?.flight ? skyCircuit : circuit;
   const home = Math.hypot(pose.x, pose.z);
@@ -73,32 +101,38 @@ export function MapArt({ w, full, overview }: { w: WorldState; full: boolean; ov
       <RegionalMap overview={!!overview} />
       {portAndAirport}
       {!overview &&
-        local.map((s) => (
-          <g
-            key={s.slug}
-            transform={"translate(" + lots[s.slot].x + " " + lots[s.slot].z + ")"}
-            onClick={full ? () => w.openStudio(s) : undefined}
-            role={full ? "button" : undefined}
-            aria-label={full ? "Open " + s.name + " studio" : undefined}
-            tabIndex={full ? 0 : undefined}
-            onKeyDown={
-              full
-                ? (e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      w.openStudio(s);
+        local
+          .filter(
+            (s) =>
+              Math.abs(lots[s.slot].x - left - size / 2) < size / 2 + 3 &&
+              Math.abs(lots[s.slot].z - top - size / 2) < size / 2 + 3,
+          )
+          .map((s) => (
+            <g
+              key={s.slug}
+              transform={"translate(" + lots[s.slot].x + " " + lots[s.slot].z + ")"}
+              onClick={full ? () => w.openStudio(s) : undefined}
+              role={full ? "button" : undefined}
+              aria-label={full ? "Open " + s.name + " studio" : undefined}
+              tabIndex={full ? 0 : undefined}
+              onKeyDown={
+                full
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        w.openStudio(s);
+                      }
                     }
-                  }
-                : undefined
-            }
-            className={full ? "mw-pin" : ""}
-          >
-            <circle r="5" stroke="white" strokeWidth=".9" fill={s.color} />
-            <text y="1.65" fill="white" fontSize="4.9" fontWeight="bold" textAnchor="middle">
-              {s.name[0].toUpperCase()}
-            </text>
-          </g>
-        ))}
+                  : undefined
+              }
+              className={full ? "mw-pin" : ""}
+            >
+              <circle r="5" stroke="white" strokeWidth=".9" fill={s.color} />
+              <text y="1.65" fill="white" fontSize="4.9" fontWeight="bold" textAnchor="middle">
+                {s.name[0].toUpperCase()}
+              </text>
+            </g>
+          ))}
       {!overview &&
         souvenirs.map((pt, i) =>
           w.progress.collected.includes(i) ? null : (
@@ -143,10 +177,7 @@ export function MapArt({ w, full, overview }: { w: WorldState; full: boolean; ov
             fill="#333"
           />
         ))}
-      <g
-        transform={`translate(${pose.x} ${pose.z}) rotate(${rotation}) scale(${scale})`}
-        pointerEvents="none"
-      >
+      <g transform={`translate(${pose.x} ${pose.z}) rotate(${rotation}) scale(${scale})`} pointerEvents="none">
         <path d="M0 -5L4 4L0 2L-4 4Z" strokeLinejoin="round" stroke="#fff" strokeWidth="1.4" fill="#ec4a26" />
       </g>
     </svg>
@@ -174,21 +205,31 @@ export function Directory({ w }: { w: WorldState }) {
       district: w.hud.pose.district,
     });
   const filter = query.toLowerCase().trim();
-  const visiblePlaces = places.filter((p) => p.name.toLowerCase().includes(filter));
+  const [areaFilter, setAreaFilter] = useState("");
+  const visiblePlaces = destinations.filter((p) => p.name.toLowerCase().includes(filter));
   const highlighted =
     visiblePlaces.find((p) => p.name === focus) ?? (visiblePlaces.length === 1 ? visiblePlaces[0] : null);
   const current = w.hud.pose;
   const inside = current.room && w.studios.find((studio) => studio.slug === current.room);
   const origin = inside ? arrival(inside.slot) : current;
-  const list = w.studios.filter(
+  const includeMine = tab === "Mine" ? (w.inactive ?? []) : [];
+  const list = [...includeMine, ...w.studios].filter(
     (s) =>
       (tab === "Saved" ? w.progress.saved.includes(s.slug) : tab === "Mine" ? s.mine : true) &&
-      [s.name, s.url, s.category, s.description].some((x) => x.toLowerCase().includes(filter)),
+      (!areaFilter || areaForSlot(s.slot)?.id === areaFilter) &&
+      [s.name, s.url, categoryName(s.category), s.description, areaForSlot(s.slot)?.name ?? ""].some((x) =>
+        x.toLowerCase().includes(filter),
+      ),
   );
+  const activeFocus = list.find((s) => s.slug === focus) ?? (filter && list.length ? list[0] : null);
+  const area =
+    neighbourhoods.find((n) => n.id === areaFilter) ??
+    (activeFocus ? areaForSlot(activeFocus.slot) : neighbourhoodAt(origin.x, origin.z)) ??
+    neighbourhoods[2];
   return (
     <div className="mw-directory">
       <div className="mw-chart">
-        <MapArt w={w} full overview={tab === "Places"} />
+        <MapArt w={w} full overview={tab === "Places"} area={area} />
         {tab === "Places" ? (
           <>
             <TravelPins travel={travel} focus={highlighted?.name ?? ""} />
@@ -211,7 +252,9 @@ export function Directory({ w }: { w: WorldState }) {
             </div>
           </>
         ) : (
-          <span>Project district {w.hud.pose.district + 1}</span>
+          <button className="mw-area-travel" onClick={() => travel(area)} disabled={w.failed}>
+            {area.name} <IconArrowUpRight size={14} />
+          </button>
         )}
       </div>
       <div className="mw-results">
@@ -231,6 +274,7 @@ export function Directory({ w }: { w: WorldState }) {
               aria-pressed={tab === label}
               onClick={() => {
                 setTab(label);
+                setAreaFilter("");
                 setQuery("");
                 setFocus("");
               }}
@@ -239,7 +283,25 @@ export function Directory({ w }: { w: WorldState }) {
             </button>
           ))}
         </div>
-        <div className="mw-scroll" key={tab}>
+        {tab === "Projects" && (
+          <select
+            className="mw-filter"
+            aria-label="Filter by neighbourhood"
+            value={areaFilter}
+            onChange={(e) => {
+              setAreaFilter(e.target.value);
+              setFocus("");
+            }}
+          >
+            <option value="">All neighbourhoods</option>
+            {neighbourhoods.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.name} · {categoryName(n.id)}
+              </option>
+            ))}
+          </select>
+        )}
+        <div className="mw-scroll" key={tab + areaFilter}>
           {tab === "Places"
             ? visiblePlaces.map((p) => (
                 <button
@@ -259,12 +321,25 @@ export function Directory({ w }: { w: WorldState }) {
                 </button>
               ))
             : list.map((s) => (
-                <button className="mw-row" key={s.slug} onClick={() => w.openStudio(s)}>
+                <button
+                  className="mw-row"
+                  key={s.slug}
+                  onClick={() => w.openStudio(s)}
+                  onPointerEnter={() => setFocus(s.slug)}
+                  onFocus={() => setFocus(s.slug)}
+                >
                   <StudioIcon studio={s} />
                   <span>
                     {s.name}
                     <small>
-                      {s.category} · District {1 + Math.floor(s.slot / lots.length)}
+                      {s.status === "queued"
+                        ? "Queued · #" + s.queuePosition
+                        : s.status === "past"
+                          ? "Past studio · Resubmit"
+                          : (s.rank && s.votes ? "#" + s.rank + " · " : "") +
+                            categoryName(s.category) +
+                            " · " +
+                            areaForSlot(s.slot)?.name}
                     </small>
                   </span>
                   {w.progress.saved.includes(s.slug) ? <IconBookmarkFilled /> : <IconArrowUpRight />}
@@ -280,6 +355,14 @@ export function Directory({ w }: { w: WorldState }) {
                   : "No projects found."}
             </p>
           )}
+        </div>
+        <div className="mw-nav-week">
+          <button className="mw-secondary" onClick={() => w.setPanel("leaderboard")}>
+            Leaderboard
+          </button>
+          <button className="mw-secondary" onClick={() => w.setPanel("hall")}>
+            Hall of Fame
+          </button>
         </div>
       </div>
     </div>

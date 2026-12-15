@@ -1,6 +1,9 @@
 import { memo, useId } from "react";
 import {
   IconAnchor,
+  IconBolt,
+  IconBuildingBank,
+  IconTrophy,
   IconBuildingSkyscraper,
   IconCactus,
   IconMapPin,
@@ -56,6 +59,12 @@ const icons: Record<string, typeof IconMapPin> = {
   "Marcel Café": IconCoffee,
   Lighthouse: IconTower,
   "West Gardens": IconTrees,
+  "Neon District": IconBolt,
+  "Creative Quarter": IconPalette,
+  "Arcade District": IconDeviceGamepad2,
+  "Hall of Fame": IconBuildingBank,
+  Leaderboard: IconTrophy,
+  "Fishing Pier": IconAnchor,
   Harbour: IconAnchor,
   "Sunset Beach": IconBeach,
   "Surf beach": IconBeach,
@@ -107,9 +116,7 @@ const route = (road: Obstacle) =>
 const roads = highways.map(route).join("");
 const spans = bridges.map(route).join("");
 const blocks = [-441, -397, -366, -311, -275, -213]
-  .flatMap((x) =>
-    [-139, -85, -56, -8, 15, 56, 77, 123].map((z) => "M" + (x - 9) + " " + (z - 9) + "h18v18h-18Z"),
-  )
+  .flatMap((x) => [-139, -85, -56, -8, 15, 56, 77, 123].map((z) => "M" + (x - 9) + " " + (z - 9) + "h18v18h-18Z"))
   .join("");
 
 export const RegionalMap = memo(function RegionalMap({ overview }: { overview: boolean }) {
@@ -160,12 +167,7 @@ export const RegionalMap = memo(function RegionalMap({ overview }: { overview: b
       <path d="M-183 255H-99V302H-183ZM-85 332H29V368H-85ZM126 345H180V411H126Z" fill="#96bf7c" />
       <path d="M-114 425V451M-75 425V451M-36 425V451" stroke="#a27a54" strokeWidth="7" />
       <path fill="#5a9a71" d="M-162 269h74v10h-74ZM115 373h46v9h-46Z" />
-      <path
-        stroke="#c8995e"
-        strokeWidth="12"
-        strokeDasharray="16 6"
-        d="M-94 294H66M-101 398H66M121 308H179"
-      />
+      <path stroke="#c8995e" strokeWidth="12" strokeDasharray="16 6" d="M-94 294H66M-101 398H66M121 308H179" />
       <g fill="#f9ffff">
         {[
           [231, 148],
