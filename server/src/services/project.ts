@@ -6,7 +6,8 @@ import { deleteDistribution } from '../integrations/aws/cdn';
 import {
   findProject, findProjectName, insertProject, listOwnedProjects, listVariables, removeProject, saveProject,
 } from '../repositories/project';
-import type { ProjectImport, ProjectSettings } from '../validators/project';
+import { previewUrl } from '../config/preview';
+import type { HistoryQuery, ProjectImport, ProjectQuery, ProjectSettings } from '../validators/project';
 import type { Revision } from '../validators/source';
 import { recentDeployments, workspaceDeployments } from '../repositories/deployment';
 import { ServiceError } from '../errors/service-error';
@@ -16,13 +17,16 @@ import { GitHubSource, installationSource, sourceError } from './github-source';
 import { productionState, releaseHistory } from '../repositories/production';
 import { projectSourceDirectory } from './source-files';
 
-export async function listProjects(userId: string, page: number) {
-  const size = 25;
+export async function listProjects(userId: string, query: ProjectQuery) {
+  const size = 24;
   const [items, deployments] = await Promise.all([
-    listOwnedProjects(userId, size + 1, (page - 1) * size),
-    workspaceDeployments(userId),
+    listOwnedProjects(userId, query, size + 1, (query.page - 1) * size),
+    query.view === 'overview' ? workspaceDeployments(userId) : undefined,
   ]);
-  return { projects: items.slice(0, size), hasMore: items.length > size, deployments };
+  const projects = items.slice(0, size).map(({ host, ...item }) => ({
+    ...item, productionUrl: item.currentId && host ? previewUrl(host) : null,
+  }));
+  return { projects, hasMore: items.length > size, deployments };
 }
 
 async function ownedProject(userId: string, id: string) {
@@ -35,20 +39,21 @@ export async function getProject(userId: string, id: string) {
   const project = await ownedProject(userId, id);
   const [variables, deployments, production] = await Promise.all([
     listVariables(id),
-    recentDeployments(id, 5, 0),
+    recentDeployments(id, 5, 0, {}),
     productionState(project),
   ]);
   return { ...project, variables, deployments, production, automaticBuilds: !!process.env.MARCEL_HOSTING_STACK && project.connected };
 }
 
-export async function getHistory(userId: string, id: string, view: 'deployments' | 'releases', page: number) {
+export async function getHistory(userId: string, id: string, query: HistoryQuery) {
+  const { view, page } = query;
   const project = await findProjectName(userId, id);
   if (!project) throw new ServiceError(404, 'Project not found.');
   const limit = 20;
   const offset = (page - 1) * limit;
   const [production, rows] = await Promise.all([
     productionState(project),
-    view === 'releases' ? releaseHistory(project.id, offset, limit + 1) : recentDeployments(project.id, limit + 1, offset),
+    view === 'releases' ? releaseHistory(project.id, offset, limit + 1) : recentDeployments(project.id, limit + 1, offset, query),
   ]);
   return { project, production, view, items: rows.slice(0, limit), hasMore: rows.length > limit };
 }

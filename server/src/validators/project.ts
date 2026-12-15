@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { revision } from './source';
-import { variableTarget } from '../models';
+import { deploymentEnvironment, deploymentStatus, variableTarget } from '../models';
 
 export const directory = z.string().trim().min(1).max(1024)
   .refine(root => !root.startsWith('/') && !/[\\\x00-\x1f]/.test(root) && !root.split('/').includes('..'))
@@ -40,3 +40,20 @@ export const projectImport = projectSettings.extend({
 
 export type ProjectImport = z.infer<typeof projectImport>;
 export type ProjectSettings = z.infer<typeof projectSettings>;
+
+const page = z.coerce.number().int().min(1).max(100000).default(1);
+const search = z.string().trim().max(120).optional();
+const status = z.enum(deploymentStatus.enumValues).optional();
+
+export const projectQuery = z.object({
+  page, q: search, status, view: z.enum(['cards', 'overview']).default('overview'),
+  sort: z.enum(['recent', 'name']).default('recent'),
+});
+export const historyQuery = z.object({
+  page, q: search, status, view: z.enum(['deployments', 'releases']).default('deployments'),
+  environment: z.enum(deploymentEnvironment.enumValues).optional(),
+  days: z.enum(['1', '7', '30']).optional(),
+});
+
+export type ProjectQuery = z.infer<typeof projectQuery>;
+export type HistoryQuery = z.infer<typeof historyQuery>;

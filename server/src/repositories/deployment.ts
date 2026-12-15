@@ -1,3 +1,4 @@
+import type { HistoryQuery } from '../validators/project';
 import { recordEvent } from './deployment-events';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db, type Transaction } from '../config/db';
@@ -32,14 +33,23 @@ export async function releaseTarget(tx: Transaction, projectId: string, deployme
   return result;
 }
 
-export function recentDeployments(projectId: string, limit: number, offset: number) {
-  return db.select(summary).from(deployments).where(eq(deployments.projectId, projectId))
+type Filters = Pick<HistoryQuery, 'q' | 'environment' | 'status' | 'days'>;
+
+export function recentDeployments(projectId: string, limit: number, offset: number, filters: Filters) {
+  const { q, environment, status, days } = filters;
+  return db.select(summary).from(deployments).where(and(
+    eq(deployments.projectId, projectId),
+    environment && eq(deployments.environment, environment),
+    status && eq(deployments.status, status),
+    days && sql`${deployments.createdAt} >= now() - ${Number(days)}::int * interval '1 day'`,
+    q ? sql`strpos(lower(concat_ws(' ', ${deployments.branch}, ${deployments.commitSha}, ${deployments.commitMessage})), lower(${q})) > 0` : undefined,
+  ))
     .orderBy(desc(deployments.createdAt), desc(deployments.id)).limit(limit).offset(offset);
 }
 
 export function latestForProject(limit: number) {
   return db.select({
-    id: deployments.id, environment: deployments.environment, status: deployments.status, createdAt: deployments.createdAt,
+    ...summary,
   }).from(deployments).where(eq(deployments.projectId, projects.id))
     .orderBy(desc(deployments.createdAt), desc(deployments.id)).limit(limit).as('recent');
 }

@@ -1,6 +1,7 @@
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db, type Transaction } from '../config/db';
-import { deployments, projects, projectVariables } from '../models';
+import type { ProjectQuery } from '../validators/project';
+import { deployments, productionRoutes, projects, projectVariables } from '../models';
 import { ServiceError } from '../errors/service-error';
 import { latestForProject } from './deployment';
 
@@ -18,13 +19,24 @@ export async function lockProject(tx: Transaction, userId: string, id: string) {
   return project;
 }
 
-export function listOwnedProjects(userId: string, limit: number, offset: number) {
+export function listOwnedProjects(userId: string, query: ProjectQuery, limit: number, offset: number) {
+  const { q, sort, status } = query;
   const latest = latestForProject(1);
   return db.select({
     id: projects.id, name: projects.name, repository: projects.repository, root: projects.root,
-    latestStatus: latest.status,
-  }).from(projects).leftJoinLateral(latest, sql`true`).where(eq(projects.userId, userId))
-    .orderBy(desc(projects.updatedAt), projects.id).limit(limit).offset(offset);
+    framework: sql<string | null>`${projects.source}->>'framework'`,
+    host: productionRoutes.host, currentId: productionRoutes.currentId,
+    latestStatus: latest.status, latestId: latest.id, environment: latest.environment,
+    commitMessage: latest.commitMessage, createdAt: latest.createdAt, branch: latest.branch,
+  }).from(projects)
+    .leftJoin(productionRoutes, eq(productionRoutes.projectId, projects.id))
+    .leftJoinLateral(latest, sql`true`)
+    .where(and(
+      eq(projects.userId, userId),
+      status && eq(latest.status, status),
+      q ? sql`strpos(lower(concat_ws(' ', ${projects.name}, ${projects.repository}, ${productionRoutes.host})), lower(${q})) > 0` : undefined,
+    )).orderBy(sort === 'name' ? sql`lower(${projects.name})` : desc(sql`greatest(${projects.updatedAt}, ${latest.createdAt})`), projects.id)
+    .limit(limit).offset(offset);
 }
 
 export async function findProject(userId: string, id: string) {

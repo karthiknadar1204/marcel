@@ -76,6 +76,15 @@ describe.skipIf(!branch)('deployment storage on Neon', () => {
     const overview = await (await app.request('/api/projects', { headers })).json();
     expect(overview.projects).toContainEqual(expect.objectContaining({ id: project.id, latestStatus: 'queued' }));
     expect(overview.projects).toContainEqual(expect.objectContaining({ id: projectId, latestStatus: null }));
+    const cards = await (await app.request('/api/projects?view=cards&q=MANU&status=queued', { headers })).json();
+    expect(cards.deployments).toBeUndefined();
+    expect(cards.projects).toMatchObject([{
+      id: project.id, framework: 'Vite', latestId: production.id, environment: 'production',
+      commitMessage: production.commitMessage, productionUrl: null,
+    }]);
+    const history = await (await app.request(`/api/projects/${project.id}/history?environment=preview&q=feat&days=1`, { headers })).json();
+    expect(history.items).toMatchObject([{ id: first.id }]);
+    expect((await app.request('/api/projects?status=unknown', { headers })).status).toBe(400);
     expect(overview.deployments.map((item: { id: string }) => item.id)).toEqual([production.id, first.id]);
     expect(overview.deployments[0]).toMatchObject({ projectId: project.id, environment: 'production', status: 'queued' });
   }, 30000);

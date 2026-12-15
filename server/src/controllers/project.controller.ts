@@ -1,17 +1,14 @@
 import type { Handler } from 'hono';
-import { z } from 'zod';
 import type { SessionEnv } from '../middleware/session';
 import * as projects from '../services/project';
-import { projectImport, projectSettings } from '../validators/project';
+import { historyQuery, projectImport, projectQuery, projectSettings } from '../validators/project';
 
 type ProjectHandler = Handler<SessionEnv, '/:id'>;
-const page = z.coerce.number().int().min(1).max(100000).default(1);
-const historyQuery = z.object({ page, view: z.enum(['deployments', 'releases']).default('deployments') });
 const invalidSettings = { error: 'Check the project name, directory and environment variables.' };
 
 export const listProjects: Handler<SessionEnv> = async c => {
-  const input = page.safeParse(c.req.query('page'));
-  if (!input.success) return c.json({ error: 'Invalid page.' }, 400);
+  const input = projectQuery.safeParse(c.req.query());
+  if (!input.success) return c.json({ error: 'Invalid project filters.' }, 400);
   return c.json(await projects.listProjects(c.get('userId'), input.data));
 };
 
@@ -22,8 +19,7 @@ export const projectDetails: ProjectHandler = async c => {
 export const history: ProjectHandler = async c => {
   const query = historyQuery.safeParse(c.req.query());
   if (!query.success) return c.json({ error: 'Invalid history page.' }, 400);
-  const { view, page } = query.data;
-  return c.json(await projects.getHistory(c.get('userId'), c.req.param('id'), view, page));
+  return c.json(await projects.getHistory(c.get('userId'), c.req.param('id'), query.data));
 };
 
 export const archive: ProjectHandler = async c => {

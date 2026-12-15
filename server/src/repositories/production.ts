@@ -70,7 +70,7 @@ export async function productionState(project: Project) {
   const [route] = await db.select({
     host: productionRoutes.host, revision: productionRoutes.revision, autoAssign: productionRoutes.autoAssign,
     pendingId: productionRoutes.pendingId,
-    current: { id: deployments.id, commitSha: deployments.commitSha, commitMessage: deployments.commitMessage, branch: deployments.branch },
+    current: { id: deployments.id, createdAt: deployments.createdAt, commitSha: deployments.commitSha, commitMessage: deployments.commitMessage, branch: deployments.branch },
   }).from(productionRoutes).leftJoin(deployments, eq(deployments.id, productionRoutes.currentId))
     .where(eq(productionRoutes.projectId, project.id));
   return {
