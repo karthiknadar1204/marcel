@@ -32,6 +32,8 @@ export const deployments = pgTable('deployments', {
   buildCommand: text('build_command'),
   outputDirectory: text('output_directory'),
   previewHost: text('preview_host'),
+  runtimeVersion: text('runtime_version'),
+  reportedStatus: deploymentStatus('reported_status'),
   failureReason: text('failure_reason'),
   createdAt: createdAt(),
   startedAt: timestamp('started_at', { withTimezone: true }),
@@ -55,6 +57,7 @@ export const deployments = pgTable('deployments', {
   index('deployments_project_created_at').on(table.projectId, table.createdAt, table.id),
   index('deployments_project_environment_created_at').on(table.projectId, table.environment, table.createdAt, table.id),
   index('deployments_project_commit').on(table.projectId, table.commitSha),
+  index('deployments_pending_report').on(table.createdAt).where(sql`${table.trigger} in ('push','pull_request') and ${table.reportedStatus} is distinct from ${table.status}`),
 ]);
 
 export const deploymentEvents = pgTable('deployment_events', {

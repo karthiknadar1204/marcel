@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, jsonb, pgEnum, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, jsonb, pgEnum, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { ProjectRevision } from '../types/project';
 import { user } from './auth';
 import { createdAt, updatedAt } from './columns';
@@ -21,6 +21,7 @@ export const projects = pgTable('projects', {
 }, table => [
   uniqueIndex('projects_owner_name').on(table.userId, sql`lower(${table.name})`),
   uniqueIndex('projects_owner_source').on(table.userId, table.repositoryId, table.root),
+  index('projects_github_source').on(table.githubInstallationId, table.repositoryId),
 ]);
 
 export const variableTarget = pgEnum('variable_target', ['both', 'production', 'preview']);

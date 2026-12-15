@@ -1,0 +1,388 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "29be39ec-1e55-4d03-951f-58fac7c50df1",
+  "prevIds": [
+    "923a9aaf-7a58-4bb3-b78a-53b87415d408"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "branch_routes"
+      ],
+      "writes": [
+        "s|tbl|public.branch_routes",
+        "n|tbl|public.branch_routes",
+        "e|tbl|public.branch_routes",
+        "n|rel|public.branch_routes",
+        "n|type|public.branch_routes",
+        "n|rel|public.branch_routes_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "deployments",
+        "runtime_version"
+      ],
+      "writes": [
+        "s|col|public.deployments.runtime_version",
+        "n|col|public.deployments.runtime_version",
+        "e|col|public.deployments.runtime_version"
+      ],
+      "reads": [
+        "n|tbl|public.deployments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "deployments",
+        "reported_status"
+      ],
+      "writes": [
+        "s|col|public.deployments.reported_status",
+        "n|col|public.deployments.reported_status",
+        "e|col|public.deployments.reported_status"
+      ],
+      "reads": [
+        "n|tbl|public.deployments",
+        "n|sch|public",
+        "n|enum|public.deployment_status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "projects",
+        "projects_github_source"
+      ],
+      "writes": [
+        "s|idx|public.projects_github_source",
+        "n|idx|public.projects_github_source",
+        "e|idx|public.projects_github_source",
+        "n|rel|public.projects_github_source"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "n|col|public.projects.github_installation_id",
+        "n|col|public.projects.repository_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "deployments",
+        "deployments_pending_report"
+      ],
+      "writes": [
+        "s|idx|public.deployments_pending_report",
+        "n|idx|public.deployments_pending_report",
+        "e|idx|public.deployments_pending_report",
+        "n|rel|public.deployments_pending_report"
+      ],
+      "reads": [
+        "n|tbl|public.deployments",
+        "n|sch|public",
+        "n|col|public.deployments.created_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "branch_routes"
+      ],
+      "writes": [
+        "s|fk|public.branch_routes.branch_routes_project_id_projects_id_fkey",
+        "n|fk|public.branch_routes.branch_routes_project_id_projects_id_fkey",
+        "e|fk|public.branch_routes.branch_routes_project_id_projects_id_fkey",
+        "n|con|public.branch_routes.branch_routes_project_id_projects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.branch_routes",
+        "n|sch|public",
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "n|col|public.branch_routes.project_id",
+        "n|col|public.projects.id",
+        "e|uniqueness|public.projects.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "branch_routes"
+      ],
+      "writes": [
+        "s|fk|public.branch_routes.branch_routes_Ugw966CTUr9W_fkey",
+        "n|fk|public.branch_routes.branch_routes_Ugw966CTUr9W_fkey",
+        "e|fk|public.branch_routes.branch_routes_Ugw966CTUr9W_fkey",
+        "n|con|public.branch_routes.branch_routes_Ugw966CTUr9W_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.branch_routes",
+        "n|sch|public",
+        "n|tbl|public.deployments",
+        "n|sch|public",
+        "n|col|public.branch_routes.project_id",
+        "n|col|public.branch_routes.deployment_id",
+        "n|col|public.deployments.project_id",
+        "n|col|public.deployments.id",
+        "e|uniqueness|public.deployments.id.project_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "branch_routes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployments",
+        "name": "runtime_version",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployments",
+        "name": "reported_status",
+        "type": "deployment_status",
+        "typeSchema": "public",
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "branch_routes",
+        "name": "project_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "branch_routes",
+        "name": "branch",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "branch_routes",
+        "name": "pull_request",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "branch_routes",
+        "name": "deployment_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "branch_routes",
+        "name": "host",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "projects_github_source",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "github_installation_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "repository_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployments",
+        "name": "deployments_pending_report",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"trigger\" in ('push','pull_request') and \"reported_status\" is distinct from \"status\"",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "branch_routes",
+        "name": "branch_routes_project_id_projects_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "projects",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "branch_routes",
+        "name": "branch_routes_Ugw966CTUr9W_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id",
+          "deployment_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "deployments",
+        "columnsTo": [
+          "project_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "branch_routes",
+        "name": "branch_routes_pkey",
+        "columns": [
+          "project_id",
+          "branch"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

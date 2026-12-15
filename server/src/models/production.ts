@@ -18,6 +18,17 @@ export const productionRoutes = pgTable('production_routes', {
 
 export const releaseAction = pgEnum('release_action', ['deploy', 'promote', 'rollback', 'resume']);
 
+export const branchRoutes = pgTable('branch_routes', {
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  branch: text('branch').notNull(),
+  pullRequest: integer('pull_request'),
+  deploymentId: uuid('deployment_id').notNull(),
+  host: text('host'),
+}, table => [
+  primaryKey({ columns: [table.projectId, table.branch] }),
+  foreignKey({ columns: [table.projectId, table.deploymentId], foreignColumns: [deployments.projectId, deployments.id] }),
+]);
+
 export const productionReleases = pgTable('production_releases', {
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
   revision: integer('revision').notNull(),
