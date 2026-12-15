@@ -63,7 +63,7 @@ function helipad(ctx: CanvasRenderingContext2D) {
 
 function taxiways(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = asphalt
-  ctx.fillRect(159, -80, 12, 150)
+  ctx.fillRect(159, -91, 12, 182)
   for (const z of [-73, -49, -16, 64]) {
     ctx.fillRect(z === 64 ? 159 : 148, z - 6, z === 64 ? 20 : 31, 12)
     ctx.fillStyle = gold
@@ -74,7 +74,7 @@ function taxiways(ctx: CanvasRenderingContext2D) {
     ctx.fillStyle = asphalt
   }
   ctx.fillStyle = gold
-  ctx.fillRect(164.9, -73, 0.2, 137)
+  ctx.fillRect(164.9, -91, 0.2, 182)
   ctx.strokeStyle = gold
   ctx.lineWidth = 0.22
   ctx.beginPath()
@@ -83,7 +83,7 @@ function taxiways(ctx: CanvasRenderingContext2D) {
   ctx.moveTo(165, -42)
   ctx.arcTo(165, -49, 158, -49, 6)
   ctx.stroke()
-  for (let z = -70; z < 64; z += 4.5) {
+  for (let z = -90; z < 90; z += 4.5) {
     ctx.fillStyle = paint
     ctx.fillRect(160.09, z, 0.16, 2)
     ctx.fillRect(169.67, z, 0.16, 2)

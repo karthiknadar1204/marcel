@@ -1,5 +1,6 @@
 import { Group, type Scene, type Vector3 } from "three"
 import type { Studio, Obstacle } from "../types"
+import { districts } from "./regions"
 import { airport } from "./airport"
 import { fountain } from "./fountain"
 import { promenade } from "./promenade"
@@ -18,20 +19,28 @@ export function createCity(scene: Scene, studios: Studio[]) {
   const obstacles: Obstacle[] = []
   const ground = portGround(2048)
   const signs = new Signs()
-  root.add(ground.mesh, signs.mesh)
-  buildStreets(root, shapes, ground)
-  promenade(root, shapes, ground, obstacles)
-  const coast = harbor(root, shapes, ground, obstacles)
-  const fair = fairground(root, shapes, ground, obstacles)
-  const terminal = airport(root, shapes, obstacles)
-  const gulls = wildlife(root)
-  const plaza = fountain(root, shapes, ground, obstacles)
+  const port = new Group()
+  const airfield = new Group()
+  root.add(port, airfield)
+  port.add(ground.mesh, signs.mesh)
+  buildStreets(port, shapes, ground)
+  promenade(port, shapes, ground, obstacles)
+  const coast = harbor(root, port, shapes, ground, obstacles)
+  const fair = fairground(port, shapes, ground, obstacles)
+  const terminal = airport(airfield, shapes, obstacles)
+  const gulls = wildlife(port)
+  const plaza = fountain(port, shapes, ground, obstacles)
+  const region = districts(root, shapes, obstacles)
   signs.refresh(studios)
   scene.add(root)
 
   return {
     obstacles,
     update(elapsed: number, _dt: number, position: Vector3) {
+      const radius = (scene.fog && "far" in scene.fog ? scene.fog.far : 240) + 28
+      port.visible = Math.max(Math.abs(position.x), Math.abs(position.z)) < radius + 73
+      airfield.visible = Math.abs(position.x - 146) < radius + 78 && Math.abs(position.z) < radius + 91
+      region.update(position, radius)
       coast.update(elapsed)
       fair.update(elapsed)
       terminal.update(elapsed)
@@ -43,6 +52,7 @@ export function createCity(scene: Scene, studios: Studio[]) {
     },
     dispose() {
       scene.remove(root)
+      region.dispose()
       gulls.dispose()
       fair.dispose()
       terminal.dispose()

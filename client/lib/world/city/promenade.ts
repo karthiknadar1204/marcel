@@ -203,7 +203,7 @@ export function promenade(parent: Group, shapes: Shapes, ground: Ground, obstacl
       for (const z of [15, 24, 36, 45, 58]) placeLamp(60.14 * s, z * t)
       for (const x of [8, 26, 47]) placeLamp(x * s, 26.6 * t)
       for (const z of [6, 11, 24, 30, 36, 42]) {
-        if (s > 0 && t > 0 && z === 30) continue
+        if (s === t && z === 30) continue
         placeTree(s * (z % 12 === 0 ? 60.66 : 65.73), z * t, random() < 0.33)
       }
       festoon(b, 4.79 * s, 10.5 * t, 21.71 * s)

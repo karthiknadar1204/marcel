@@ -161,10 +161,10 @@ function island(ctx: CanvasRenderingContext2D) {
     ctx.translate(55, 0)
     boulevard(ctx, -64, 128, 8)
     ctx.translate(-55, 0)
-    boulevard(ctx, 14, 49, 7)
+    boulevard(ctx, 14, i === 0 ? 49 : 56, 7)
     ctx.translate(0, 31)
     ctx.rotate(Math.PI / 2)
-    boulevard(ctx, i === 0 ? -70 : -60, i === 0 ? 130 : 120, 8)
+    boulevard(ctx, -70, 130, 8)
     ctx.restore()
   }
   for (const x of [-55, 0, 55]) for (const z of [31, -31]) junction(ctx, x, z)

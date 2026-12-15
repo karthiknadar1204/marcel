@@ -3,7 +3,6 @@ import type { Batch } from "../shapes"
 
 const width = 768
 const row = 72
-const height = row * 16
 const night = "#102c43"
 const white = "#fff8e7"
 
@@ -36,10 +35,10 @@ export class Wayfinding {
   private readonly uvs: number[] = []
   private readonly indices: number[] = []
 
-  constructor() {
+  constructor(rows = 16) {
     const canvas = document.createElement("canvas")
     canvas.width = width
-    canvas.height = height
+    canvas.height = rows * row
     const ctx = canvas.getContext("2d", { alpha: false })
     if (!ctx) throw new Error("Unable to paint airport signs")
     this.ctx = ctx
@@ -69,6 +68,7 @@ export class Wayfinding {
     const dx = w * c / 2, dz = -w * s / 2, low = y - h / 2, high = y + h / 2
     const i = this.vertices.length / 3
     this.vertices.push(cx - dx, low, cz - dz, cx + dx, low, cz + dz, cx + dx, high, cz + dz, cx - dx, high, cz - dz)
+    const height = ctx.canvas.height
     const u = 2 / width, v = 1 - (slot * row + 2) / height, bottom = v - (row - 4) / height
     this.uvs.push(u, bottom, size / width - u, bottom, size / width - u, v, u, v)
     this.indices.push(i, i + 1, i + 2, i + 2, i + 3, i)
@@ -83,7 +83,7 @@ export class Wayfinding {
     map.colorSpace = SRGBColorSpace
     map.anisotropy = 4
     const mesh = new Mesh(geometry, new MeshBasicMaterial({ map }))
-    mesh.name = "Airport signs"
+    mesh.name = "Wayfinding"
     return {
       mesh,
       dispose() {

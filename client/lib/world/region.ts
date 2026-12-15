@@ -76,5 +76,11 @@ export function regionalHeight(x: number, z: number) {
 }
 
 export function underBridge(x: number, z: number) {
-  return regionalHeight(x, z) >= 4.95
+  if (regionalHeight(x, z) < 4.95) return false
+  for (const span of bridges) {
+    if (!inside(span, x, z, -3)) continue
+    const distance = span.w > span.d ? Math.abs(x - span.x) : Math.abs(z - span.z)
+    return distance < Math.max(span.w, span.d) * 0.24 - 3.5
+  }
+  return false
 }
