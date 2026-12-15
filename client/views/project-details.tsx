@@ -38,7 +38,10 @@ export async function ProjectDetails({ workspace, id, editing, existing }: Detai
     <h2 className="section-name">Project settings</h2>
     <dl className="workspace-panel project-facts">
       <div><dt>Git repository</dt><dd><IconBrandGithub />{project.repository}</dd></div>
-      <div><dt>Branch</dt><dd><IconGitBranch />{project.source?.branch ?? project.branch}</dd></div>
+      <div><dt>Git deployments</dt><dd>{project.automaticBuilds
+        ? <><IconGitBranch />{project.branch} → Production · Other branches → Preview</>
+        : "Manual only"}</dd></div>
+      <div><dt>Selected branch</dt><dd><IconGitBranch />{project.source?.branch ?? project.branch}</dd></div>
       {project.source && <div><dt>Commit</dt><dd>
         <a className="guide-link" href={`https://github.com/${project.repository}/commit/${project.source.sha}`} target="_blank" rel="noreferrer"><code>{project.source.sha.slice(0, 7)}</code></a>
         {project.source.message}

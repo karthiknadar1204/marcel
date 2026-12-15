@@ -1,4 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
+import { betterAuth } from 'better-auth';
+import { testUtils } from 'better-auth/plugins';
+import { auth } from '../src/config/auth';
 import { eq, sql } from 'drizzle-orm';
 import app from '../src/app';
 import { claimBuildJob, finishPreparation, renewBuildLease } from '../src/repositories/build-queue';
@@ -55,6 +58,29 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
       .where(eq(deploymentEvents.deploymentId, id)).orderBy(deploymentEvents.sequence);
     return events.map(event => event.status);
   }
+
+  test('streams only to the owner and resumes after the last event without a gap', async () => {
+    const id = await enqueue();
+    const path = '/api/projects/' + projectId + '/deployments/' + id + '/events';
+    expect((await app.request(path)).status).toBe(401);
+    const { test: helpers } = await betterAuth({ ...auth.options, plugins: [testUtils()] }).$context;
+    const { headers } = await helpers.login({ userId });
+    const response = await app.request(path, { headers });
+    expect(response.headers.get('content-type')).toContain('text/event-stream');
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+    const first = (await reader.read()).value!;
+    expect(first).toContain('"queued"');
+    const lease = (await claimBuildJob('queued'))!;
+    expect((await reader.read()).value).toContain('"preparing"');
+    await reader.cancel();
+    const reason = 'Missing source';
+    await finishPreparation(lease, { status: 'failed', reason });
+    headers.set('Last-Event-ID', first.match(/id: (\d+)/)![1]);
+    const resumed = await (await app.request(path, { headers })).text();
+    expect(resumed).not.toContain('"queued"');
+    expect(resumed).toContain('"preparing"');
+    expect(resumed).toContain(reason);
+  }, 30000);
 
   test('the standalone worker records an inaccessible installation and leaves the next job queued', async () => {
     const first = await enqueue();

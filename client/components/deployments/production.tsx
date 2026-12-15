@@ -3,7 +3,7 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import type { Deployment, Production } from "@/types/projects";
 import { ReleaseAction } from "./release-action";
-import { BuildProgress } from "./build-progress";
+import { PendingBuild } from "./build-progress";
 
 type Props = { workspace: string; projectId: string; production: Production; deployment?: Deployment };
 
@@ -29,12 +29,12 @@ export function ProductionPanel({ workspace, projectId, production, deployment }
         <span>{current.branch} · {current.commitMessage}</span>
       </Link>
     </> : <>
-      <span className="production-domain">{new URL(url).host}</span>
+      <span className="production-domain">No production deployment</span>
       <p>{pendingId ? "Waiting for the first production build." : "Deploy to production or promote a ready preview to go live."}</p>
     </>}
     {pendingId && <Link className="production-pending" href={path + "/" + pendingId}>
       {!deployment || ["ready", "failed", "canceled"].includes(deployment.status)
-        ? <BuildProgress label={`Pending production build · ${pendingId.slice(0, 8)}`} />
+        ? <PendingBuild key={pendingId} projectId={projectId} deploymentId={pendingId} />
         : "Pending production build · " + pendingId.slice(0, 8)}
     </Link>}
     <div key={production.revision} className="production-controls">

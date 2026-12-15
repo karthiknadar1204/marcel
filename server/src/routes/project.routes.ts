@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { deploymentStream } from '../controllers/deployment-stream.controller';
 import { createDeployment, deploymentDetails, updateProduction } from '../controllers/deployment.controller';
 import { archive, createProject, deleteProject, history, listProjects, projectDetails, updateProject } from '../controllers/project.controller';
 import { projectBodyLimit, projectErrorHandler, validateMutation, validateProjectId } from '../middleware/project';
@@ -17,6 +18,7 @@ projectRoutes.get('/:id/history', history);
 projectRoutes.post('/:id/production', updateProduction);
 projectRoutes.post('/:id/deployments', createDeployment);
 projectRoutes.get('/:id/deployments/:deploymentId', deploymentDetails);
+projectRoutes.get('/:id/deployments/:deploymentId/events', deploymentStream);
 projectRoutes.get('/:id/archive', archive);
 projectRoutes.post('/', createProject);
 projectRoutes.put('/:id', updateProject);

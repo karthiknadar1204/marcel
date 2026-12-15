@@ -41,8 +41,15 @@ async function launch(job: Execution, stack: BuildStack, signal: AbortSignal) {
 }
 
 async function monitor(job: Execution, stack: BuildStack, task: string, signal: AbortSignal) {
-  const cluster = stack.Cluster;
-  const sync = followLogs(job, stack.LogGroup, task);
+  const finishLogs = followLogs(job, stack.LogGroup, task, signal);
+  try {
+    return await waitForBuild(job, stack.Cluster, task, signal);
+  } finally {
+    await finishLogs();
+  }
+}
+
+async function waitForBuild(job: Execution, cluster: string, task: string, signal: AbortSignal) {
   const deadline = job.buildStartedAt.getTime() + timeout;
   let previous;
   let failures = 0;
@@ -65,7 +72,6 @@ async function monitor(job: Execution, stack: BuildStack, task: string, signal: 
       previous = current?.lastStatus;
       console.info('Fargate', job.deploymentId, previous);
     }
-    if (current?.startedAt || current?.lastStatus === 'STOPPED') await sync(signal);
     if (current?.lastStatus === 'STOPPED') {
       const exit = current.containers?.find(c => c.name === 'builder')?.exitCode;
       if (exit === 0) return null;

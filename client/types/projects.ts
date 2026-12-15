@@ -73,6 +73,9 @@ export type Deployment = DeploymentSummary & Pick<SourceDetails, "framework" | "
   buildFinishedAt: string | null;
   finishedAt: string | null;
   previewUrl: string | null;
+  branchUrl: string | null;
+  pullRequest: number | null;
+  trigger: "push" | "pull_request" | "manual" | "redeploy";
   promotedFromId: string | null;
   previouslyLive: boolean;
   production: Production;
@@ -81,6 +84,7 @@ export type Deployment = DeploymentSummary & Pick<SourceDetails, "framework" | "
   failureReason: string | null;
 };
 export type Project = ProjectSummary & ProjectSource & {
+  automaticBuilds: boolean;
   branch: string;
   source: SourceDetails | null;
   private: boolean;
