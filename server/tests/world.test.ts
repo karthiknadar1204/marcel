@@ -6,14 +6,18 @@ import app from '../src/app';
 import { auth } from '../src/config/auth';
 import { db } from '../src/config/db';
 import { deployments, domains, productionRoutes, projects, worldEvents } from '../src/models';
-import { profile, studioCreate } from '../src/validators/world';
+import { pose, profile, studioCreate, studioPatch } from '../src/validators/world';
 
 const path = '/api/world';
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/X2sAAAAASUVORK5CYII=';
 const style = { name: 'Night market', description: 'Demo', category: 'Tools', color: '#4284bb', banner: png };
 const avatar = { name: 'Eli', hair: '#6c3210', skin: '#8e6958', style: 'cap', color: '#ffa500', photo: png };
-const position = { x: -12, y: 2, z: 5, yaw: 1.5, speed: 1, district: 0, mode: 'walk', emote: 'wave' };
+const position = { x: -12, y: 2, z: 5, yaw: 1.5, speed: 1, district: 0, mode: 'walk', emote: 'wave' } as const;
 const progress = { collected: [1, 5], best: 34.8, fish: 2, night: true, muted: false, tutorial: false };
+const kinds = ['desk', 'sofa', 'plant', 'shelf', 'lamp', 'table', 'rug', 'chair'] as const;
+const layout = kinds.map((kind, index) => ({
+  kind, x: index - 4, z: 4.5 - index, turn: index % 4,
+}));
 
 function request(headers: Headers, method: string, suffix: string, body: unknown) {
   return app.request(path + suffix, { method, headers, body: JSON.stringify(body) });
@@ -48,6 +52,23 @@ test('external projects require public HTTPS links, and avatar and banner upload
   expect(studioCreate.safeParse({ ...style, url: 'https://example.com', banner: 'data:image/svg+xml;base64,AAAA' }).success).toBeFalse();
 });
 
+test('studio interiors enforce allowed furniture, floor bounds and room slugs', () => {
+  const full = { furniture: [...layout, ...layout, ...layout] };
+  expect(studioPatch.parse(full)).toEqual(full);
+  expect(studioPatch.safeParse({ furniture: [...full.furniture, layout[0]] }).success).toBeFalse();
+  expect(studioPatch.safeParse({}).success).toBeFalse();
+  expect(studioPatch.safeParse({ projectId: crypto.randomUUID() }).success).toBeFalse();
+  for (const change of [
+    { kind: 'boat' }, { x: 6.1 }, { x: -6.1 }, { z: 5.1 }, { z: -5.1 }, { turn: -1 }, { turn: 1.2 }, { turn: 4 }, { height: 1 },
+  ]) expect(studioPatch.safeParse({ furniture: [{ ...layout[0], ...change }] }).success).toBeFalse();
+  expect(pose.safeParse({ ...position, room: '' }).success).toBeTrue();
+  expect(pose.safeParse({ ...position, room: 'demo' }).success).toBeFalse();
+  const inside = { ...position, room: 'demo-3', x: -6, z: 5 };
+  expect(pose.parse(inside)).toEqual(inside);
+  expect(pose.safeParse({ ...inside, z: -5.1 }).success).toBeFalse();
+  expect(pose.safeParse({ ...inside, room: 'demo/other' }).success).toBeFalse();
+});
+
 async function actors() {
   const [current] = await db.select({ id: sql<string>`current_setting('neon.branch_id')` }).from(sql`(select 1) active`);
   expect(process.env.TEST_BRANCH).toBe(current.id);
@@ -79,7 +100,7 @@ test.skipIf(!process.env.TEST_BRANCH)('sign-in persists player state and studio 
     const result = await owner.send('POST', '/studios', studio);
     expect(result.status).toBe(201);
     const { studio: saved } = await result.json();
-    expect(saved).toMatchObject({ name: studio.name, url: studio.url, verified: false, mine: true, hosted: false });
+    expect(saved).toMatchObject({ name: studio.name, url: studio.url, verified: false, mine: true, hosted: false, furniture: null });
     expect(saved.ownership.name).toBe('_marcel.' + new URL(studio.url).hostname);
     const banner = await app.request(saved.banner);
     expect(banner.headers.get('Content-Type')).toBe('image/png');
@@ -139,6 +160,38 @@ test.skipIf(!process.env.TEST_BRANCH)('sign-in persists player state and studio 
     await cleanup();
   }
 }, 90000);
+
+test.skipIf(!process.env.TEST_BRANCH)('studio layout and indoor player position survive a reload, and only owners can edit', async () => {
+  const { makeActor, cleanup } = await actors();
+  try {
+    const [owner, visitor] = await Promise.all([makeActor(), makeActor()]);
+    const input = { ...style, url: 'https://' + owner.workspaceSlug + '.example.com', furniture: layout };
+    const result = await owner.send('POST', '/studios', input);
+    expect(result.status).toBe(201);
+    const { studio } = await result.json();
+    expect(studio.furniture).toEqual(layout);
+    const base = '/studios/' + studio.slug;
+    const inside = { ...position, x: 1.5, room: studio.slug };
+    expect((await visitor.send('PATCH', base, { furniture: [] })).status).toBe(404);
+    expect((await visitor.send('PUT', '/me', { pose: inside })).status).toBe(200);
+    expect((await owner.send('PATCH', base, { furniture: [{ ...layout[0], turn: 5 }] })).status).toBe(400);
+    const furniture = layout.slice(1);
+    const rearranged = await owner.send('PATCH', base, { furniture });
+    expect(rearranged.status).toBe(200);
+    expect((await rearranged.json()).studio).toMatchObject({ name: style.name, furniture });
+    expect((await owner.send('PATCH', base, { name: 'Reopened' })).status).toBe(200);
+    const restored = await visitor.get();
+    expect(restored.me.pose).toEqual(inside);
+    expect(restored.studios).toContainEqual(expect.objectContaining({ slug: studio.slug, name: 'Reopened', furniture }));
+    for (const reset of [[], null]) {
+      const updated = await owner.send('PATCH', base, { furniture: reset });
+      expect(updated.status).toBe(200);
+      expect((await updated.json()).studio.furniture).toEqual(reset);
+    }
+  } finally {
+    await cleanup();
+  }
+}, 60000);
 
 test.skipIf(!process.env.TEST_BRANCH)('only the owner can opt in a live production route, with automatic primary domain updates', async () => {
   const { makeActor, cleanup } = await actors();

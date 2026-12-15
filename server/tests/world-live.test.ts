@@ -7,9 +7,12 @@ const origin = new URL(process.env.BETTER_AUTH_URL!).origin;
 const pose = { x: 1, y: 0, z: 2, yaw: 0, speed: 0, mode: 'walk', emote: '', district: 0 } as const;
 const profile = { name: 'Testing player', color: '#ff9100', skin: '#dca170', hair: '#241714', style: 'cap', photo: '' };
 
-function openPlayer(base: string, district: number) {
+function openPlayer(base: string, district: number, room?: string) {
   const options: Bun.WebSocketOptions = { headers: { Origin: origin } };
-  const socket: WebSocket = Reflect.construct(WebSocket, [base + '?district=' + district, options]);
+  const url = new URL(base);
+  url.searchParams.set('district', String(district));
+  if (room) url.searchParams.set('room', room);
+  const socket: WebSocket = Reflect.construct(WebSocket, [url.href, options]);
   const messages = new ReadableStream({
     start(controller) {
       socket.onmessage = event => controller.enqueue(JSON.parse(event.data));
@@ -33,6 +36,7 @@ test('world upgrades require trusted browser origin and valid district', async (
   expect((await app.request('/api/world/live', { headers })).status).toBe(403);
   headers.Origin = origin;
   expect((await app.request('/api/world/live?district=100', { headers })).status).toBe(400);
+  expect((await app.request('/api/world/live?room=other%2Froom', { headers })).status).toBe(400);
   expect((await app.request('/api/world/live', { headers: { Origin: origin } })).status).toBe(426);
 });
 
@@ -72,6 +76,43 @@ test('real sockets share poses, profile updates and chat only with their own dis
     b.socket.close();
     c.socket.close();
   } finally {
+    server.stop(true);
+  }
+});
+
+test('entering and leaving a studio isolate presence, movement and chat from streets and other rooms', async () => {
+  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: app.fetch, websocket: worldSocket });
+  const base = 'ws://127.0.0.1:' + server.port + '/api/world/live';
+  const inside = { ...pose, room: 'studio-a' };
+  const visitor = openPlayer(base, 0);
+  const street = openPlayer(base, 0);
+  const host = openPlayer(base, 0, inside.room);
+  const neighbor = openPlayer(base, 0, 'studio-b');
+  try {
+    const peers = [visitor, street, host, neighbor];
+    const [guest, , owner] = await Promise.all(peers.map(player => player.next()));
+    host.send({ type: 'join', profile, pose: inside });
+    host.send({ type: 'ping' });
+    expect(await host.next()).toEqual({ type: 'pong' });
+    visitor.send({ type: 'join', profile, pose });
+    expect(await street.next()).toEqual({ type: 'join', id: guest.id, profile, pose });
+    visitor.send({ type: 'move', pose: inside });
+    expect(await street.next()).toEqual({ type: 'leave', id: guest.id });
+    expect(await visitor.next()).toEqual({ type: 'welcome', id: guest.id, players: [{ id: owner.id, profile, pose: inside }] });
+    expect(await host.next()).toEqual({ type: 'join', id: guest.id, profile, pose: inside });
+    const moved = { ...inside, x: 5 };
+    visitor.send({ type: 'move', pose: moved });
+    visitor.send({ type: 'chat', text: 'Hello!' });
+    expect(await host.next()).toEqual({ type: 'move', id: guest.id, pose: moved });
+    expect(await host.next()).toEqual({ type: 'chat', id: guest.id, text: 'Hello!' });
+    visitor.send({ type: 'move', pose });
+    expect(await host.next()).toEqual({ type: 'leave', id: guest.id });
+    expect(await visitor.next()).toEqual({ type: 'welcome', id: guest.id, players: [] });
+    expect(await street.next()).toEqual({ type: 'join', id: guest.id, profile, pose });
+    neighbor.send({ type: 'ping' });
+    expect(await neighbor.next()).toEqual({ type: 'pong' });
+  } finally {
+    for (const player of [visitor, street, host, neighbor]) player.socket.close();
     server.stop(true);
   }
 });

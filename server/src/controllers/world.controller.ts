@@ -2,7 +2,7 @@ import type { Handler } from 'hono';
 import type { SessionEnv } from '../middleware/session';
 import { getBanner } from '../repositories/world';
 import * as world from '../services/world';
-import { playerUpdate, studioCreate, studioDesign, studioEvent } from '../validators/world';
+import { playerUpdate, studioCreate, studioEvent, studioPatch } from '../validators/world';
 
 type StudioHandler = Handler<SessionEnv, '/studios/:slug'>;
 
@@ -22,8 +22,8 @@ export const addStudio: Handler<SessionEnv> = async c => {
 };
 
 export const editStudio: StudioHandler = async c => {
-  const data = studioDesign.safeParse(await c.req.json().catch(() => null));
-  if (!data.success) return c.json({ error: 'Check your studio details and banner.' }, 400);
+  const data = studioPatch.safeParse(await c.req.json().catch(() => null));
+  if (!data.success) return c.json({ error: 'Check your studio details, banner and room layout.' }, 400);
   return c.json(await world.editStudio(c.get('userId'), c.req.param('slug'), data.data));
 };
 

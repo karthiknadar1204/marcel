@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "bb41638b-65ed-45d5-b18d-c0c55af4b05f",
+  "prevIds": [
+    "09796e63-3cb6-4615-9ed4-a5846132e719"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "world_studios",
+        "furniture"
+      ],
+      "writes": [
+        "s|col|public.world_studios.furniture",
+        "n|col|public.world_studios.furniture",
+        "e|col|public.world_studios.furniture"
+      ],
+      "reads": [
+        "n|tbl|public.world_studios",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_studios",
+        "name": "furniture",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

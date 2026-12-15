@@ -10,6 +10,7 @@ interface Player {
 interface Client {
   id: string;
   district: number;
+  room: string;
   player: Player | null;
   limits: ReturnType<typeof messageLimits>;
 }
@@ -24,16 +25,20 @@ function messageLimits() {
   return { expires: performance.now() + 1000, messages: 0, chats: 0, joins: 0, transfers: 0 };
 }
 
-export function upgrade(server: WorldServer, request: Request, district: number) {
+export function upgrade(server: WorldServer, request: Request, district: number, room: string) {
   return server.upgrade(request, {
-    data: { id: crypto.randomUUID(), district, player: null, limits: messageLimits() },
+    data: { id: crypto.randomUUID(), district, room, player: null, limits: messageLimits() },
   });
+}
+
+function present(peer: Peer, district: number, room: string) {
+  return peer.data.district === district && peer.data.room === room;
 }
 
 function announce(peer: Peer, message: WorldMessage | { type: 'leave' }) {
   const data = JSON.stringify({ ...message, id: peer.data.id });
   for (const other of peers) {
-    if (other !== peer && other.data.district === peer.data.district) other.sendText(data);
+    if (other !== peer && present(other, peer.data.district, peer.data.room)) other.sendText(data);
   }
 }
 
@@ -41,11 +46,11 @@ export function refreshStudios() {
   for (const peer of peers) peer.sendText('{"type":"refresh"}');
 }
 
-function enter(peer: Peer, district: number) {
+function enter(peer: Peer, district: number, room: string) {
   const players: Player[] = [];
   let occupants = 0;
   for (const other of peers) {
-    if (other === peer || other.data.district !== district) continue;
+    if (other === peer || !present(other, district, room)) continue;
     occupants++;
     if (other.data.player) players.push(other.data.player);
   }
@@ -55,6 +60,7 @@ function enter(peer: Peer, district: number) {
   }
   if (peer.data.player) announce(peer, { type: 'leave' });
   peer.data.district = district;
+  peer.data.room = room;
   peers.add(peer);
   peer.sendText(JSON.stringify({ type: 'welcome', id: peer.data.id, players }));
   return true;
@@ -71,8 +77,9 @@ function receive(peer: Peer, message: WorldMessage) {
   const { pose } = message;
   const profile = message.type === 'join' ? message.profile : client.player?.profile;
   if (!profile) return;
-  const crossing = pose.district !== client.district;
-  if (crossing && (++client.limits.transfers > 2 || !enter(peer, pose.district))) return;
+  const room = pose.room ?? '';
+  const crossing = !present(peer, pose.district, room);
+  if (crossing && (++client.limits.transfers > 4 || !enter(peer, pose.district, room))) return;
   client.player = { id: client.id, profile, pose };
   announce(peer, crossing ? { type: 'join', profile, pose } : message);
 }
@@ -83,7 +90,7 @@ export const worldSocket = {
   closeOnBackpressureLimit: true,
   idleTimeout: 60,
   open(peer) {
-    enter(peer, peer.data.district);
+    enter(peer, peer.data.district, peer.data.room);
   },
   message(peer, data) {
     if (!peers.has(peer)) return;

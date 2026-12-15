@@ -5,16 +5,17 @@ import { validateMutation } from '../middleware/project';
 import { requireSession } from '../middleware/session';
 import { limitRequests, worldError, worldRequest, type WorldEnv } from '../middleware/world';
 import { upgrade } from '../services/world-live';
-import { district } from '../validators/world';
+import { district, room } from '../validators/world';
 
 export const worldRoutes = new Hono<WorldEnv>();
 worldRoutes.onError(worldError);
 worldRoutes.get('/live', limitRequests(60), c => {
   if (c.req.header('Origin') !== new URL(process.env.BETTER_AUTH_URL!).origin) return c.text('Invalid origin.', 403);
   if (c.req.header('Upgrade')?.toLowerCase() !== 'websocket') return c.text('WebSocket required.', 426);
-  const room = district.safeParse(Number(c.req.query('district') ?? 0));
-  if (!room.success) return c.text('Unknown district.', 400);
-  if (!c.env?.upgrade || !upgrade(c.env, c.req.raw, room.data)) return c.text('Could not upgrade request.', 400);
+  const sector = district.safeParse(Number(c.req.query('district') ?? 0));
+  const interior = room.safeParse(c.req.query('room') ?? '');
+  if (!sector.success || !interior.success) return c.text('Unknown district or room.', 400);
+  if (!c.env?.upgrade || !upgrade(c.env, c.req.raw, sector.data, interior.data)) return c.text('Could not upgrade request.', 400);
   return new Response(null);
 });
 

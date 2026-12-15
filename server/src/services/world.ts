@@ -19,6 +19,7 @@ function studioView(row: StudioRow, userId?: string) {
   return [{
     slug, slot, name, description, category, color, visits, clicks, url, mine, hosted, verified,
     projectId: mine ? projectId : null,
+    furniture: row.furniture,
     ownership: mine && !verified ? ownership({ hostname: new URL(url).hostname, token: row.token }) : null,
     banner: row.banner ? '/api/world/studios/' + slug + '/banner?v=' + row.updatedAt.getTime() : '',
   }];

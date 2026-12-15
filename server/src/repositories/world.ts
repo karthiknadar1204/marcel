@@ -21,7 +21,7 @@ export function siteUrl(custom: string | null, host: string | null) {
 export function listStudios(slug?: string) {
   return previewDb.select({
     slug: worldStudios.slug, slot: worldStudios.slot, name: worldStudios.name, description: worldStudios.description,
-    category: worldStudios.category, color: worldStudios.color, externalUrl: worldStudios.url,
+    category: worldStudios.category, color: worldStudios.color, externalUrl: worldStudios.url, furniture: worldStudios.furniture,
     host: productionRoutes.host, custom: domains.hostname, projectId: worldStudios.projectId, ownerId: worldStudios.ownerId,
     banner: sql<boolean>`${worldStudios.banner} is not null`, updatedAt: worldStudios.updatedAt,
     token: worldStudios.token, verifiedAt: worldStudios.verifiedAt, visits: worldStudios.visits, clicks: worldStudios.clicks,

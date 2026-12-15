@@ -1,7 +1,7 @@
 {
   "name": "server",
   "scripts": {
-    "dev": "bun run --hot src/index.ts",
+    "dev": "bun run --watch src/index.ts",
     "worker": "bun run src/workers/deployment.worker.ts",
     "configure-pipeline": "bun run scripts/configure-pipeline.ts",
     "configure-hosting": "bun run scripts/configure-hosting.ts",

@@ -8,6 +8,13 @@ export const district = z.int().min(0).lt(districtCount);
 const color = z.string().regex(/^#[\da-f]{6}$/i);
 const text = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\p{Cc}\p{Cf}]+$/u);
 export const slug = z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+export const room = z.union([z.literal(''), slug]);
+const indoors = z.object({ x: z.number().min(-6).max(6), z: z.number().min(-5).max(5) });
+const furniture = z.strictObject({
+  ...indoors.shape,
+  kind: z.enum(['desk', 'sofa', 'plant', 'shelf', 'lamp', 'table', 'rug', 'chair']),
+  turn: z.int().min(0).max(3),
+});
 
 const image = z.string().max(48 * 1024).refine(value => {
   if (!value) return true;
@@ -48,8 +55,8 @@ export const pose = z.strictObject({
   speed: z.number().min(-10).max(30),
   mode: z.enum(['walk', 'skate', 'car', 'boat']),
   emote: z.enum(['', 'wave', 'dance', 'sit', 'cheer']),
-  district,
-});
+  district, room: room.optional(),
+}).refine(position => !position.room || indoors.safeParse(position).success);
 
 const progress = z.strictObject({
   collected: z.array(z.int().nonnegative()).max(4096),
@@ -67,8 +74,9 @@ export const playerUpdate = z.union([
 
 export const studioDesign = z.strictObject({
   name: text(60), description: z.union([z.literal(''), text(200)]), category: text(32), color,
-  banner: image.optional(),
+  banner: image.optional(), furniture: z.array(furniture).max(24).nullish(),
 });
+export const studioPatch = studioDesign.partial().refine(change => Object.keys(change).length > 0);
 export const studioCreate = z.union([
   studioDesign.extend({ projectId: z.uuid() }),
   studioDesign.extend({ url: externalUrl }),
@@ -83,11 +91,12 @@ export const worldMessage = z.discriminatedUnion('type', [
 ]);
 
 export type WorldProgress = z.infer<typeof progress>;
+export type Furniture = z.infer<typeof furniture>;
 export type PlayerPose = z.infer<typeof pose>;
 export type PlayerProfile = z.infer<typeof profile>;
 export type PlayerState = z.infer<typeof playerState>;
 export type PlayerUpdate = z.infer<typeof playerUpdate>;
 export type StudioCreate = z.infer<typeof studioCreate>;
-export type StudioDesign = z.infer<typeof studioDesign>;
+export type StudioDesign = z.infer<typeof studioPatch>;
 export type StudioEvent = z.infer<typeof studioEvent>;
 export type WorldMessage = z.infer<typeof worldMessage>;

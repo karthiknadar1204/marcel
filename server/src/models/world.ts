@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { PlayerPose, PlayerProfile, WorldProgress } from '../validators/world';
+import type { Furniture, PlayerPose, PlayerProfile, WorldProgress } from '../validators/world';
 import { user } from './auth';
 import { createdAt, updatedAt } from './columns';
 import { projects } from './project';
@@ -27,6 +27,7 @@ export const worldStudios = pgTable('world_studios', {
   category: text('category').notNull(),
   color: text('color').notNull(),
   banner: text('banner'),
+  furniture: jsonb('furniture').$type<Furniture[]>(),
   visits: integer('visits').notNull().default(0),
   clicks: integer('clicks').notNull().default(0),
   createdAt: createdAt(),
