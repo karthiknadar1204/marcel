@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, index, jsonb, pgEnum, pgSequence, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint, boolean, check, index, integer, jsonb, pgEnum, pgSequence, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
+} from 'drizzle-orm/pg-core';
 import type { ProjectRevision } from '../framework';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull();
@@ -84,3 +86,81 @@ export const projectVariables = pgTable('project_variables', {
   target: variableTarget('target').notNull(),
   encryptedValue: text('encrypted_value').notNull(),
 }, table => [primaryKey({ columns: [table.projectId, table.key, table.target] })]);
+
+export const deploymentStatus = pgEnum('deployment_status', [
+  'queued', 'preparing', 'building', 'publishing', 'ready', 'failed', 'canceled',
+]);
+export const deploymentEnvironment = pgEnum('deployment_environment', ['preview', 'production']);
+export const deploymentTrigger = pgEnum('deployment_trigger', ['manual', 'redeploy', 'push', 'pull_request']);
+
+export const deployments = pgTable('deployments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  requestId: uuid('request_id'),
+  environment: deploymentEnvironment('environment').notNull(),
+  trigger: deploymentTrigger('trigger').notNull(),
+  status: deploymentStatus('status').notNull().default('queued'),
+  repositoryId: bigint('repository_id', { mode: 'number' }).notNull(),
+  repository: text('repository').notNull(),
+  githubInstallationId: bigint('github_installation_id', { mode: 'number' }),
+  branch: text('branch').notNull(),
+  commitSha: text('commit_sha').notNull(),
+  commitMessage: text('commit_message').notNull(),
+  commitAuthor: text('commit_author'),
+  commitDate: timestamp('commit_date', { withTimezone: true }),
+  root: text('root').notNull(),
+  framework: text('framework').notNull(),
+  packageManager: text('package_manager'),
+  installCommand: text('install_command'),
+  buildCommand: text('build_command'),
+  outputDirectory: text('output_directory'),
+  failureReason: text('failure_reason'),
+  createdAt: createdAt(),
+  startedAt: timestamp('started_at', { withTimezone: true }),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+}, table => [
+  check('deployments_commit_sha', sql`${table.commitSha} ~ '^[0-9a-f]{40}$'`),
+  check('deployments_time_order', sql`
+    ${table.startedAt} >= ${table.createdAt} and ${table.finishedAt} >= coalesce(${table.startedAt}, ${table.createdAt})
+  `),
+  check('deployments_finished', sql`
+    (${table.status} in ('ready', 'failed', 'canceled')) = (${table.finishedAt} is not null)
+  `),
+  check('deployments_started', sql`
+    ${table.status} in ('failed', 'canceled') or (${table.status} = 'queued') = (${table.startedAt} is null)
+  `),
+  uniqueIndex('deployments_project_request').on(table.projectId, table.requestId).where(sql`${table.requestId} is not null`),
+  index('deployments_project_history').on(table.projectId, table.createdAt.desc(), table.id.desc()),
+  index('deployments_project_environment_history').on(table.projectId, table.environment, table.createdAt.desc(), table.id.desc()),
+  index('deployments_project_commit').on(table.projectId, table.commitSha),
+]);
+
+export const deploymentEvents = pgTable('deployment_events', {
+  deploymentId: uuid('deployment_id').notNull().references(() => deployments.id, { onDelete: 'cascade' }),
+  sequence: bigint('sequence', { mode: 'number' }).generatedAlwaysAsIdentity(),
+  status: deploymentStatus('status').notNull(),
+  message: text('message'),
+  createdAt: createdAt(),
+}, table => [primaryKey({ columns: [table.deploymentId, table.sequence] })]);
+
+export const buildJobStatus = pgEnum('build_job_status', ['queued', 'running', 'succeeded', 'failed', 'canceled']);
+
+export const buildJobs = pgTable('build_jobs', {
+  deploymentId: uuid('deployment_id').primaryKey().references(() => deployments.id, { onDelete: 'cascade' }),
+  status: buildJobStatus('status').notNull().default('queued'),
+  attempts: integer('attempts').notNull().default(0),
+  availableAt: timestamp('available_at', { withTimezone: true }).notNull().defaultNow(),
+  leaseToken: uuid('lease_token'),
+  leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+  lastError: text('last_error'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, table => [
+  check('build_jobs_attempts', sql`${table.attempts} >= 0`),
+  check('build_jobs_lease', sql`
+    (${table.status} = 'running') = (${table.leaseToken} is not null)
+    and (${table.status} = 'running') = (${table.leaseExpiresAt} is not null)
+  `),
+  index('build_jobs_pending').on(table.availableAt, table.deploymentId).where(sql`${table.status} = 'queued'`),
+  index('build_jobs_expiring').on(table.leaseExpiresAt, table.deploymentId).where(sql`${table.status} = 'running'`),
+]);
