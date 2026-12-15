@@ -1,11 +1,10 @@
-import { createAppAuth } from '@octokit/auth-app';
-import { readFile } from 'node:fs/promises';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { githubApp } from './auth';
-import { GitHubError, githubRequest, repositoryData, selectAccount } from './github';
+import { selectAccount } from './github';
+import { downloadArchive, GitHubError, githubRequest, installationToken, repositoryData, sha } from './github-client';
 
-export const sha = z.string().regex(/^[a-f0-9]{40}$/);
+export { sha };
 export const branchName = z.string().min(1).max(255).refine(name =>
   !name.startsWith('/') && !name.endsWith('/') && !name.includes('..') && !name.includes('//') &&
   !name.startsWith('.') && !name.includes('/.') && !/[\s\x00-\x1f~^:?*\[\\]/.test(name)
@@ -52,15 +51,12 @@ export async function linkedSource(headers: Headers, accountId: string, id: numb
 }
 
 export class GitHubSource {
-  private readonly path: string;
-
-  constructor(fullName: string, private readonly token: string) {
+  constructor(private readonly fullName: string, private readonly token: string) {
     if (!/^[\w.-]+\/[\w.-]+$/.test(fullName)) throw new Error('Invalid repository');
-    this.path = `/repos/${fullName}`;
   }
 
   async request(path: string) {
-    return githubRequest(this.path + path, this.token);
+    return githubRequest(`/repos/${this.fullName}${path}`, this.token);
   }
 
   async branches(page: number) {
@@ -97,29 +93,14 @@ export class GitHubSource {
     return { ...summary(item), tree: item.commit.tree.sha };
   }
 
-  async archive(commit: string) {
-    const id = sha.parse(commit);
-    const response = await fetch(`https://api.github.com${this.path}/tarball/${id}`, {
-      headers: { Authorization: `Bearer ${this.token}`, 'User-Agent': 'Marcel' },
-      redirect: 'manual', signal: AbortSignal.timeout(15000),
-    });
-    if (response.status !== 302) throw new GitHubError(response.status, response.status === 429);
-    const location = new URL(response.headers.get('location') ?? '');
-    if (location.origin !== 'https://codeload.github.com' || location.username || location.password) {
-      throw new Error('Unexpected archive location');
-    }
-    const archive = await fetch(location, { redirect: 'error', signal: AbortSignal.timeout(120000) });
-    if (!archive.ok || !archive.body) throw new GitHubError(archive.status, false);
-    return archive.body;
+  archive(commit: string) {
+    return downloadArchive(this.fullName, commit, this.token);
   }
 }
 
 export async function installationSource(fullName: string, repositoryId: number, installationId: number) {
-  const path = process.env.GITHUB_APP_PRIVATE_KEY_PATH;
-  if (!githubApp || !path) throw new HTTPException(503, { message: 'GitHub App signing is not configured.' });
-  const authenticate = createAppAuth({ appId: githubApp.clientId, privateKey: await readFile(path, 'utf8') });
-  const { token } = await authenticate({
-    type: 'installation', installationId, repositoryIds: [repositoryId], permissions: { contents: 'read' },
-  });
-  return new GitHubSource(fullName, token);
+  if (!githubApp || !process.env.GITHUB_APP_PRIVATE_KEY_PATH) {
+    throw new HTTPException(503, { message: 'GitHub App signing is not configured.' });
+  }
+  return new GitHubSource(fullName, await installationToken(repositoryId, installationId));
 }

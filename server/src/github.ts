@@ -2,30 +2,9 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { auth, githubApp } from './auth';
 import type { GitHubAccount, Repository, RepositoryAccess } from './github-types';
+import { GitHubError, githubRequest, repositoryData } from './github-client';
 
-export class GitHubError extends Error {
-  constructor(readonly status: number, readonly limited: boolean) {
-    super('GitHub request failed');
-  }
-}
-
-export const repositoryData = z.object({
-  id: z.int().positive(), full_name: z.string(), default_branch: z.string(), private: z.boolean(),
-});
 const repositoryPage = z.array(repositoryData);
-
-export async function githubRequest(path: string, accessToken?: string) {
-  const response = await fetch(`https://api.github.com${path}`, {
-    headers: { ...(accessToken && { Authorization: `Bearer ${accessToken}` }), Accept: 'application/vnd.github+json', 'User-Agent': 'Marcel' },
-    redirect: 'error',
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok) {
-    const limited = response.status === 429 || response.headers.has('retry-after') || response.headers.get('x-ratelimit-remaining') === '0';
-    throw new GitHubError(response.status, limited);
-  }
-  return response;
-}
 
 const profile = z.object({ login: z.string().min(1) });
 
