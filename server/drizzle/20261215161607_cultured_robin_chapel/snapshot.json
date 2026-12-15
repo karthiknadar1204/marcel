@@ -1,0 +1,889 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "cdf43bff-9ed7-4532-8192-4751afd60958",
+  "prevIds": [
+    "c4ac7abf-8966-4e25-9818-1c792aff62a0"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_designs"
+      ],
+      "writes": [
+        "s|tbl|public.world_designs",
+        "n|tbl|public.world_designs",
+        "e|tbl|public.world_designs",
+        "n|rel|public.world_designs",
+        "n|type|public.world_designs",
+        "n|rel|public.world_designs_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_votes"
+      ],
+      "writes": [
+        "s|tbl|public.world_votes",
+        "n|tbl|public.world_votes",
+        "e|tbl|public.world_votes",
+        "n|rel|public.world_votes",
+        "n|type|public.world_votes",
+        "n|rel|public.world_votes_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_weeks"
+      ],
+      "writes": [
+        "s|tbl|public.world_weeks",
+        "n|tbl|public.world_weeks",
+        "e|tbl|public.world_weeks",
+        "n|rel|public.world_weeks",
+        "n|type|public.world_weeks",
+        "n|rel|public.world_weeks_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "world_studios",
+        "guest_key"
+      ],
+      "writes": [
+        "s|col|public.world_studios.guest_key",
+        "n|col|public.world_studios.guest_key",
+        "e|col|public.world_studios.guest_key"
+      ],
+      "reads": [
+        "n|tbl|public.world_studios",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "world_studios",
+        "votes"
+      ],
+      "writes": [
+        "s|col|public.world_studios.votes",
+        "n|col|public.world_studios.votes",
+        "e|col|public.world_studios.votes"
+      ],
+      "reads": [
+        "n|tbl|public.world_studios",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "world_studios",
+        "last_vote_at"
+      ],
+      "writes": [
+        "s|col|public.world_studios.last_vote_at",
+        "n|col|public.world_studios.last_vote_at",
+        "e|col|public.world_studios.last_vote_at"
+      ],
+      "reads": [
+        "n|tbl|public.world_studios",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "world_studios",
+        "slot"
+      ],
+      "writes": [
+        "s|colprop|public.world_studios.slot.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.world_studios",
+        "n|sch|public",
+        "n|col|public.world_studios.slot"
+      ],
+      "sqlHash": "4e106cc058cb774d"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "world_studios",
+        "owner_id"
+      ],
+      "writes": [
+        "s|colprop|public.world_studios.owner_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.world_studios",
+        "n|sch|public",
+        "n|col|public.world_studios.owner_id"
+      ],
+      "sqlHash": "138c3ce0ce14af6e"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "world_designs",
+        "world_designs_owner"
+      ],
+      "writes": [
+        "s|idx|public.world_designs_owner",
+        "n|idx|public.world_designs_owner",
+        "e|idx|public.world_designs_owner",
+        "n|rel|public.world_designs_owner"
+      ],
+      "reads": [
+        "n|tbl|public.world_designs",
+        "n|sch|public",
+        "n|col|public.world_designs.owner_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "world_designs",
+        "world_designs_guest"
+      ],
+      "writes": [
+        "s|idx|public.world_designs_guest",
+        "n|idx|public.world_designs_guest",
+        "e|idx|public.world_designs_guest",
+        "n|rel|public.world_designs_guest"
+      ],
+      "reads": [
+        "n|tbl|public.world_designs",
+        "n|sch|public",
+        "n|col|public.world_designs.guest_key"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "world_designs",
+        "world_designs_project"
+      ],
+      "writes": [
+        "s|idx|public.world_designs_project",
+        "n|idx|public.world_designs_project",
+        "e|idx|public.world_designs_project",
+        "n|rel|public.world_designs_project"
+      ],
+      "reads": [
+        "n|tbl|public.world_designs",
+        "n|sch|public",
+        "n|col|public.world_designs.project_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "world_studios",
+        "world_studios_guest"
+      ],
+      "writes": [
+        "s|idx|public.world_studios_guest",
+        "n|idx|public.world_studios_guest",
+        "e|idx|public.world_studios_guest",
+        "n|rel|public.world_studios_guest"
+      ],
+      "reads": [
+        "n|tbl|public.world_studios",
+        "n|sch|public",
+        "n|col|public.world_studios.guest_key"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "world_studios",
+        "world_studios_queue"
+      ],
+      "writes": [
+        "s|idx|public.world_studios_queue",
+        "n|idx|public.world_studios_queue",
+        "e|idx|public.world_studios_queue",
+        "n|rel|public.world_studios_queue"
+      ],
+      "reads": [
+        "n|tbl|public.world_studios",
+        "n|sch|public",
+        "n|col|public.world_studios.created_at",
+        "n|col|public.world_studios.slug"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_designs"
+      ],
+      "writes": [
+        "s|fk|public.world_designs.world_designs_owner_id_users_id_fkey",
+        "n|fk|public.world_designs.world_designs_owner_id_users_id_fkey",
+        "e|fk|public.world_designs.world_designs_owner_id_users_id_fkey",
+        "n|con|public.world_designs.world_designs_owner_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.world_designs",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.world_designs.owner_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_designs"
+      ],
+      "writes": [
+        "s|fk|public.world_designs.world_designs_project_id_projects_id_fkey",
+        "n|fk|public.world_designs.world_designs_project_id_projects_id_fkey",
+        "e|fk|public.world_designs.world_designs_project_id_projects_id_fkey",
+        "n|con|public.world_designs.world_designs_project_id_projects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.world_designs",
+        "n|sch|public",
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "n|col|public.world_designs.project_id",
+        "n|col|public.projects.id",
+        "e|uniqueness|public.projects.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_votes"
+      ],
+      "writes": [
+        "s|fk|public.world_votes.world_votes_slug_world_studios_slug_fkey",
+        "n|fk|public.world_votes.world_votes_slug_world_studios_slug_fkey",
+        "e|fk|public.world_votes.world_votes_slug_world_studios_slug_fkey",
+        "n|con|public.world_votes.world_votes_slug_world_studios_slug_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.world_votes",
+        "n|sch|public",
+        "n|tbl|public.world_studios",
+        "n|sch|public",
+        "n|col|public.world_votes.slug",
+        "n|col|public.world_studios.slug",
+        "e|uniqueness|public.world_studios.slug"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_studios"
+      ],
+      "writes": [
+        "s|ck|public.world_studios.world_studio_owner",
+        "n|ck|public.world_studios.world_studio_owner",
+        "e|ck|public.world_studios.world_studio_owner",
+        "n|con|public.world_studios.world_studio_owner"
+      ],
+      "reads": [
+        "n|tbl|public.world_studios",
+        "n|sch|public",
+        "n|col|public.world_studios.owner_id",
+        "n|col|public.world_studios.guest_key"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "world_designs",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "world_votes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "world_weeks",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_designs",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_designs",
+        "name": "owner_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_designs",
+        "name": "guest_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_designs",
+        "name": "project_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_designs",
+        "name": "design",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_designs",
+        "name": "banner",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_designs",
+        "name": "saved_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_studios",
+        "name": "guest_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_studios",
+        "name": "votes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_studios",
+        "name": "last_vote_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_votes",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_votes",
+        "name": "voter",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_votes",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_weeks",
+        "name": "starts_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_weeks",
+        "name": "standings",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_weeks",
+        "name": "banner",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_designs",
+        "name": "world_designs_owner",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "owner_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_designs",
+        "name": "world_designs_guest",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "guest_key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_designs",
+        "name": "world_designs_project",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_studios",
+        "name": "world_studios_guest",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "guest_key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_studios",
+        "name": "world_studios_queue",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "slug",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"slot\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_designs",
+        "name": "world_designs_owner_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "owner_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_designs",
+        "name": "world_designs_project_id_projects_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "projects",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_votes",
+        "name": "world_votes_slug_world_studios_slug_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "slug"
+        ],
+        "schemaTo": "public",
+        "tableTo": "world_studios",
+        "columnsTo": [
+          "slug"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_votes",
+        "name": "world_votes_pkey",
+        "columns": [
+          "slug",
+          "voter"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_designs",
+        "name": "world_designs_pkey",
+        "columns": [
+          "slug"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_weeks",
+        "name": "world_weeks_pkey",
+        "columns": [
+          "starts_at"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_designs",
+        "name": "world_design_owner",
+        "value": "num_nonnulls(\"owner_id\", \"guest_key\") = 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_studios",
+        "name": "world_studio_owner",
+        "value": "num_nonnulls(\"owner_id\", \"guest_key\") = 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"slot\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"owner_id\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}
