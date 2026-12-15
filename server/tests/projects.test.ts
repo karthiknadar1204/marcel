@@ -53,6 +53,9 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
   const headers = new Headers(login.headers);
   headers.set('content-type', 'application/json');
   guest.headers.set('content-type', 'application/json');
+  const store = await mkdtemp(join(tmpdir(), 'marcel-checkout-'));
+  const previousStore = process.env.MARCEL_SOURCE_DIR;
+  process.env.MARCEL_SOURCE_DIR = store;
   try {
     const setup = '/api/github/installation';
     const accountSetup = setup + '?account=' + owner.githubAccountId;
@@ -193,41 +196,42 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     expect(snapshot.sourcePrepared).toBe(false);
     const jobs = await db.select({ id: buildJobs.deploymentId }).from(buildJobs).limit(2);
     expect(jobs).toEqual([{ id: deployment.id }]);
-    const store = await mkdtemp(join(tmpdir(), 'marcel-checkout-'));
-    try {
-      const worker = Bun.spawn([process.execPath, 'run', 'worker', '--once'], {
-        cwd: import.meta.dir + '/..', env: { ...process.env, MARCEL_SOURCE_DIR: store },
-        stdout: 'pipe', stderr: 'pipe',
-      });
-      expect(await worker.exited).toBe(0);
-      const prepared = await (await app.request(permalink, { headers })).json();
-      expect(prepared).toMatchObject({
-        status: 'preparing', sourcePrepared: true, commitSha: revision.sha, root: 'client', failureReason: null,
-      });
-      expect(JSON.stringify(prepared)).not.toContain(store);
-      const [job] = await db.select().from(buildJobs).where(eq(buildJobs.deploymentId, deployment.id));
-      expect(job).toMatchObject({ status: 'prepared', attempts: 1, leaseToken: null, leaseExpiresAt: null });
-      const directory = join(store, deployment.id, String(job.attempts));
-      expect((await Bun.file(join(directory, 'client/package.json')).json()).name).toBe('client');
-      expect(await Bun.file(join(directory, 'client/bun.lock')).exists()).toBe(true);
-      expect(await Bun.file(join(directory, 'server/package.json')).exists()).toBe(true);
-      expect(await Bun.file(join(directory, 'server/.env.local')).exists()).toBe(false);
-      const events = await db.select().from(deploymentEvents)
-        .where(eq(deploymentEvents.deploymentId, deployment.id)).orderBy(deploymentEvents.sequence);
-      expect(events.map(event => event.status)).toEqual(['queued', 'preparing', 'preparing']);
-      expect(events.at(-1)?.message).toMatch(/^Prepared \d+ source files\.$/);
-    } finally {
-      await rm(store, { recursive: true, force: true });
-    }
+    const worker = Bun.spawn([process.execPath, 'run', 'worker', '--once'], {
+      cwd: import.meta.dir + '/..', env: { ...process.env },
+      stdout: 'pipe', stderr: 'pipe',
+    });
+    expect(await worker.exited).toBe(0);
+    const prepared = await (await app.request(permalink, { headers })).json();
+    expect(prepared).toMatchObject({
+      status: 'preparing', sourcePrepared: true, commitSha: revision.sha, root: 'client', failureReason: null,
+    });
+    expect(JSON.stringify(prepared)).not.toContain(store);
+    const [job] = await db.select().from(buildJobs).where(eq(buildJobs.deploymentId, deployment.id));
+    expect(job).toMatchObject({ status: 'prepared', attempts: 1, leaseToken: null, leaseExpiresAt: null });
+    const directory = join(store, id, deployment.id, String(job.attempts));
+    expect((await Bun.file(join(directory, 'client/package.json')).json()).name).toBe('client');
+    expect(await Bun.file(join(directory, 'client/bun.lock')).exists()).toBe(true);
+    expect(await Bun.file(join(directory, 'server/package.json')).exists()).toBe(true);
+    expect(await Bun.file(join(directory, 'server/.env.local')).exists()).toBe(false);
+    const events = await db.select().from(deploymentEvents)
+      .where(eq(deploymentEvents.deploymentId, deployment.id)).orderBy(deploymentEvents.sequence);
+    expect(events.map(event => event.status)).toEqual(['queued', 'preparing', 'preparing']);
+    expect(events.at(-1)?.message).toMatch(/^Prepared \d+ source files\.$/);
     const stored = await db.select().from(projectVariables).where(eq(projectVariables.projectId, id));
     const savedVariable = stored.find(row => row.target === 'preview')!;
     expect(savedVariable.encryptedValue).not.toContain(value);
     expect(await symmetricDecrypt({ key: process.env.PROJECT_ENCRYPTION_KEY!, data: savedVariable.encryptedValue })).toBe(value);
+    expect((await app.request(url, { method: 'DELETE', headers: guest.headers })).status).toBe(404);
+    expect(await Bun.file(join(directory, 'client/package.json')).exists()).toBe(true);
     expect((await app.request(url, { method: 'DELETE', headers })).status).toBe(204);
+    expect(await Bun.file(join(directory, 'client/package.json')).exists()).toBe(false);
     expect((await app.request(permalink, { headers })).status).toBe(404);
     expect((await app.request(url, { headers })).status).toBe(404);
     expect(await db.select().from(projectVariables).where(eq(projectVariables.projectId, id))).toHaveLength(0);
   } finally {
+    if (previousStore === undefined) delete process.env.MARCEL_SOURCE_DIR;
+    else process.env.MARCEL_SOURCE_DIR = previousStore;
+    await rm(store, { recursive: true, force: true });
     await db.delete(projects).where(and(eq(projects.userId, owner.userId), eq(projects.name, name)));
     await helpers.deleteUser(other.id);
     await db.delete(session).where(eq(session.id, login.session.id));

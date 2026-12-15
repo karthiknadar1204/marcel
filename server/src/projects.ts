@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
+import { rm } from 'node:fs/promises';
 import { z } from 'zod';
 import { auth } from './auth';
 import { db } from './config/db';
@@ -13,6 +14,7 @@ import { inspectSource } from './framework';
 import { GitHubSource, installationSource, sourceError, type Revision } from './github-source';
 import { resolveRepository } from './github';
 import { encryptVariables, projectImport, projectSettings } from './project-settings';
+import { projectSourceDirectory } from './source-files';
 
 export const projectRoutes = new Hono<{ Variables: { userId: string } }>();
 
@@ -189,5 +191,9 @@ projectRoutes.put('/:id', async c => {
 
 projectRoutes.delete('/:id', async c => {
   const [deleted] = await db.delete(projects).where(owned(c.get('userId'), c.req.param('id'))).returning({ id: projects.id });
-  return deleted ? c.body(null, 204) : c.json(missing, 404);
+  if (!deleted) return c.json(missing, 404);
+  await rm(projectSourceDirectory(deleted.id), { recursive: true, force: true }).catch(() => {
+    console.error('Could not remove project source files', deleted.id);
+  });
+  return c.body(null, 204);
 });

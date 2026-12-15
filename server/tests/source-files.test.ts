@@ -1,9 +1,9 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { packTar, type TarHeader } from 'modern-tar';
-import { prepareSource } from '../src/source-files';
+import { prepareSource, removeAbandonedAttempts } from '../src/source-files';
 
 const store = await mkdtemp(join(tmpdir(), 'marcel-files-'));
 const sha = 'a'.repeat(40);
@@ -28,10 +28,25 @@ test('extracts the entire repository and resolves the nested build directory', a
   expect((await stat(html)).mode & 0o777).toBe(0o700);
 });
 
+test('a root-level project can be prepared after an aborted checkout', async () => {
+  const attempt = { ...job, deploymentId: crypto.randomUUID(), root: './' };
+  const controller = new AbortController();
+  const source = await archive([file]);
+  const preparing = prepareSource(source, attempt, store, controller.signal);
+  controller.abort();
+  await expect(preparing).rejects.toThrow();
+  expect(await readdir(join(store, attempt.deploymentId))).toEqual([]);
+  const prepared = await prepareSource(await archive([file]), { ...attempt, attempts: 2 }, store, signal);
+  expect(await readFile(join(prepared.buildDirectory, 'web/index.html'), 'utf8')).toBe('site');
+});
+
 test('rejects the wrong commit, missing roots and unsafe archive entries without retaining partial files', async () => {
   const attempt = { ...job, deploymentId: crypto.randomUUID() };
   for (const header of [
     { ...file, pax: { comment: 'b'.repeat(40) } },
+    { name: file.name, size: file.size },
+    { ...file, name: 'repo/README' },
+    { ...file, name: 'repo/.git/config' },
     { ...file, name: 'repo/other/index.html' },
     { ...file, name: 'repo/../outside' },
     { ...file, name: '/web/index.html' },
@@ -42,6 +57,17 @@ test('rejects the wrong commit, missing roots and unsafe archive entries without
     await expect(prepareSource(source, attempt, store, signal)).rejects.toThrow();
     expect(await readdir(join(store, attempt.deploymentId))).toEqual([]);
   }
+});
+
+test('recovery only removes older attempts for the claimed deployment', async () => {
+  const attempt = { ...job, deploymentId: crypto.randomUUID(), attempts: 3 };
+  const directory = join(store, attempt.deploymentId);
+  await removeAbandonedAttempts(attempt, store);
+  for (const name of ['1.partial', '2', '3.partial', '4', 'other']) {
+    await mkdir(join(directory, name), { recursive: true });
+  }
+  await removeAbandonedAttempts(attempt, store);
+  expect((await readdir(directory)).sort()).toEqual(['3.partial', '4', 'other']);
 });
 
 test('a broken download cannot leave a usable checkout', async () => {

@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { claimBuildJob, leaseSeconds } from './build-queue';
 import { db } from './config/db';
 import { prepareBuild } from './prepare-build';
-import { sourceStore } from './source-files';
+import { projectSourceDirectory } from './source-files';
 
 const pollMs = 2000;
 const recoveryMs = leaseSeconds * 1000 / 3;
@@ -31,7 +31,7 @@ async function run(once: boolean, signal: AbortSignal) {
       }
       if (job) {
         console.info('Preparing', job.deploymentId, 'attempt', job.attempts);
-        const outcome = await prepareBuild(job, sourceStore, signal);
+        const outcome = await prepareBuild(job, projectSourceDirectory(job.projectId), signal);
         if (once && outcome !== 'prepared') process.exitCode = 1;
       }
       if (once) return;

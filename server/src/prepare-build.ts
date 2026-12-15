@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { finishPreparation, leaseSeconds, renewBuildLease, type ClaimedBuild } from './build-queue';
 import { downloadArchive, GitHubError, githubRequest, installationToken, repositoryData } from './github-client';
-import { prepareSource, SourceError } from './source-files';
+import { prepareSource, removeAbandonedAttempts, SourceError } from './source-files';
 
 async function download(job: ClaimedBuild, signal: AbortSignal) {
   const { repositoryId, githubInstallationId, commitSha } = job;
@@ -48,6 +48,7 @@ export async function prepareBuild(job: ClaimedBuild, store: string, shutdown: A
   try {
     let source;
     try {
+      await removeAbandonedAttempts(job, store);
       const archive = await download(job, signal);
       source = await prepareSource(archive, job, store, signal);
     } catch (error) {

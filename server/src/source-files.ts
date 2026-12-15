@@ -1,4 +1,4 @@
-import { mkdir, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Transform } from 'node:stream';
@@ -8,7 +8,10 @@ import { unpackTar } from 'modern-tar/fs';
 
 export class SourceError extends Error {}
 
-export const sourceStore = process.env.MARCEL_SOURCE_DIR || join(homedir(), '.marcel', 'sources');
+export function projectSourceDirectory(projectId: string) {
+  const store = process.env.MARCEL_SOURCE_DIR || join(homedir(), '.marcel', 'sources');
+  return join(store, projectId);
+}
 
 type Checkout = {
   deploymentId: string;
@@ -16,6 +19,21 @@ type Checkout = {
   commitSha: string;
   root: string;
 };
+
+export async function removeAbandonedAttempts(job: Checkout, store: string) {
+  if (job.attempts <= 1) return;
+  const directory = join(store, job.deploymentId);
+  const entries = await readdir(directory).catch(error => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  for (const entry of entries) {
+    const attempt = /^(\d+)(?:\.partial)?$/.exec(entry);
+    if (attempt && Number(attempt[1]) < job.attempts) {
+      await rm(join(directory, entry), { recursive: true, force: true });
+    }
+  }
+}
 
 function limitBytes(megabytes: number) {
   let remaining = megabytes * 1024 * 1024;

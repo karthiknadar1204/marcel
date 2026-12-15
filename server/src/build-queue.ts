@@ -42,7 +42,7 @@ export async function claimBuildJob(source: 'queued' | 'expired') {
 
   const jobs = await db.with(candidate, claimed, preparing, recorded).select({
     deploymentId: claimed.deploymentId, leaseToken: claimed.leaseToken, attempts: claimed.attempts,
-    repositoryId: deployments.repositoryId, githubInstallationId: deployments.githubInstallationId,
+    projectId: deployments.projectId, repositoryId: deployments.repositoryId, githubInstallationId: deployments.githubInstallationId,
     commitSha: deployments.commitSha, root: deployments.root,
   }).from(claimed).innerJoin(deployments, eq(deployments.id, claimed.deploymentId));
   return jobs.at(0) ?? null;
