@@ -38,16 +38,19 @@ function waterSurface(root: Group) {
   const map = new CanvasTexture(tile)
   map.colorSpace = SRGBColorSpace
   map.wrapS = map.wrapT = RepeatWrapping
-  map.repeat.set(15, 15)
+  map.repeat.set(27, 21)
 
-  const sheet = new PlaneGeometry(420, 420, 84, 84)
+  const sheet = new PlaneGeometry(756, 588, 151, 118)
+  sheet.translate(72, 0, 0)
   const verts = sheet.getAttribute("position")
   const colors = new Float32BufferAttribute(new Float32Array(verts.count * 3), 3)
   const deep = new Color("#227cad")
   const color = new Color()
   for (let i = 0; i < verts.count; i++) {
-    const edge = Math.max(Math.abs(verts.getX(i)), Math.abs(verts.getY(i)))
-    const t = Math.min(1, Math.max(0, (edge - 70) / 32))
+    const x = verts.getX(i), z = Math.abs(verts.getY(i))
+    const port = Math.max(Math.abs(x), z) - 70
+    const airport = Math.max(Math.abs(x - 168) - 54, z - 91)
+    const t = Math.min(1, Math.max(0, Math.min(port, airport) / 32))
     color.set("#6cdbc9").lerp(deep, t).multiplyScalar(0.95 + random() * 0.11)
     colors.setXYZ(i, color.r, color.g, color.b)
   }
@@ -75,7 +78,7 @@ function quay(b: Batch, ground: Ground, obstacles: Obstacle[]) {
     b.box(70 * side, -0.06, 0, 0.2, 0.11, 140, teak)
     for (let i = -68; i <= 68; i += 4) {
       const harbor = Math.abs(i) < 8 && side > 0
-      if (i % 8 === 0 || harbor) {
+      if ((i % 8 === 0 || harbor) && !(side > 0 && i === 32)) {
         b.column(70.19 * side, -0.12, i, 0.43, 0.91, "#875241")
         b.column(70.19 * side, 0.38, i, 0.51, 0.12, white)
       }
@@ -134,10 +137,19 @@ function horizon(b: Batch) {
     const a = i * tau / 60
     const radius = 148 + random() * 24
     const x = radius * Math.sin(a), z = radius * Math.cos(a)
+    if (x > 58 || (x > -133 && Math.abs(z) < 133)) continue
     const h = 18 + random() * 52
     if (Math.cos(a) > 0.65 && Math.sin(a) < 0.6) continue
     b.shape("rock", x, -2, z, 49, h, 38, ["#5089aa", "#6187a4", "#7ba4b4"][i % 3], a, random() - 0.5)
     b.shape("rock", x * 0.94, 0.42, z * 0.94, 44, h * 0.43, 27, i % 2 ? "#5e9b8d" : "#699e7b", a)
+  }
+  for (let i = 0; i < 27; i++) {
+    const east = i >= 14
+    const x = east ? 299 + random() * 15 : i * 19 + 54
+    const z = east ? (i - 20) * 22 : -153 - random() * 14
+    const h = 16 + random() * 49
+    b.shape("rock", x, -1, z, 56, h, 41, i % 2 ? "#6187a4" : "#719aab", i * 0.39)
+    b.shape("rock", x - 11, 0, z + 9, 42, h * 0.5, 35, i % 2 ? "#4c8984" : "#699e7b", i)
   }
   for (let i = 0; i < 36; i++) {
     const x = i * 4.9 - 85, z = -122 - 9 * random()
@@ -163,10 +175,10 @@ function horizon(b: Batch) {
 }
 
 function yachts(b: Batch) {
-  for (let i = 0; i < 15; i++) {
-    const a = i * tau / 15
-    const distance = 112 / Math.max(Math.abs(Math.sin(a)), Math.abs(Math.cos(a)))
-    b.place(distance * Math.sin(a), 0, distance * Math.cos(a), a + Math.PI / 3)
+  for (let i = 0; i < 22; i++) {
+    const a = i * tau / 22
+    const distance = 1 / Math.max(Math.abs(Math.sin(a)) / 185, Math.abs(Math.cos(a)) / 113)
+    b.place(72 + distance * Math.sin(a), 0, distance * Math.cos(a), a + Math.PI / 3)
     b.box(0, 0.21, 0, 6.2, 0.94, 2.46, white)
     b.box(0, 0.009, 0, 6.22, 0.31, 2.48, teal)
     b.column(0, 4.35, 0, 0.12, 7.95, white)
@@ -188,13 +200,15 @@ export function harbor(root: Group, shapes: Shapes, ground: Ground, obstacles: O
   const fleet = new Group()
   const sailboats = new Batch()
   yachts(sailboats)
-  for (let i = 0; i < 4; i++) {
-    sailboats.place(0, 0, 0, i * Math.PI / 2)
-    for (let x = -104; x < 104; x += 16) {
-      sailboats.shape("taper", x, 0.08, 104.5, 0.77, 0.64, 0.77, coral)
-      sailboats.column(x, 0.53, 104.5, 0.22, 0.32, white)
-      sailboats.shape("glow", x, 0.76, 104.5, 0.2, 0.23, 0.2, "#ffc859")
-    }
+  sailboats.place(0, 0, 0, 0)
+  function buoy(x: number, z: number) {
+    sailboats.shape("taper", x, 0.08, z, 0.77, 0.64, 0.77, coral)
+    sailboats.column(x, 0.53, z, 0.22, 0.32, white)
+    sailboats.shape("glow", x, 0.76, z, 0.2, 0.23, 0.2, "#ffc859")
+  }
+  for (const side of [-1, 1]) {
+    for (let x = -104; x < 250; x += 16) buoy(x, side * 104.5)
+    for (let z = -88; z < 104; z += 16) buoy(side > 0 ? 249.5 : -104.5, z)
   }
   sailboats.finish(shapes, fleet)
   root.add(fleet)

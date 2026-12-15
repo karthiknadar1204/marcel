@@ -1,3 +1,4 @@
+import { airport } from "./airport"
 import { Group, type Scene, type Vector3 } from "three"
 import type { Studio, Obstacle } from "../types"
 import { fountain } from "./fountain"
@@ -5,7 +6,7 @@ import { promenade } from "./promenade"
 import { harbor } from "./harbor"
 import { fairground } from "./fairground"
 import { wildlife } from "./wildlife"
-import { Ground } from "./ground"
+import { portGround } from "./ground"
 import { Shapes } from "./shapes"
 import { Signs } from "./signs"
 import { buildStreets } from "./studios"
@@ -15,13 +16,14 @@ export function createCity(scene: Scene, studios: Studio[]) {
   root.name = "Port Marcel"
   const shapes = new Shapes()
   const obstacles: Obstacle[] = []
-  const ground = new Ground(2048)
+  const ground = portGround(2048)
   const signs = new Signs()
   root.add(ground.mesh, signs.mesh)
   buildStreets(root, shapes, ground)
   promenade(root, shapes, ground, obstacles)
   const coast = harbor(root, shapes, ground, obstacles)
   const fair = fairground(root, shapes, ground, obstacles)
+  const terminal = airport(root, shapes, obstacles)
   const gulls = wildlife(root)
   const plaza = fountain(root, shapes, ground, obstacles)
   signs.refresh(studios)
@@ -42,6 +44,7 @@ export function createCity(scene: Scene, studios: Studio[]) {
       scene.remove(root)
       gulls.dispose()
       fair.dispose()
+      terminal.dispose()
       plaza.dispose()
       coast.dispose()
       signs.dispose()

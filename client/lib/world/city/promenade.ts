@@ -12,7 +12,7 @@ const chalk = "#fff3d9"
 const teal = "#268677"
 const tau = Math.PI * 2
 
-function planter(b: Batch, x: number, z: number, wide: boolean) {
+export function planter(b: Batch, x: number, z: number, wide: boolean) {
   const width = wide ? 4.58 : 2.28
   b.box(x, 0.25, z, width, 0.5, 1.78, "#c69c75")
   b.box(x, 0.51, z, width + 0.12, 0.12, 1.85, chalk)
@@ -26,7 +26,7 @@ function planter(b: Batch, x: number, z: number, wide: boolean) {
   }
 }
 
-function palm(b: Batch, x: number, z: number, height: number) {
+export function palm(b: Batch, x: number, z: number, height: number) {
   b.shape("taper", x, height * 0.5, z, 0.48, height, 0.48, "#a66e4d")
   for (let i = 0; i < 7; i++) b.column(x, height - (i + 1) * 0.34, z, 0.37 + i * 0.012, 0.086, "#c58f63")
   for (let i = 0; i < 11; i++) {
@@ -54,7 +54,7 @@ function tree(b: Batch, height: number, blossom: boolean) {
   b.shape("rock", 0.13, height * 0.89, 0.2, 2.67, 2.62, 2.58, hues[2], 0.4)
 }
 
-function bench(b: Batch) {
+export function bench(b: Batch) {
   for (const s of [-1, 1]) {
     b.box(s * 0.82, 0.24, 0, 0.12, 0.47, 0.55, metal)
     b.box(s * 0.82, 0.69, -0.21, 0.1, 0.76, 0.12, metal, 0, 0, -0.16)
@@ -203,6 +203,7 @@ export function promenade(parent: Group, shapes: Shapes, ground: Ground, obstacl
       for (const z of [15, 24, 36, 45, 58]) placeLamp(60.14 * s, z * t)
       for (const x of [8, 26, 47]) placeLamp(x * s, 26.6 * t)
       for (const z of [6, 11, 24, 30, 36, 42]) {
+        if (s > 0 && t > 0 && z === 30) continue
         placeTree(s * (z % 12 === 0 ? 60.66 : 65.73), z * t, random() < 0.33)
       }
       festoon(b, 4.79 * s, 10.5 * t, 21.71 * s)

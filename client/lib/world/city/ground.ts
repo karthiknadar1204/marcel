@@ -63,7 +63,7 @@ function plaza(ctx: CanvasRenderingContext2D) {
   ctx.restore()
 }
 
-function boulevard(ctx: CanvasRenderingContext2D, from: number, length: number, width: number) {
+export function boulevard(ctx: CanvasRenderingContext2D, from: number, length: number, width: number) {
   const edge = width / 2
   ctx.fillStyle = road
   ctx.fillRect(-edge, from, width, length)
@@ -164,7 +164,7 @@ function island(ctx: CanvasRenderingContext2D) {
     boulevard(ctx, 14, 49, 7)
     ctx.translate(0, 31)
     ctx.rotate(Math.PI / 2)
-    boulevard(ctx, -60, 120, 8)
+    boulevard(ctx, i === 0 ? -70 : -60, i === 0 ? 130 : 120, 8)
     ctx.restore()
   }
   for (const x of [-55, 0, 55]) for (const z of [31, -31]) junction(ctx, x, z)
@@ -194,33 +194,39 @@ function outerPlane() {
   return tile
 }
 
-function pavingLayer(width: number, resolution: number, geometry: PlaneGeometry) {
+export function pavingLayer(geometry: PlaneGeometry, pixels: [number, number],
+                            center: [number, number], draw: (ctx: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement("canvas")
-  canvas.width = canvas.height = resolution
+  const { width, height } = geometry.parameters
+  canvas.width = pixels[0]
+  canvas.height = pixels[1]
   const ctx = canvas.getContext("2d", { alpha: false })
   if (!ctx) throw new Error("Unable to draw the island")
-  ctx.scale(resolution / width, resolution / width)
-  ctx.translate(width / 2, width / 2)
-  island(ctx)
+  ctx.scale(canvas.width / width, canvas.height / height)
+  ctx.translate(width / 2 - center[0], height / 2 - center[1])
+  draw(ctx)
   const map = new CanvasTexture(canvas)
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 4
   const mesh = new Mesh(geometry, new MeshLambertMaterial({ map }))
   mesh.rotation.x = -Math.PI / 2
+  mesh.position.set(center[0], 0, center[1])
   return { ctx, mesh, map }
 }
 
+export function portGround(resolution: number) {
+  return new Ground("Port Marcel", [
+    pavingLayer(outerPlane(), [resolution, resolution], [0, 0], island),
+    pavingLayer(new PlaneGeometry(plazaWidth, plazaWidth), [1536, 1536], [0, 0], island),
+  ])
+}
+
 export class Ground {
-  private readonly layers
   readonly mesh = new Group()
 
-  constructor(resolution: number) {
-    this.layers = [
-      pavingLayer(140, resolution, outerPlane()),
-      pavingLayer(plazaWidth, 1536, new PlaneGeometry(plazaWidth, plazaWidth)),
-    ]
-    this.mesh.name = "Port Marcel"
-    for (const { mesh } of this.layers) this.mesh.add(mesh)
+  constructor(name: string, private readonly layers: ReturnType<typeof pavingLayer>[]) {
+    this.mesh.name = name
+    for (const { mesh } of layers) this.mesh.add(mesh)
   }
 
   shade(x: number, z: number, radiusX: number, radiusZ: number) {
