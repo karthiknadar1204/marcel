@@ -81,14 +81,22 @@ export function interact(w: WorldState) {
     if (studio) w.openStudio(studio);
     return;
   }
+  if (w.runtime()?.takeCar()) {
+    w.patch({ pose: { ...w.runtime()!.motion.pose }, tutorial: false });
+    w.focus();
+    w.toast("Drive with WASD · B to brake · E to get out");
+    return;
+  }
   const slot = nearSlot(pose);
   if (slot !== undefined) {
     const studio = w.studios.find((s) => s.slot === slot + pose.district * lots.length);
     if (studio) {
-      if (isPreview(studio)) w.openStudio(studio);
+      if (isPreview(studio) && studio.hosted) w.openStudio(studio);
       else w.enter(studio);
       return;
     }
+    w.designAt(slot + pose.district * lots.length);
+    return;
   }
   const place = landmarks.find((l) => Math.abs(pose.x - l.x) < 5 && Math.abs(pose.z - l.z - l.dir * 6.6) < 3.3);
   if (place) {
@@ -122,7 +130,11 @@ export function useShortcuts(w: WorldState) {
       case "Slash":
       case "KeyM":
         e.preventDefault();
-        w.setPanel("map");
+        w.openMap(
+          e.code === "KeyM" && Math.max(Math.abs(w.hud.pose.x), Math.abs(w.hud.pose.z)) > 70
+            ? "Places"
+            : "Projects",
+        );
         break;
       case "KeyF":
         w.runtime()?.camera();

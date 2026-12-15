@@ -65,10 +65,10 @@ export function personalDirectory(world: World | null, draft: Studio | null) {
 export function directory(studios: Studio[], draft: Studio | null) {
   const items = [...studios];
   if (draft) {
-    let slot = 0;
     const occupied = new Set(studios.map((s) => s.slot));
+    let slot = occupied.has(draft.slot) ? 0 : draft.slot;
     while (occupied.has(slot)) slot++;
-    items.push({ ...draft, slot });
+    if (slot < 100 * lots.length) items.push({ ...draft, slot });
   }
   const used = new Set(items.map((s) => s.slot));
   const domains = new Set(items.map((s) => new URL(s.url).hostname));

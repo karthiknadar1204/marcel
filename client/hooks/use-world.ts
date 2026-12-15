@@ -53,6 +53,22 @@ export function useWorld(world: World | null, target: string, origin: string) {
     return me && progress.draft && sessionStorage.getItem("marcel:world:publish") ? "design" : null;
   });
   const [selected, setSelected] = useState(project ? "preview:" + project : "");
+  const [mapStart, setMapStart] = useState<"Projects" | "Places">("Projects");
+  const [plot, setPlot] = useState<number | null>(null);
+  function openMap(tab: "Projects" | "Places") {
+    setMapStart(tab);
+    setPanel("map");
+  }
+  function editStudio(s: Studio) {
+    setSelected(s.slug);
+    setPlot(s.slot);
+    setPanel("design");
+  }
+  function designAt(slot: number | null) {
+    setSelected("");
+    setPlot(slot);
+    setPanel("design");
+  }
   const [notice, setNotice] = useState("");
   const [hud, setHud] = useState({ ...initialHud, pose: progress.pose });
   const [people, setPeople] = useState<Player[]>([]);
@@ -150,10 +166,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
     }
     const found = studios.find((s) => s.slot === slot + hud.pose.district * lots.length);
     if (found) openStudio(found);
-    else {
-      setSelected("");
-      setPanel("design");
-    }
+    else designAt(slot + hud.pose.district * lots.length);
   });
   const update = useEffectEvent(() => {
     void refresh();
@@ -174,10 +187,12 @@ export function useWorld(world: World | null, target: string, origin: string) {
       setFailed(true);
       setPanel("map");
     };
+    const publicPose = (pose: Pose) =>
+      pose.room === "private-draft" ? { ...pose, room: "draft-" + visitor } : pose;
     let runtime: Game | null = null;
     try {
       runtime = createGame(canvas.current, progress, studios, {
-        move: (pose, now) => live.current?.move(pose, now),
+        move: (pose, now) => live.current?.move(publicPose(pose), now),
         hud: setHud,
         pick: onPick,
         lost,
@@ -213,7 +228,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
     }
     sessionStorage.removeItem("marcel:world:publish");
     const socket = connectWorld(origin, progress.profile, {
-      pose: () => runtime?.motion.pose ?? progress.pose,
+      pose: () => publicPose(runtime?.motion.pose ?? progress.pose),
       join: (player) => runtime?.players.join(player),
       leave: (id) => runtime?.players.leave(id),
       move: (id, pose) => runtime?.players.move(id, pose),
@@ -285,6 +300,11 @@ export function useWorld(world: World | null, target: string, origin: string) {
   }
   return {
     canvas,
+    mapStart,
+    openMap,
+    plot,
+    designAt,
+    editStudio,
     runtime: () => game.current,
     sound: () => audio.current,
     focus,

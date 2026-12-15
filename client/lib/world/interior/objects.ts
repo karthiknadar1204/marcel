@@ -32,7 +32,16 @@ function desk(b: Batch, color: string) {
   for (let i = 0; i < 7; i++) {
     const width = [0.22, 0.61, 0.43, 0.25, 0.72, 0.41, 0.18][i]
     const x = i % 3 === 1 ? -0.15 : -0.28
-    b.shape("glow", x + width / 2, 1.69 - i * 0.082, -0.285, width, 0.033, 0.03, ["#ffba7a", "#ace2bc", "#ddd7ea"][i % 3])
+    b.shape(
+      "glow",
+      x + width / 2,
+      1.69 - i * 0.082,
+      -0.285,
+      width,
+      0.033,
+      0.03,
+      ["#ffba7a", "#ace2bc", "#ddd7ea"][i % 3],
+    )
   }
   b.box(0, 0.88, 0.23, 1.83, 0.025, 0.68, blue)
   b.box(-0.13, 0.935, 0.23, 0.93, 0.067, 0.34, ink)
@@ -78,7 +87,8 @@ function table(b: Batch, color: string) {
 function chair(b: Batch, color: string) {
   for (let i = 0; i < 5; i++) {
     const a = i * Math.PI * 0.4
-    const x = Math.sin(a), z = Math.cos(a)
+    const x = Math.sin(a),
+      z = Math.cos(a)
     b.box(0.19 * x, 0.142, 0.19 * z, 0.065, 0.06, 0.39, ink, a)
     b.shape("rock", 0.35 * x, 0.08, 0.35 * z, 0.15, 0.16, 0.15, ink)
   }
@@ -131,16 +141,117 @@ function plant(b: Batch) {
   b.column(0, 0.7, 0, 0.82, 0.11, linen)
   b.column(0, 0.768, 0, 0.71, 0.046, walnut)
   for (let i = 0; i < 13; i++) {
-    const a = i * Math.PI * 2 / 13
+    const a = (i * Math.PI * 2) / 13
     const h = 0.97 + 0.39 * Math.cos(i * 4.84)
     const reach = i % 2 ? 0.39 : 0.19
-    const x = reach * Math.sin(a), z = reach * Math.cos(a)
+    const x = reach * Math.sin(a),
+      z = reach * Math.cos(a)
     b.beam([0, 0.67, 0], [x, 0.77 + h, z], 0.036, 0.05, "#426945")
     b.shape("leaf", x, 0.75 + h, z, 0.47, h * 0.85, 0.22, [blue, sage, "#487c50"][i % 3], a, 0, reach * 1.47)
   }
 }
 
-const objects = { desk, chair, lamp, sofa, plant, table, shelf }
+function bed(b: Batch, color: string) {
+  b.box(0, 0.29, 0, 2.28, 0.52, 3.05, walnut)
+  b.box(0, 1, -1.43, 2.28, 1.15, 0.17, oak)
+  b.box(0, 0.61, 0, 2.21, 0.27, 2.98, linen)
+  b.box(0, 0.78, 0.47, 2.24, 0.18, 2.05, color)
+  for (const x of [-0.54, 0.54]) b.box(x, 0.85, -1, 1, 0.19, 0.6, linen, 0, 0, -0.12)
+  b.box(0, 0.88, 0.94, 2.24, 0.06, 0.35, brass)
+}
+function arcade(b: Batch, color: string) {
+  b.box(0, 0.64, 0, 1.07, 1.28, 1, ink)
+  b.box(0, 1.68, -0.16, 1.07, 1, 0.72, ink)
+  b.box(0, 1.69, 0.22, 0.88, 0.75, 0.06, blue)
+  b.shape("glow", 0, 1.69, 0.254, 0.76, 0.61, 0.02, "#17223b")
+  b.box(0, 2.25, -0.05, 1.1, 0.31, 0.99, color)
+  b.shape("glow", 0, 2.25, 0.455, 0.9, 0.15, 0.02, "#ffdf70")
+  for (const s of [-1, 1]) {
+    b.box(0.51 * s, 1.2, -0.1, 0.056, 2.3, 0.83, color)
+    b.shape("rock", 0.22 * s, 1.37, 0.34, 0.11, 0.16, 0.11, "#ff715b")
+    for (let i = 0; i < 3; i++)
+      b.shape("glow", s * (i + 1) * 0.085, 1.61 + i * 0.095, 0.27, 0.08, 0.08, 0.02, "#38e8cc")
+  }
+  b.box(0, 0.71, 0.52, 0.46, 0.24, 0.035, walnut)
+  b.shape("glow", 0, 0.73, 0.55, 0.18, 0.05, 0.018, brass)
+}
+function planter(b: Batch) {
+  b.box(0, 0.34, 0, 2.79, 0.68, 0.64, oak)
+  b.box(0, 0.67, 0, 2.71, 0.04, 0.56, walnut)
+  for (let i = 0; i < 14; i++)
+    b.shape(
+      "leaf",
+      i * 0.18 - 1.16,
+      1.05,
+      ((i % 3) - 1) * 0.1,
+      0.44,
+      0.98 + 0.37 * Math.sin(i * 6.9),
+      0.31,
+      i % 2 ? "#327661" : sage,
+      0,
+      0.28 * Math.cos(i),
+    )
+}
+function screen(b: Batch, color: string) {
+  b.box(0, 0.07, 0, 1.78, 0.14, 0.6, ink)
+  b.box(0, 0.55, 0, 0.24, 1, 0.16, ink)
+  b.box(0, 1.73, 0, 2.98, 1.69, 0.14, ink)
+  b.shape("glow", 0, 1.73, 0.08, 2.8, 1.49, 0.04, blend(color, ink, 0.49))
+  for (let i = 0; i < 13; i++)
+    b.shape(
+      "glow",
+      0.185 * (i - 6),
+      1.73,
+      0.11,
+      0.095,
+      0.13 + 0.86 * Math.abs(Math.sin(i * 0.7)),
+      0.015,
+      i % 3 === 0 ? brass : linen,
+    )
+}
+function speaker(b: Batch) {
+  b.box(0, 0.7, 0, 0.64, 1.4, 0.61, ink)
+  for (const y of [0.42, 1.01]) {
+    b.shape("post", 0, y, 0.314, 0.5, 0.03, 0.5, "#56616d", 0, 0, Math.PI / 2)
+    b.shape("post", 0, y, 0.34, 0.37, 0.04, 0.37, "#191f30", 0, 0, Math.PI / 2)
+    b.shape("post", 0, y, 0.37, 0.15, 0.04, 0.15, brass, 0, 0, Math.PI / 2)
+  }
+}
+function counter(b: Batch, color: string) {
+  b.box(0, 0.57, 0, 2.7, 1.12, 0.94, color)
+  for (let i = -6; i <= 6; i++) b.box(i * 0.204, 0.57, 0.48, 0.125, 0.99, 0.045, oak)
+  b.box(0, 1.16, 0, 2.89, 0.13, 1.1, linen)
+  b.box(-0.76, 1.52, 0, 0.81, 0.65, 0.74, ink)
+  b.box(-0.76, 1.54, 0.38, 0.73, 0.42, 0.05, "#bcc6c5")
+  for (let i = 0; i < 3; i++) b.column(0.3 + i * 0.34, 1.36, 0.13, 0.25, 0.26, linen)
+}
+function bench(b: Batch) {
+  for (const x of [-0.94, 0.94]) b.box(x, 0.32, 0, 0.17, 0.64, 0.69, ink)
+  for (const z of [-0.24, 0, 0.24]) b.box(0, 0.65, z, 2.4, 0.13, 0.21, oak)
+}
+function pedestal(b: Batch, color: string) {
+  b.box(0, 0.56, 0, 0.9, 1.12, 0.9, linen)
+  b.box(0, 1.11, 0, 0.95, 0.12, 0.95, brass)
+  b.shape("rock", 0, 1.54, 0, 0.69, 0.85, 0.69, color, 0.6, 0.2)
+  b.shape("rock", 0.12, 2.05, 0, 0.44, 0.5, 0.44, brass)
+}
+export const objects = {
+  desk,
+  chair,
+  lamp,
+  sofa,
+  plant,
+  table,
+  shelf,
+  bed,
+  arcade,
+  planter,
+  screen,
+  speaker,
+  counter,
+  bench,
+  pedestal,
+}
 
 export function furnishing(group: Group, color: string) {
   const models = new Group()
@@ -148,16 +259,19 @@ export function furnishing(group: Group, color: string) {
   let shapes = new Shapes()
   let signature = ""
   return {
+    models,
     arrange(items: Furniture[]) {
-      const solids = items.filter((item): item is Furniture & { kind: keyof typeof objects } => item.kind !== "rug")
-      const key = solids.map(item => item.kind).join(",")
+      const solids = items.filter(
+        (item): item is Furniture & { kind: keyof typeof objects } => item.kind !== "rug",
+      )
+      const key = solids.map((item) => item.kind).join(",")
       if (key !== signature) {
         if (signature) {
           shapes.dispose()
           shapes = new Shapes()
         }
         models.clear()
-        for (const {kind} of solids) {
+        for (const { kind } of solids) {
           const object = new Group()
           object.name = kind
           const b = new Batch()
@@ -167,10 +281,11 @@ export function furnishing(group: Group, color: string) {
         }
         signature = key
       }
-      solids.forEach(({x, z, turn}, i) => {
+      solids.forEach(({ x, z, turn }, i) => {
         const object = models.children[i]
+        object.userData.piece = items.indexOf(solids[i])
         object.position.set(x, 0, z)
-        object.rotation.y = -turn * Math.PI / 2
+        object.rotation.y = (-turn * Math.PI) / 2
       })
     },
     dispose() {

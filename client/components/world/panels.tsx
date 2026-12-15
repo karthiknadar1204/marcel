@@ -87,7 +87,7 @@ function ControlsPanel({ w }: { w: WorldState }) {
           Return to Fountain Square
           <IconChevronRight />
         </button>
-        <button className="mw-row" onClick={() => w.setPanel("map")}>
+        <button className="mw-row" onClick={() => w.openMap("Projects")}>
           Find a project
           <IconChevronRight />
         </button>

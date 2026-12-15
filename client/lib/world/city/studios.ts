@@ -1,4 +1,7 @@
 import { Group } from "three"
+import { defaultFurniture } from "../interior/furniture"
+import { objects } from "../interior/objects"
+import type { Studio } from "../types"
 import { lots, landmarks, type Lot } from "../layout"
 import { Ground } from "./ground"
 import { Batch, Shapes } from "./shapes"
@@ -136,9 +139,11 @@ function landmark(b: Batch, slot: number, top: number) {
       b.box(0, top + 0.15 + i * 0.36, 0, 9.75 - i * 1.3, 0.48, 8 - i, i % 2 ? "#ce73dc" : "#323d76")
     }
     const rows = ["..1...1..", "...1.1...", "..11111..", ".11.1.11.", "111111111", "1.1...1.1", "...1.1..."]
-    rows.forEach((row, y) => [...row].forEach((cell, x) => {
-      if (cell === "1") b.box((x - 4) * 0.43, top + 4.41 - y * 0.43, 2, 0.45, 0.45, 0.5, "#fcce4e")
-    }))
+    rows.forEach((row, y) =>
+      [...row].forEach((cell, x) => {
+        if (cell === "1") b.box((x - 4) * 0.43, top + 4.41 - y * 0.43, 2, 0.45, 0.45, 0.5, "#fcce4e")
+      }),
+    )
   }
   if (slot === 33) {
     b.column(0, top + 0.62, 1.4, 4.61, 0.18, "#da7d5a")
@@ -146,7 +151,17 @@ function landmark(b: Batch, slot: number, top: number) {
     b.column(0, top + 2.65, 1.4, 2.9, 0.08, "#603a2a")
     for (let i = 0; i < 9; i++) {
       const angle = Math.PI * (i / 8 - 0.5)
-      b.box(1.18 + Math.cos(angle) * 0.87, top + 1.78 + Math.sin(angle) * 0.7, 1.4, 0.4, 0.39, 0.41, pearl, 0, angle)
+      b.box(
+        1.18 + Math.cos(angle) * 0.87,
+        top + 1.78 + Math.sin(angle) * 0.7,
+        1.4,
+        0.4,
+        0.39,
+        0.41,
+        pearl,
+        0,
+        angle,
+      )
     }
   }
   if (slot === 34) {
@@ -162,7 +177,7 @@ function landmark(b: Batch, slot: number, top: number) {
   }
 }
 
-function studio(b: Batch, lot: Lot, ground: Ground) {
+function studio(b: Batch, lot: Lot) {
   const { slot, x, z, dir } = lot
   b.place(x, 0, z, dir === 1 ? 0 : Math.PI)
   store(b, slot)
@@ -171,17 +186,88 @@ function studio(b: Batch, lot: Lot, ground: Ground) {
   const top = count * 2.95 + 4.7
   if (slot >= 32) landmark(b, slot, top)
   else roof(b, slot, top)
-  ground.cast(x, z, 9.86, 9.99, top + 0.22)
-  ground.cast(x, z + dir * 5.18, 8.8, 0.78, 0.48)
+}
+
+function openStudio(group: Group, shapes: Shapes, project: Studio) {
+  const lot = lots[project.slot]
+  const shell = new Group()
+  shell.position.set(lot.x, 0.09, lot.z)
+  shell.rotation.y = lot.dir === 1 ? 0 : Math.PI
+  shell.scale.setScalar(0.818)
+  group.add(shell)
+  const b = new Batch()
+  const tint = project.color
+  b.box(0, -0.1, 0, 12.5, 0.2, 10.62, copper)
+  for (let i = 0; i < 24; i++) b.box(i * 0.5 - 5.75, 0, 0, 0.496, 0.025, 10.4, i % 2 ? "#e4b782" : "#ecc18e")
+  b.box(0, 2.75, -5.06, 12.5, 5.55, 0.24, pearl)
+  b.box(0, 2.75, -4.86, 6.77, 4.1, 0.18, ink)
+  b.box(0, 5.5, -5.06, 12.5, 0.22, 0.38, tint)
+  for (const s of [-1, 1]) {
+    b.box(s * 6.07, 1.65, 0, 0.26, 3.34, 10.4, pearl)
+    b.box(s * 6.07, 3.4, 0, 0.32, 0.16, 10.52, tint)
+    b.box(s * 6.06, 2.4, 5.1, 0.27, 4.8, 0.27, copper)
+    b.box(s * 5.25, 0.23, 5.1, 1.68, 0.44, 0.33, tint)
+    for (let j = 0; j < 8; j++)
+      b.box(s * (3.56 + 0.29 * j), 2.7, -4.86, 0.17, 5.28, 0.17, j % 2 ? copper : "#dda46d")
+    b.column(s * 4.22, 4.25, 4.16, 0.05, 1.16, ink)
+    b.shape("taper", s * 4.22, 3.73, 4.16, 0.77, 0.42, 0.77, tint)
+    b.shape("glow", s * 4.22, 3.51, 4.16, 0.43, 0.14, 0.43, "#fff4c8")
+  }
+  b.box(0, 4.97, 5.07, 12.45, 0.21, 0.34, tint)
+  b.box(0, 4.83, 5.24, 10.5, 1.43, 0.21, pearl)
+  for (let i = 0; i < 19; i++) b.box((i - 9) * 0.65, 5.15, 4.35, 0.58, 0.09, 1.75, i % 2 ? pearl : tint)
+  b.box(0, 0.023, 4.6, 2.66, 0.03, 1.1, tint)
+  for (const s of [-1, 1]) b.box(0.24 * s, 0.048, 4.6, 0.58, 0.025, 0.105, pearl, -0.51 * s)
+  for (const item of project.furniture ?? defaultFurniture) {
+    b.place(item.x, 0.02, item.z, (-item.turn * Math.PI) / 2)
+    if (item.kind === "rug") b.box(0, 0.018, 0, 4.5, 0.015, 3.7, tint)
+    else objects[item.kind](b, tint)
+  }
+  b.finish(shapes, shell)
 }
 
 export function buildStreets(parent: Group, shapes: Shapes, ground: Ground) {
-  const blocks = new Map<number, Batch>()
+  const permanent = new Batch()
   for (const lot of [...lots, ...landmarks]) {
-    const key = lot.x < 0 ? lot.z : 100 + lot.z
-    const block = blocks.get(key) ?? new Batch()
-    blocks.set(key, block)
-    studio(block, lot, ground)
+    ground.cast(lot.x, lot.z, 9.9, 10, 4.8)
+    if (lot.slot >= 32) studio(permanent, lot)
   }
-  for (const block of blocks.values()) block.finish(shapes, parent)
+  permanent.finish(shapes, parent)
+  const rooms = new Map<number, { root: Group; shapes: Shapes; key: string }>()
+  function clear(slot: number) {
+    const room = rooms.get(slot)
+    if (!room) return
+    room.root.removeFromParent()
+    room.shapes.dispose()
+    rooms.delete(slot)
+  }
+  return {
+    refresh(projects: Studio[], visiting: number | undefined) {
+      const byLot = new Map(projects.map((s) => [s.slot, s]))
+      for (const lot of lots) {
+        const project = byLot.get(lot.slot)
+        const key = project ? JSON.stringify([project.slug, project.color, project.furniture]) : ""
+        const current = rooms.get(lot.slot)
+        if (current?.key === key) {
+          current.root.visible = lot.slot !== visiting
+          continue
+        }
+        clear(lot.slot)
+        const root = new Group(),
+          forms = new Shapes()
+        if (project) openStudio(root, forms, project)
+        else {
+          const b = new Batch()
+          studio(b, lot)
+          b.finish(forms, root)
+        }
+        root.visible = lot.slot !== visiting
+        parent.add(root)
+        rooms.set(lot.slot, { root, shapes: forms, key })
+      }
+    },
+    dispose() {
+      for (const slot of rooms.keys()) clear(slot)
+    },
+  }
 }

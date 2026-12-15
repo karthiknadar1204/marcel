@@ -1,5 +1,9 @@
 import {
-  BufferGeometry, CanvasTexture, Float32BufferAttribute, Mesh, MeshBasicMaterial,
+  BufferGeometry,
+  CanvasTexture,
+  Float32BufferAttribute,
+  Mesh,
+  MeshBasicMaterial,
   SRGBColorSpace,
 } from "three"
 import { landmarks, lots } from "../layout"
@@ -10,13 +14,9 @@ const tileSize = 512
 const tileHeight = 224
 const atlasSize = 2048
 const signs = [
-  "Port Books", "The Bakery", "Harbor Supply", "Post Office", "Bonsai", "The Deli", "Sea Glass", "Chess House",
-  "Confetti", "Daybreak", "Bike Shop", "The Florist", "Sandbar", "In Bloom", "Loft 07", "Book Club",
-  "Sundial", "The Grocer", "Riviera", "Marina", "Sail Studio", "Local Goods", "Ice Cream", "Lemonade",
-  "Southbank", "Paper & Ink", "Lighthouse Press", "Sunset Cinema", "The Workshop", "Piña", "Mosaic", "Daydream",
-  ...landmarks.map(l => l.name),
+  ...lots.map((l) => "Open plot · " + String(l.slot + 1).padStart(2, "0")),
+  ...landmarks.map((l) => l.name),
 ]
-
 export const accents = ["#188379", "#db594e", "#4469a0", "#bf6a39", "#188888", "#d14b64", "#7761a7", "#638336"]
 const night = "#132b3d"
 const paper = "#fff9e8"
@@ -27,15 +27,23 @@ function contrast(color: string) {
 }
 
 function shortText(value: string, limit: number) {
-  return value.length <= limit ? value : Array.from(value).slice(0, limit - 1).join("") + "…"
+  return value.length <= limit
+    ? value
+    : Array.from(value)
+        .slice(0, limit - 1)
+        .join("") + "…"
 }
 
 function paintTile(ctx: CanvasRenderingContext2D, slot: number, studio: Studio | undefined) {
   const name = studio?.name ?? signs[slot]
   const color = studio?.color ?? accents[slot % accents.length]
   const highlight = contrast(color)
-  const initial = Array.from(name)[0]?.toUpperCase() || "+"
-  const domain = studio ? new URL(studio.url).hostname.replace(/^www\./, "") : "Port Marcel"
+  const initial = !studio && slot < 32 ? "+" : Array.from(name)[0]?.toUpperCase() || "+"
+  const domain = studio
+    ? new URL(studio.url).hostname.replace(/^www\./, "")
+    : slot < 32
+      ? "Add project"
+      : "Port Marcel"
   const x = (slot % 4) * tileSize
   const y = Math.floor(slot / 4) * tileHeight
 
@@ -76,33 +84,52 @@ function paintTile(ctx: CanvasRenderingContext2D, slot: number, studio: Studio |
   ctx.restore()
 }
 
-function atlasGeometry() {
+function atlasGeometry(occupied: Set<number>, visiting: number | undefined) {
   const geometry = new BufferGeometry()
   const positions: number[] = []
   const uvs: number[] = []
   const indices: number[] = []
   for (const { slot, x, z, dir } of facades) {
-    function label(cx: number, cy: number, cz: number, width: number, height: number,
-                   sx: number, sy: number, sw: number, sh: number, angle = 0) {
-      const dx = dir * width * Math.cos(angle) / 2
-      const dz = -dir * width * Math.sin(angle) / 2
+    function label(
+      cx: number,
+      cy: number,
+      cz: number,
+      width: number,
+      height: number,
+      sx: number,
+      sy: number,
+      sw: number,
+      sh: number,
+      angle = 0,
+    ) {
+      const dx = (dir * width * Math.cos(angle)) / 2
+      const dz = (-dir * width * Math.sin(angle)) / 2
       const mx = x + cx * dir
       const mz = z + cz * dir
-      const lo = cy - height / 2, hi = cy + height / 2
+      const lo = cy - height / 2,
+        hi = cy + height / 2
       const i = positions.length / 3
       positions.push(mx - dx, lo, mz - dz, mx + dx, lo, mz + dz, mx + dx, hi, mz + dz, mx - dx, hi, mz - dz)
       const u = ((slot % 4) * tileSize + sx) / atlasSize
       const v = 1 - (Math.floor(slot / 4) * tileHeight + sy) / atlasSize
-      const end = u + sw / atlasSize, bottom = v - sh / atlasSize
+      const end = u + sw / atlasSize,
+        bottom = v - sh / atlasSize
       uvs.push(u, bottom, end, bottom, end, v, u, v)
       indices.push(i, i + 1, i + 2, i + 2, i + 3, i)
+    }
+    if (slot === visiting) continue
+    if (occupied.has(slot)) {
+      label(0, 4.04, 4.39, 8.39, 0.97, 3, 3, 506, 62)
+      label(0, 2.34, -3.87, 5.28, 3.02, 2, 76, 260, 146)
+      label(4.26, 2.3, -3.83, 1.06, 1.91, 429, 80, 78, 138)
+      continue
     }
     label(0, 3.88, 4.974, 8.45, 1.07, 3, 3, 506, 62)
     label(-2.63, 1.79, 4.18, 2.64, 1.5, 2, 76, 260, 146)
     label(3.1, 1.67, 3.74, 0.86, 1.48, 429, 80, 78, 138)
     for (const sign of [-1, 1]) {
-      label(4.42 + sign * 0.077, 3.24, 5.48, 0.87, 0.87, 286, 78, 128, 128, sign * Math.PI / 2)
-      label(sign * 4.94, 2.55, 0, 2.6, 2.6, 286, 78, 128, 128, sign * Math.PI / 2)
+      label(4.42 + sign * 0.077, 3.24, 5.48, 0.87, 0.87, 286, 78, 128, 128, (sign * Math.PI) / 2)
+      label(sign * 4.94, 2.55, 0, 2.6, 2.6, 286, 78, 128, 128, (sign * Math.PI) / 2)
     }
   }
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3))
@@ -126,12 +153,19 @@ export class Signs {
     this.texture = new CanvasTexture(canvas)
     this.texture.colorSpace = SRGBColorSpace
     this.texture.anisotropy = 4
-    this.mesh = new Mesh(atlasGeometry(), new MeshBasicMaterial({ map: this.texture }))
+    this.mesh = new Mesh(atlasGeometry(new Set(), undefined), new MeshBasicMaterial({ map: this.texture }))
     this.mesh.name = "Studio signs"
   }
 
-  refresh(studios: Studio[]) {
-    const byLot = new Map(studios.map(studio => [studio.slot, studio]))
+  private arrangement = ""
+  refresh(studios: Studio[], visiting: number | undefined) {
+    const key = JSON.stringify([visiting, studios.map((s) => s.slot)])
+    if (key !== this.arrangement) {
+      this.mesh.geometry.dispose()
+      this.mesh.geometry = atlasGeometry(new Set(studios.map((s) => s.slot)), visiting)
+      this.arrangement = key
+    }
+    const byLot = new Map(studios.map((studio) => [studio.slot, studio]))
     for (const { slot } of facades) {
       const studio = byLot.get(slot)
       const key = JSON.stringify([studio?.name, studio?.color, studio?.url, studio?.banner])

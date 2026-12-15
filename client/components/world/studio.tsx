@@ -1,3 +1,4 @@
+import { PlotPicker } from "./plots";
 import { useState } from "react";
 import {
   IconArrowUpRight,
@@ -56,6 +57,7 @@ export function StudioForm({ w }: { w: WorldState }) {
   const [projectId, setProjectId] = useState(available.find((p) => "preview:" + p.id === w.selected)?.id ?? "");
   const draft = existing ?? (projectId ? null : w.progress.draft);
   const project = available.find((p) => p.id === projectId);
+  const [slot, setSlot] = useState<number | null>(existing?.slot ?? w.plot ?? draft?.slot ?? null);
   const [raw, setRaw] = useState(draft?.url ?? "");
   const [name, setName] = useState(draft?.name ?? "");
   const [category, setCategory] = useState(draft?.category ?? "App");
@@ -96,7 +98,8 @@ export function StudioForm({ w }: { w: WorldState }) {
         const preview: Studio = {
           ...look,
           url: address,
-          slot: 0,
+          slot: slot ?? 0,
+          furniture: draft?.furniture,
           slug: "private-draft",
           visits: 0,
           clicks: 0,
@@ -111,11 +114,16 @@ export function StudioForm({ w }: { w: WorldState }) {
           preview,
         ).find((s) => s.slug === preview.slug);
         if (placed) w.visit(placed);
-        w.patch({ draft: preview });
+        w.patch({ draft: placed ?? preview });
         w.toast("Private preview saved on this device");
         return;
       }
-      const design = { ...look, ...(banner !== existing?.banner && { banner }) };
+      const design = {
+        ...look,
+        ...(slot !== null && slot !== existing?.slot && { slot }),
+        ...(!existing && draft?.furniture && { furniture: draft.furniture }),
+        ...(banner !== existing?.banner && { banner }),
+      };
       const studio = existing
         ? await updateStudio("/" + existing.slug, "PATCH", design)
         : await updateStudio("", "POST", {
@@ -130,6 +138,7 @@ export function StudioForm({ w }: { w: WorldState }) {
       w.visit(studio);
       w.toast(existing ? "Studio updated" : "Your studio is live");
     } catch (error) {
+      await w.refresh();
       setStatus(failure(error));
     } finally {
       setBusy(false);
@@ -187,6 +196,12 @@ export function StudioForm({ w }: { w: WorldState }) {
         {banner && <span style={{ backgroundImage: "url(" + JSON.stringify(banner) + ")" }} />}
         <strong>{title || "Your project"}</strong>
       </div>
+      <PlotPicker
+        studios={w.studios}
+        slot={slot}
+        select={setSlot}
+        original={existing ?? w.studios.find((s) => s.projectId === projectId)}
+      />
       <label>
         Studio name
         <input
@@ -237,6 +252,11 @@ export function StudioForm({ w }: { w: WorldState }) {
         </button>
       )}
       {status && <p role="alert">{status}</p>}
+      {w.me && !existing && !project && (
+        <button type="button" className="mw-secondary" onClick={() => save(false)} disabled={busy}>
+          Preview in world
+        </button>
+      )}
       {w.me ? (
         <p>Visitors can see your project details, artwork and production link.</p>
       ) : (
@@ -317,7 +337,7 @@ export function StudioDetails({ w }: { w: WorldState }) {
       )}
       {!w.failed && (
         <div className="mw-line">
-          {w.hud.pose.room !== s.slug && !draft && (
+          {w.hud.pose.room !== s.slug && (!draft || !s.hosted) && (
             <button className="mw-primary" onClick={() => w.enter(s)}>
               Enter studio
             </button>
@@ -380,7 +400,7 @@ export function StudioDetails({ w }: { w: WorldState }) {
         </button>
       )}
       {s.mine && (
-        <button className="mw-secondary" onClick={() => w.setPanel("design")}>
+        <button className="mw-secondary" onClick={() => w.editStudio(s)}>
           {draft && s.hosted ? "Set up studio" : draft ? "Edit preview" : "Edit studio"}
         </button>
       )}

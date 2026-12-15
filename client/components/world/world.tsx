@@ -45,8 +45,12 @@ function Decorator({ w, studio }: { w: WorldState; studio: Studio }) {
       close={w.close}
       onPreview={(items) => runtime?.layout(items)}
       onSave={async (items) => {
-        await updateStudio("/" + studio.slug, "PATCH", { furniture: items });
-        await w.refresh();
+        if (isPreview(studio)) {
+          w.patch({ draft: { ...studio, furniture: items } });
+        } else {
+          await updateStudio("/" + studio.slug, "PATCH", { furniture: items });
+          await w.refresh();
+        }
         w.close();
         w.toast("Layout saved");
       }}
@@ -120,6 +124,34 @@ function Proximity({ w }: { w: WorldState }) {
       </section>
     );
   }
+  if (w.hud.nearbyCar)
+    return (
+      <section className="mw-near mw-glass">
+        <button className="mw-row" aria-label="Take car" onClick={() => interact(w)}>
+          <IconCar />
+          <span>
+            {w.hud.nearbyCar}
+            <small>Take car</small>
+          </span>
+          <kbd>E</kbd>
+          <IconChevronRight />
+        </button>
+      </section>
+    );
+  if (!studio && slot !== undefined && pose.mode === "walk")
+    return (
+      <section className="mw-near mw-glass">
+        <button className="mw-row" onClick={() => w.designAt(slot + pose.district * lots.length)}>
+          <IconPlus />
+          <span>
+            Open plot · {slot + 1}
+            <small>Place your project here</small>
+          </span>
+          <kbd>E</kbd>
+          <IconChevronRight />
+        </button>
+      </section>
+    );
   if (studio && studio.slug !== dismissed)
     return (
       <section className="mw-near mw-glass">
@@ -131,9 +163,9 @@ function Proximity({ w }: { w: WorldState }) {
           </span>
           <IconChevronRight />
         </button>
-        {!isPreview(studio) && (
+        {(!isPreview(studio) || !studio.hosted) && (
           <button className="mw-primary" aria-label="Enter studio" onClick={() => w.enter(studio)}>
-            Enter
+            Enter <kbd>E</kbd>
           </button>
         )}
         <button className="mw-icon" onClick={() => setDismissed(studio.slug)} aria-label="Dismiss studio">
@@ -264,7 +296,7 @@ export default function Experience({
           {w.failed && (
             <div className="mw-unavailable">
               <p>3D view unavailable. You can still browse projects on the map.</p>
-              <button className="mw-primary" onClick={() => w.setPanel("map")}>
+              <button className="mw-primary" onClick={() => w.openMap("Projects")}>
                 Browse projects
               </button>
             </div>
@@ -301,19 +333,12 @@ export default function Experience({
                 className="mw-explore mw-glass"
                 title="Explore projects (M)"
                 aria-label="Explore projects"
-                onClick={() => w.setPanel("map")}
+                onClick={() => w.openMap("Projects")}
               >
                 <IconSearch size={17} />
                 <span>Explore projects</span>
               </button>
-              <button
-                className="mw-primary"
-                aria-label="Add project"
-                onClick={() => {
-                  w.setSelected("");
-                  w.setPanel("design");
-                }}
-              >
+              <button className="mw-primary" aria-label="Add project" onClick={() => w.designAt(null)}>
                 <IconPlus size={18} />
                 <span>Add project</span>
               </button>
@@ -332,14 +357,16 @@ export default function Experience({
             <div className="mw-location">
               <button
                 className="mw-radar"
-                onClick={() => w.setPanel("map")}
+                onClick={() =>
+                  w.openMap(Math.max(Math.abs(pose.x), Math.abs(pose.z)) > 70 ? "Places" : "Projects")
+                }
                 aria-label="World map"
                 title="World map (M)"
               >
                 <MapArt w={w} full={false} />
                 <span>N</span>
               </button>
-              <button className="mw-place mw-glass" onClick={() => w.setPanel("map")}>
+              <button className="mw-place mw-glass" onClick={() => w.openMap("Places")}>
                 <IconMap size={15} />
                 {locationName(pose)}
               </button>

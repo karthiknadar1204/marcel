@@ -8,7 +8,7 @@ import { room } from "./room"
 
 export { defaultFurniture, furnitureOptions, footprint } from "./furniture"
 
-export function createInterior(scene: Scene, studio: Studio) {
+export function createInterior(scene: Scene | Group, studio: Studio) {
   const root = new Group()
   root.name = studio.name
   const shell = room(root, studio.color)
@@ -28,6 +28,7 @@ export function createInterior(scene: Scene, studio: Studio) {
     root,
     obstacles,
     panel: project.panel,
+    models: models.models,
     layout,
     update: shell.update,
     dispose() {

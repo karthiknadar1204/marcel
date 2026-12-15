@@ -1,22 +1,51 @@
-import { Color, PerspectiveCamera, Scene, type Group, type Raycaster } from "three";
+import { Color, Group, Light, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3 } from "three";
 import { createInterior } from "./interior";
+import { footprint } from "./interior/furniture";
 import { clamp } from "./motion";
+import { lots } from "./layout";
 import type { Furniture, Pose, Studio } from "./types";
 
-export function studioRoom() {
+export function studioRoom(city: Scene) {
   const scene = new Scene();
-  const lens = new PerspectiveCamera(44, 1, 0.1, 200);
+  const space = new Group();
+  const lens = new PerspectiveCamera(44, 1, 0.05, 520);
+  const floor = new Plane(new Vector3(0, 1, 0), 0);
+  const ray = new Raycaster();
+  const eye = new Vector3();
+  const look = new Vector3();
   let inside: ReturnType<typeof createInterior> | null = null;
   let signature = "";
   let editing = false;
+  let plot = lots[0];
+  let spin = -0.49;
+  let elevation = 0.73;
+  let pieces: Furniture[] = [];
+
+  function arrange() {
+    if (!inside) return;
+    if (editing) {
+      scene.add(space);
+      space.position.set(0, 0, 0);
+      space.scale.setScalar(1);
+      space.rotation.y = 0;
+    } else {
+      city.add(space);
+      space.position.set(plot.x, 0.1, plot.z);
+      space.scale.setScalar(0.818);
+      space.rotation.y = plot.dir === 1 ? 0 : Math.PI;
+    }
+    for (const child of inside.root.children) if (child instanceof Light) child.visible = editing;
+    space.updateMatrixWorld(true);
+  }
 
   function prepare(studio: Studio | undefined) {
     const next = studio
       ? JSON.stringify([
+          studio.slot,
           studio.slug,
+          studio.url,
           studio.name,
           studio.color,
-          studio.description,
           studio.banner,
           studio.furniture,
         ])
@@ -25,43 +54,85 @@ export function studioRoom() {
     signature = next;
     inside?.dispose();
     inside = null;
+    space.removeFromParent();
     if (studio) {
-      scene.background = new Color("#d9e9ea").lerp(new Color(studio.color), 0.13);
-      inside = createInterior(scene, studio);
+      plot = lots[studio.slot % lots.length];
+      scene.background = new Color("#eaf0ed").lerp(new Color(studio.color), 0.08);
+      inside = createInterior(space, studio);
+      arrange();
     }
     return inside?.obstacles ?? null;
   }
 
+  function editorPoint(x: number, y: number) {
+    if (!inside || !editing) return null;
+    ray.setFromCamera(new Vector2(x, y), lens);
+    const hit = ray.ray.intersectPlane(floor, new Vector3());
+    if (!hit) return null;
+    const nearest = ray.intersectObjects(inside.models.children, true)[0];
+    let index = nearest?.object.parent?.userData.piece as number | undefined;
+    if (index === undefined)
+      index = pieces.findIndex((p) => {
+        const box = footprint(p);
+        return Math.abs(hit.x - box.x) < box.w / 2 && Math.abs(hit.z - box.z) < box.d / 2;
+      });
+    return { x: hit.x, z: hit.z, index };
+  }
   return {
-    scene,
     lens,
     prepare,
+    editorPoint,
+    orbit(dx: number, dy: number) {
+      spin = clamp(spin + dx * 0.008, -1.18, 1.18);
+      elevation = clamp(elevation + dy * 0.007, 0.36, 1.43);
+    },
+    get stage() {
+      return editing ? scene : city;
+    },
     targetsDisplay(ray: Raycaster) {
       return !editing && !!inside && ray.intersectObject(inside.panel).length > 0;
     },
     attach(player: Group, peers: Group) {
-      scene.add(player, peers);
+      space.add(player, peers);
     },
     edit(value: boolean) {
       editing = value;
+      spin = -0.49;
+      elevation = 0.73;
+      arrange();
     },
     layout(items: Furniture[]) {
+      pieces = items;
       inside?.layout(items);
     },
     update(t: number, dt: number, p: Pose, width: number, height: number, zoom: number) {
       const compact = width <= 680;
-      const w = editing && !compact ? width - 390 : width;
+      const w = editing && !compact ? Math.max(width - 390, 240) : width;
       const h = editing && compact ? height * 0.45 : height;
-      const extent = Math.max(1, (1.24 * h) / w);
-      const distance = extent * (editing ? 1.03 : clamp(zoom, 0.65, 1.45));
-      const horizontal = editing ? 0 : p.x * 0.16;
-      lens.position.set(horizontal, 1 + 8.5 * distance, 14.6 * distance);
-      lens.lookAt(horizontal, 1, 0);
+      if (editing) {
+        const distance = Math.max(20.8, (22 * h) / w) * clamp(zoom, 0.68, 1.6);
+        eye.set(
+          Math.sin(spin) * Math.cos(elevation) * distance,
+          1 + Math.sin(elevation) * distance,
+          Math.cos(spin) * Math.cos(elevation) * distance,
+        );
+        look.set(0, 1, 0);
+      } else {
+        const distance = Math.max(1, Math.min(1.5, (1.16 * h) / w)) * clamp(zoom, 0.62, 1.5);
+        const horizontal = p.x * 0.48;
+        eye.set(horizontal, 1 + 7.7 * distance, 12.9 * distance + p.z * 0.35);
+        look.set(horizontal, 1, p.z * 0.21);
+        space.localToWorld(eye);
+        space.localToWorld(look);
+      }
+      lens.position.copy(eye);
+      lens.lookAt(look);
       lens.setViewOffset(w, h, 0, 0, width, height);
       inside?.update(t, dt);
     },
     dispose() {
       inside?.dispose();
+      space.removeFromParent();
     },
   };
 }

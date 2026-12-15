@@ -1,6 +1,14 @@
 import type { Furniture, Obstacle } from "../types"
 
 export const furnitureOptions = [
+  { kind: "arcade", name: "Arcade cabinet", w: 1.12, d: 1.12 },
+  { kind: "bed", name: "Daybed", w: 2.3, d: 3.1 },
+  { kind: "planter", name: "Planter wall", w: 2.8, d: 0.65 },
+  { kind: "screen", name: "Cinema screen", w: 3, d: 0.66 },
+  { kind: "speaker", name: "Speaker", w: 0.68, d: 0.68 },
+  { kind: "counter", name: "Coffee bar", w: 2.9, d: 1.1 },
+  { kind: "bench", name: "Bench", w: 2.4, d: 0.77 },
+  { kind: "pedestal", name: "Art pedestal", w: 0.96, d: 0.96 },
   { kind: "desk", name: "Work desk", w: 3, d: 1.3 },
   { kind: "sofa", name: "Sofa", w: 3.4, d: 1.34 },
   { kind: "plant", name: "Plant", w: 1, d: 1 },
@@ -25,7 +33,7 @@ export const defaultFurniture: Furniture[] = [
 ]
 
 export function footprint({ x, z, kind, turn }: Furniture): Obstacle {
-  const item = furnitureOptions.find(option => option.kind === kind)
+  const item = furnitureOptions.find((option) => option.kind === kind)
   if (!item) throw new Error("Unknown furniture type")
   const { w, d } = item
   return turn % 2 ? { x, z, w: d, d: w } : { x, z, w, d }

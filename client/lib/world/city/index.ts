@@ -23,7 +23,7 @@ export function createCity(scene: Scene, studios: Studio[]) {
   const airfield = new Group()
   root.add(port, airfield)
   port.add(ground.mesh, signs.mesh)
-  buildStreets(port, shapes, ground)
+  const streets = buildStreets(port, shapes, ground)
   promenade(port, shapes, ground, obstacles)
   const coast = harbor(root, port, shapes, ground, obstacles)
   const fair = fairground(port, shapes, ground, obstacles)
@@ -31,7 +31,8 @@ export function createCity(scene: Scene, studios: Studio[]) {
   const gulls = wildlife(port)
   const plaza = fountain(port, shapes, ground, obstacles)
   const region = districts(root, shapes, obstacles)
-  signs.refresh(studios)
+  signs.refresh(studios, undefined)
+  streets.refresh(studios, undefined)
   scene.add(root)
 
   return {
@@ -47,8 +48,9 @@ export function createCity(scene: Scene, studios: Studio[]) {
       gulls.update(elapsed)
       if (position.lengthSq() < 4900) plaza.update(elapsed)
     },
-    setStudios(next: Studio[]) {
-      signs.refresh(next)
+    setStudios(next: Studio[], visiting?: number) {
+      signs.refresh(next, visiting)
+      streets.refresh(next, visiting)
     },
     dispose() {
       scene.remove(root)
@@ -58,6 +60,7 @@ export function createCity(scene: Scene, studios: Studio[]) {
       terminal.dispose()
       plaza.dispose()
       coast.dispose()
+      streets.dispose()
       signs.dispose()
       ground.dispose()
       shapes.dispose()
