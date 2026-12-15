@@ -1,0 +1,94 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { and, eq, gt, sql } from 'drizzle-orm';
+import { db } from '../src/config/db';
+import { buildJobs, deploymentEvents, deployments, projects, user } from '../src/config/schema';
+
+const branch = process.env.TEST_BRANCH;
+
+describe.skipIf(!branch)('deployment storage on Neon', () => {
+  const userId = crypto.randomUUID();
+  const projectId = crypto.randomUUID();
+  const source = { repositoryId: 123, repository: 'example/site', branch: 'main', root: 'web' };
+  const deployment = {
+    ...source, projectId, environment: 'preview', trigger: 'manual',
+    commitSha: 'a'.repeat(40), commitMessage: 'Initial site', framework: 'Vite', buildCommand: 'bun run build',
+  } as const;
+  let created = false;
+
+  beforeAll(async () => {
+    const { rows } = await db.$client.query("select current_setting('neon.branch_id') as id");
+    expect(rows[0]?.id).toBe(branch!);
+    await db.transaction(async tx => {
+      await tx.insert(user).values({ id: userId, name: 'Test', email: `${userId}@example.test`, workspaceSlug: userId });
+      await tx.insert(projects).values({ ...source, id: projectId, userId, name: 'site', githubAccountId: '1', private: false });
+    });
+    created = true;
+  }, 30000);
+
+  afterAll(async () => {
+    if (created) await db.delete(user).where(eq(user.id, userId));
+  });
+
+  test('deduplicates a request but permits a new deployment of the same commit', async () => {
+    const requestId = crypto.randomUUID();
+    const [first] = await db.insert(deployments).values({ ...deployment, requestId }).returning();
+    expect(first.status).toBe('queued');
+    await expect(db.insert(deployments).values({ ...deployment, requestId }).execute())
+      .rejects.toMatchObject({ cause: { constraint: 'deployments_project_request' } });
+
+    const [second] = await db.insert(deployments).values({
+      ...deployment, trigger: 'redeploy', environment: 'production', requestId: crypto.randomUUID(),
+    }).returning();
+    expect(second.id).not.toBe(first.id);
+    await db.update(projects).set({ root: 'client' }).where(eq(projects.id, projectId));
+    const [snapshot] = await db.select().from(deployments).where(eq(deployments.id, first.id));
+    expect(snapshot).toMatchObject(deployment);
+  }, 30000);
+
+  test('retains ordered status events and a single retryable job per deployment', async () => {
+    const [{ id }] = await db.insert(deployments).values(deployment).returning();
+    const job = eq(buildJobs.deploymentId, id);
+    const [queued] = await db.insert(buildJobs).values({ deploymentId: id }).returning();
+    expect(queued).toMatchObject({ status: 'queued', attempts: 0 });
+    await expect(db.insert(buildJobs).values({ deploymentId: id }).execute())
+      .rejects.toMatchObject({ cause: { code: '23505' } });
+    await expect(db.update(buildJobs).set({ status: 'running' }).where(job).execute())
+      .rejects.toMatchObject({ cause: { constraint: 'build_jobs_lease' } });
+    await expect(db.update(buildJobs).set({ attempts: -1 }).where(job).execute())
+      .rejects.toMatchObject({ cause: { constraint: 'build_jobs_attempts' } });
+    await db.update(buildJobs).set({
+      status: 'running', attempts: 1, leaseToken: crypto.randomUUID(), leaseExpiresAt: sql`now() + interval '1 minute'`,
+    }).where(job);
+    const [retry] = await db.update(buildJobs).set({
+      status: 'queued', leaseToken: null, leaseExpiresAt: null, lastError: 'Worker stopped',
+    }).where(job).returning();
+    expect(retry).toMatchObject({ status: 'queued', attempts: 1 });
+
+    const steps = ['queued', 'preparing', 'building', 'publishing', 'ready'] as const;
+    const [first] = await db.insert(deploymentEvents).values(steps.map(status => ({ deploymentId: id, status }))).returning();
+    const events = await db.select().from(deploymentEvents)
+      .where(and(eq(deploymentEvents.deploymentId, id), gt(deploymentEvents.sequence, first.sequence)))
+      .orderBy(deploymentEvents.sequence);
+    expect(events.map(event => event.status)).toEqual(steps.slice(1));
+    await db.delete(deployments).where(eq(deployments.id, id));
+    expect(await db.select().from(buildJobs).where(job)).toHaveLength(0);
+    expect(await db.select().from(deploymentEvents).where(eq(deploymentEvents.deploymentId, id))).toHaveLength(0);
+  }, 30000);
+
+  test('rejects invalid snapshots, statuses and timestamps', async () => {
+    const insert = (changes: Partial<typeof deployments.$inferInsert>) =>
+      db.insert(deployments).values({ ...deployment, ...changes }).execute();
+    await expect(insert({ commitSha: 'main' })).rejects.toMatchObject({ cause: { constraint: 'deployments_commit_sha' } });
+    await expect(insert({ status: 'building' })).rejects.toMatchObject({ cause: { constraint: 'deployments_started' } });
+    await expect(insert({ status: 'failed' })).rejects.toMatchObject({ cause: { constraint: 'deployments_finished' } });
+    await expect(insert({ status: 'canceled', finishedAt: new Date(0) }))
+      .rejects.toMatchObject({ cause: { constraint: 'deployments_time_order' } });
+    await expect(db.insert(deployments).values({ ...deployment, status: sql`'unknown'` }).execute())
+      .rejects.toMatchObject({ cause: { code: '22P02' } });
+    await db.insert(deployments).values([
+      { ...deployment, status: 'canceled', finishedAt: sql`now()` },
+      { ...deployment, status: 'failed', finishedAt: sql`now()`, failureReason: 'Source unavailable' },
+      { ...deployment, status: 'ready', startedAt: sql`now()`, finishedAt: sql`now()` },
+    ]);
+  }, 30000);
+});
