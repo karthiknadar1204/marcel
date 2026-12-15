@@ -1,8 +1,10 @@
 import type { Group, Vector3 } from "three"
-import { bridges, downtown, inside, regions } from "../../region"
+import { alpine, bridges, desert, downtown, inside, northwest, regions } from "../../region"
 import type { Obstacle } from "../../types"
 import { Wayfinding } from "../airport/signs"
 import type { Shapes } from "../shapes"
+import { resort, turbines } from "./alpine"
+import { canyon } from "./canyon"
 import { skyline } from "./downtown"
 import { viaduct } from "./roads"
 import { Site } from "./site"
@@ -10,8 +12,12 @@ import { Site } from "./site"
 export function districts(root: Group, shapes: Shapes, obstacles: Obstacle[]) {
   const signs = new Wayfinding(28)
   const sites = regions.map(area => new Site(area, signs, obstacles, shapes))
+  const rotors: Group[] = []
   for (const site of sites) {
     if (site.area === downtown) skyline(site)
+    if (site.area === alpine) resort(site)
+    if (site.area === desert) canyon(site)
+    if (site.area === northwest) rotors.push(...turbines(site))
     site.finish()
     root.add(site.root)
   }
@@ -23,7 +29,8 @@ export function districts(root: Group, shapes: Shapes, obstacles: Obstacle[]) {
   const boards = signs.finish()
   root.add(boards.mesh)
   return {
-    update(position: Vector3, radius: number) {
+    update(position: Vector3, radius: number, time: number) {
+      for (let i = 0; i < rotors.length; i++) rotors[i].rotation.z = time * 0.82 + i
       const { x, z } = position
       for (const site of sites) site.root.visible = inside(site.area, x, z, -radius)
       for (let i = 0; i < bridges.length; i++) links[i].visible = inside(bridges[i], x, z, -radius)
