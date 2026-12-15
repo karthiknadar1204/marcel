@@ -1,6 +1,7 @@
 import { and, eq, lte, or, sql } from 'drizzle-orm';
 import { leaseExpiry, ownsJob, type BuildLease } from './build-queue';
 import { db } from './config/db';
+import { clearPending } from './production';
 import { buildJobs, deployments, deploymentEvents, projects, user, type BuildArtifact } from './config/schema';
 
 export const buildStartMessage = 'Starting isolated build.';
@@ -62,6 +63,7 @@ export function finishExecution(lease: BuildLease, result: { artifact: BuildArti
     if (!updated) return false;
     await tx.update(deployments).set({ status, failureReason: reason, finishedAt: success ? null : sql`now()` })
       .where(eq(deployments.id, deploymentId));
+    if (!success) await clearPending(tx, deploymentId);
     await tx.insert(deploymentEvents).values({
       deploymentId, status, message: reason ?? 'Build succeeded. Output staged for publishing.',
     });

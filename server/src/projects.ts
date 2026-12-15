@@ -16,6 +16,8 @@ import { GitHubSource, installationSource, sourceError, type Revision } from './
 import { resolveRepository } from './github';
 import { encryptVariables, projectImport, projectSettings } from './project-settings';
 import { projectSourceDirectory } from './source-files';
+import { productionState, releaseHistory } from './production';
+import { changeRelease, releaseRequest } from './release-actions';
 
 export const projectRoutes = new Hono<{ Variables: { userId: string } }>();
 
@@ -81,12 +83,39 @@ projectRoutes.get('/:id', async c => {
     source: projects.source, updatedAt: projects.updatedAt,
   }).from(projects).where(owned(c.get('userId'), c.req.param('id')));
   if (!project) return c.json(missing, 404);
-  const [variables, deployments] = await Promise.all([
+  const [variables, deployments, production] = await Promise.all([
     db.select(variableFields).from(projectVariables)
       .where(eq(projectVariables.projectId, project.id)).orderBy(projectVariables.key, projectVariables.target),
-    recentDeployments(project.id),
+    recentDeployments(project.id, 5, 0),
+    productionState(project),
   ]);
-  return c.json({ ...project, variables, deployments });
+  return c.json({ ...project, variables, deployments, production });
+});
+
+projectRoutes.get('/:id/history', async c => {
+  const query = z.object({
+    page: z.coerce.number().int().min(1).max(100000).default(1),
+    view: z.enum(['deployments', 'releases']).default('deployments'),
+  }).safeParse(c.req.query());
+  if (!query.success) return c.json({ error: 'Invalid history page.' }, 400);
+  const [project] = await db.select({ id: projects.id, name: projects.name }).from(projects)
+    .where(owned(c.get('userId'), c.req.param('id')));
+  if (!project) return c.json(missing, 404);
+  const { page, view } = query.data;
+  const limit = 20;
+  const offset = (page - 1) * limit;
+  const [production, rows] = await Promise.all([
+    productionState(project),
+    view === 'releases' ? releaseHistory(project.id, offset, limit + 1) : recentDeployments(project.id, limit + 1, offset),
+  ]);
+  return c.json({ project, production, view, items: rows.slice(0, limit), hasMore: rows.length > limit });
+});
+
+projectRoutes.post('/:id/production', async c => {
+  const input = releaseRequest.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ error: 'Invalid production action.' }, 400);
+  const result = await changeRelease(c.get('userId'), c.req.param('id'), input.data);
+  return c.json(result, result.queued ? 202 : 200);
 });
 
 projectRoutes.post('/:id/deployments', async c => {

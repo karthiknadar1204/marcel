@@ -1,0 +1,74 @@
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { db } from './config/db';
+import { deployments, productionReleases, productionRoutes, projects, user } from './config/schema';
+import { previewUrl, productionHost } from './preview-host';
+
+export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Route = typeof productionRoutes.$inferSelect;
+type Project = Pick<typeof projects.$inferSelect, 'id' | 'name'>;
+type Action = typeof productionReleases.$inferInsert['action'];
+
+export async function lockRoute(tx: Transaction, project: Project) {
+  await tx.insert(productionRoutes).values({
+    projectId: project.id, host: productionHost(project.name, project.id),
+  }).onConflictDoNothing({ target: productionRoutes.projectId });
+  const [route] = await tx.select().from(productionRoutes).where(eq(productionRoutes.projectId, project.id)).for('update');
+  return route;
+}
+
+export function scheduleProduction(tx: Transaction, route: Route, deploymentId: string) {
+  return tx.update(productionRoutes).set({ pendingId: deploymentId, revision: route.revision + 1 })
+    .where(eq(productionRoutes.projectId, route.projectId));
+}
+
+export function clearPending(tx: Transaction, deploymentId: string) {
+  return tx.update(productionRoutes).set({ pendingId: null, revision: sql`${productionRoutes.revision} + 1` })
+    .where(eq(productionRoutes.pendingId, deploymentId));
+}
+
+export async function switchProduction(tx: Transaction, route: Route, action: Action, deploymentId: string, actorId: string) {
+  const { projectId, currentId: previousId } = route;
+  const autoAssign = action === 'rollback' ? false : action === 'resume' ? true : route.autoAssign;
+  const revision = route.revision + 1;
+  await tx.update(productionRoutes).set({
+    currentId: deploymentId, pendingId: action === 'resume' ? route.pendingId : null, autoAssign, revision,
+  }).where(eq(productionRoutes.projectId, projectId));
+  await tx.insert(productionReleases).values({ projectId, revision, action, actorId, previousId, deploymentId, autoAssign });
+}
+
+export async function assignPublished(tx: Transaction, projectId: string, deploymentId: string, promoted: boolean) {
+  const [route] = await tx.select().from(productionRoutes).where(and(
+    eq(productionRoutes.projectId, projectId), eq(productionRoutes.pendingId, deploymentId),
+  )).for('update');
+  if (!route) return;
+  const [project] = await tx.select({ userId: projects.userId }).from(projects).where(eq(projects.id, projectId));
+  await switchProduction(tx, route, promoted ? 'promote' : 'deploy', deploymentId, project.userId);
+}
+
+export async function productionState(project: Project) {
+  const [route] = await db.select({
+    host: productionRoutes.host, revision: productionRoutes.revision, autoAssign: productionRoutes.autoAssign,
+    pendingId: productionRoutes.pendingId,
+    current: { id: deployments.id, commitSha: deployments.commitSha, commitMessage: deployments.commitMessage, branch: deployments.branch },
+  }).from(productionRoutes).leftJoin(deployments, eq(deployments.id, productionRoutes.currentId))
+    .where(eq(productionRoutes.projectId, project.id));
+  return {
+    url: previewUrl(route?.host ?? productionHost(project.name, project.id)),
+    current: route?.current ?? null, autoAssign: route?.autoAssign ?? true,
+    revision: route?.revision ?? 0, pendingId: route?.pendingId ?? null,
+  };
+}
+
+export function releaseHistory(projectId: string, offset: number, limit: number) {
+  return db.select({
+    revision: productionReleases.revision, action: productionReleases.action,
+    actor: sql<string>`coalesce(${user.name}, 'Former member')`,
+    previousId: productionReleases.previousId, deploymentId: productionReleases.deploymentId,
+    createdAt: productionReleases.createdAt, autoAssign: productionReleases.autoAssign,
+    commitSha: deployments.commitSha, commitMessage: deployments.commitMessage,
+  }).from(productionReleases)
+    .innerJoin(deployments, eq(deployments.id, productionReleases.deploymentId))
+    .leftJoin(user, eq(user.id, productionReleases.actorId))
+    .where(eq(productionReleases.projectId, projectId))
+    .orderBy(desc(productionReleases.revision)).limit(limit).offset(offset);
+}

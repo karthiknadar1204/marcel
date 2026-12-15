@@ -3,6 +3,7 @@ import { leaseExpiry, ownsJob, type BuildLease } from './build-queue';
 import { db } from './config/db';
 import { buildJobs, deploymentEvents, deployments, projects } from './config/schema';
 import { previewHost } from './preview-host';
+import { assignPublished, clearPending } from './production';
 
 export function claimPublication(id: string | null) {
   return db.transaction(async tx => {
@@ -37,7 +38,9 @@ export function finishPublication(lease: BuildLease, error: string | null) {
   const { deploymentId } = lease;
   const status = error ? 'failed' : 'ready';
   return db.transaction(async tx => {
-    const [deployment] = await tx.select({ id: deployments.id }).from(deployments)
+    const [deployment] = await tx.select({
+      projectId: deployments.projectId, environment: deployments.environment, promotedFromId: deployments.promotedFromId,
+    }).from(deployments)
       .where(and(eq(deployments.id, deploymentId), eq(deployments.status, 'publishing'))).for('update');
     if (!deployment) return false;
     const [job] = await tx.update(buildJobs).set({
@@ -49,6 +52,10 @@ export function finishPublication(lease: BuildLease, error: string | null) {
       status, failureReason: error, finishedAt: sql`now()`,
     }).where(eq(deployments.id, deploymentId));
     await tx.insert(deploymentEvents).values({ deploymentId, status, message: error ?? 'Preview is ready.' });
+    if (deployment.environment === 'production') {
+      if (error) await clearPending(tx, deploymentId);
+      else await assignPublished(tx, deployment.projectId, deploymentId, !!deployment.promotedFromId);
+    }
     return true;
   });
 }

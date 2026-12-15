@@ -2,7 +2,8 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { db } from './config/db';
-import { buildJobs, deploymentEnvironment, deploymentEvents, deployments, projects, projectVariables } from './config/schema';
+import { buildJobs, deploymentEnvironment, deploymentEvents, deployments, productionReleases, projects, projectVariables } from './config/schema';
+import { lockRoute, productionState, scheduleProduction, type Transaction } from './production';
 import { sha } from './github-source';
 import { previewUrl } from './preview-host';
 
@@ -11,13 +12,24 @@ export const deploymentRequest = z.strictObject({
   environment: z.enum(deploymentEnvironment.enumValues),
   commitSha: sha,
   projectUpdatedAt: z.iso.datetime(),
-});
+  stageOnly: z.literal(true).optional(),
+}).refine(input => !input.stageOnly || input.environment === 'production');
 
 const summary = {
   id: deployments.id, status: deployments.status, environment: deployments.environment,
   branch: deployments.branch, commitSha: deployments.commitSha, commitMessage: deployments.commitMessage,
   createdAt: deployments.createdAt,
 };
+
+export async function enqueueBuild(tx: Transaction, input: typeof deployments.$inferInsert) {
+  const [deployment] = await tx.insert(deployments).values(input).returning(summary);
+  await tx.insert(deploymentEvents).values({ deploymentId: deployment.id, status: deployment.status });
+  const variables = await tx.select({ key: projectVariables.key, encryptedValue: projectVariables.encryptedValue })
+    .from(projectVariables).where(and(eq(projectVariables.projectId, input.projectId),
+      inArray(projectVariables.target, ['both', deployment.environment]))).orderBy(projectVariables.target);
+  await tx.insert(buildJobs).values({ deploymentId: deployment.id, variables });
+  return deployment;
+}
 
 export function queueDeployment(userId: string, projectId: string, input: z.infer<typeof deploymentRequest>) {
   return db.transaction(async tx => {
@@ -40,25 +52,24 @@ export function queueDeployment(userId: string, projectId: string, input: z.infe
     if (source.sha !== input.commitSha || project.updatedAt.toISOString() !== input.projectUpdatedAt) {
       throw new HTTPException(409, { message: 'Project settings changed. Reload and review them before deploying.' });
     }
-    const [deployment] = await tx.insert(deployments).values({
+    const deployment = await enqueueBuild(tx, {
       projectId, requestId, environment, trigger: 'manual', repository, repositoryId, githubInstallationId, root,
       branch: source.branch, commitSha: source.sha, commitMessage: source.message,
       commitAuthor: source.author, commitDate: source.date ? new Date(source.date) : null,
       framework: source.framework, packageManager: source.packageManager, installCommand: source.installCommand,
       buildCommand: source.buildCommand, outputDirectory: source.outputDirectory,
-    }).returning(summary);
-    await tx.insert(deploymentEvents).values({ deploymentId: deployment.id, status: deployment.status });
-    const variables = await tx.select({ key: projectVariables.key, encryptedValue: projectVariables.encryptedValue })
-      .from(projectVariables).where(and(eq(projectVariables.projectId, projectId),
-        inArray(projectVariables.target, ['both', environment]))).orderBy(projectVariables.target);
-    await tx.insert(buildJobs).values({ deploymentId: deployment.id, variables });
+    });
+    if (environment === 'production') {
+      const route = await lockRoute(tx, project);
+      if (route.autoAssign && !input.stageOnly) await scheduleProduction(tx, route, deployment.id);
+    }
     return { deployment, created: true };
   });
 }
 
-export function recentDeployments(projectId: string) {
+export function recentDeployments(projectId: string, limit: number, offset: number) {
   return db.select(summary).from(deployments).where(eq(deployments.projectId, projectId))
-    .orderBy(desc(deployments.createdAt), desc(deployments.id)).limit(5);
+    .orderBy(desc(deployments.createdAt), desc(deployments.id)).limit(limit).offset(offset);
 }
 
 export function latestForProject(limit: number) {
@@ -92,13 +103,18 @@ export async function getDeployment(userId: string, projectId: string, deploymen
     buildCommand: deployments.buildCommand, outputDirectory: deployments.outputDirectory,
     buildStartedAt: buildJobs.buildStartedAt, buildFinishedAt: buildJobs.buildFinishedAt,
     previewHost: deployments.previewHost, finishedAt: deployments.finishedAt,
+    promotedFromId: deployments.promotedFromId,
+    previouslyLive: sql<boolean>`exists (select 1 from ${productionReleases} where ${productionReleases.deploymentId} = ${deployments.id})`,
     outputBytes: sql<number | null>`(${buildJobs.artifact}->>'size')::integer`,
     sourcePrepared: sql<boolean>`coalesce(${buildJobs.status} = 'prepared', false)`, failureReason: deployments.failureReason,
   }).from(deployments).innerJoin(projects, eq(projects.id, deployments.projectId))
     .leftJoin(buildJobs, eq(buildJobs.deploymentId, deployments.id))
     .where(and(eq(projects.userId, userId), eq(projects.id, projectId), eq(deployments.id, deploymentId)));
   if (!deployment) return;
-  const buildLog = deployment.buildStartedAt ? await buildMessages(deploymentId) : '';
+  const [buildLog, production] = await Promise.all([
+    deployment.buildStartedAt ? buildMessages(deploymentId) : '',
+    productionState({ id: projectId, name: deployment.projectName }),
+  ]);
   const { previewHost, ...details } = deployment;
-  return { ...details, buildLog, previewUrl: details.status === 'ready' && previewHost ? previewUrl(previewHost) : null };
+  return { ...details, production, buildLog, previewUrl: details.status === 'ready' && previewHost ? previewUrl(previewHost) : null };
 }

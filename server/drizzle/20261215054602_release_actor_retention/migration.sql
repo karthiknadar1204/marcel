@@ -1,0 +1,2 @@
+ALTER TABLE "production_releases" ALTER COLUMN "actor_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "production_releases" DROP CONSTRAINT "production_releases_actor_id_users_id_fkey", ADD CONSTRAINT "production_releases_actor_id_users_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "users"("id") ON DELETE SET NULL;

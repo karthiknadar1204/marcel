@@ -1,8 +1,8 @@
 import { GetObjectCommand } from '@aws-sdk/client-s3';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { MiddlewareHandler } from 'hono';
 import { previewDb } from './config/db';
-import { buildJobs, deployments } from './config/schema';
+import { buildJobs, deployments, productionRoutes } from './config/schema';
 import { previewBucket, releasePrefix, storage } from './config/storage';
 import { previewOrigin } from './preview-host';
 import { assetType } from './release-files';
@@ -19,18 +19,23 @@ function assetPath(pathname: string) {
 export const servePreview: MiddlewareHandler = async (c, next) => {
   const url = new URL(c.req.url);
   if (!url.hostname.replace(/\.$/, '').endsWith('.' + previewOrigin.hostname)) return next();
-  if (!/^[a-z0-9-]{1,26}-[0-9a-f-]{36}\./.test(url.hostname)) return c.notFound();
+  const production = /^[a-z0-9-]{1,26}-p[0-9a-f]{32}\./.test(url.hostname);
+  if (!production && !/^[a-z0-9-]{1,26}-[0-9a-f-]{36}\./.test(url.hostname)) return c.notFound();
   if (!['GET', 'HEAD'].includes(c.req.method)) return c.text('Method not allowed', 405, { Allow: 'GET, HEAD' });
   const path = assetPath(url.pathname);
   const type = assetType(path);
   if (!type) return c.notFound();
   try {
-    const [release] = await previewDb.select({
-      id: deployments.id, status: deployments.status, token: buildJobs.leaseToken,
-    }).from(deployments).innerJoin(buildJobs, eq(buildJobs.deploymentId, deployments.id))
-      .where(eq(deployments.previewHost, url.host));
+    const [release] = production
+      ? await previewDb.select({ id: deployments.id, status: deployments.status }).from(productionRoutes)
+        .innerJoin(deployments, eq(productionRoutes.currentId, deployments.id))
+        .where(and(eq(productionRoutes.host, url.host), eq(deployments.environment, 'production')))
+      : await previewDb.select({
+        id: deployments.id, status: deployments.status, token: buildJobs.leaseToken,
+      }).from(deployments).innerJoin(buildJobs, eq(buildJobs.deploymentId, deployments.id))
+        .where(eq(deployments.previewHost, url.host));
     if (!release) return c.notFound();
-    const probing = release.status === 'publishing' && path === 'index.html' &&
+    const probing = 'token' in release && release.status === 'publishing' && path === 'index.html' &&
       release.token && release.token === c.req.header('X-Marcel-Probe');
     if (release.status !== 'ready' && !probing) return c.notFound();
 
@@ -42,7 +47,7 @@ export const servePreview: MiddlewareHandler = async (c, next) => {
       headers: {
         'Content-Type': type,
         'Content-Length': String(object.ContentLength),
-        'Cache-Control': probing ? 'no-store' : 'public, max-age=0, must-revalidate',
+        'Cache-Control': production || probing ? 'no-store' : 'public, max-age=0, must-revalidate',
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'no-referrer',
         'Cross-Origin-Opener-Policy': 'same-origin',

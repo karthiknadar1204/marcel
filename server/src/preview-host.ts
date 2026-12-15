@@ -8,3 +8,7 @@ export function previewHost(project: string, id: string) {
 export function previewUrl(host: string) {
   return previewOrigin.protocol + '//' + host;
 }
+
+export function productionHost(project: string, id: string) {
+  return previewHost(project, 'p' + id.replaceAll('-', ''));
+}

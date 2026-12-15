@@ -1,5 +1,6 @@
 import { and, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import { db } from './config/db';
+import { clearPending } from './production';
 import { buildJobs, deploymentEvents, deployments } from './config/schema';
 
 export const leaseSeconds = 60;
@@ -80,6 +81,7 @@ export function finishPreparation(lease: BuildLease, result: PreparationResult) 
     }).where(ownsJob(lease)).returning({ id: buildJobs.deploymentId });
     if (!job) return false;
     if (result.status === 'failed') {
+      await clearPending(tx, deploymentId);
       await tx.update(deployments).set({ status: 'failed', finishedAt: sql`now()`, failureReason: result.reason })
         .where(eq(deployments.id, deploymentId));
     }
