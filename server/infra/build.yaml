@@ -1,0 +1,156 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Parameters:
+  ImageDigest:
+    Type: String
+    AllowedPattern: '^$|^sha256:[a-f0-9]{64}$'
+    Default: ''
+Conditions:
+  HasImage: !Not [!Equals [!Ref ImageDigest, '']]
+Resources:
+  Registry:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Sub '${AWS::StackName}-builder'
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: { ScanOnPush: true }
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"Expire untagged images","selection":{"tagStatus":"untagged","countType":"sinceImagePushed","countUnit":"days","countNumber":7},"action":{"type":"expire"}}]}'
+  Staging:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      LifecycleConfiguration:
+        Rules:
+          - { Id: Inputs, Prefix: inputs/, Status: Enabled, ExpirationInDays: 1 }
+          - { Id: Outputs, Prefix: outputs/, Status: Enabled, ExpirationInDays: 7 }
+  Cluster:
+    Type: AWS::ECS::Cluster
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/marcel/${AWS::StackName}'
+      RetentionInDays: 7
+  Network:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.84.0.0/24
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+  Gateway:
+    Type: AWS::EC2::InternetGateway
+  Attachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Network
+      InternetGatewayId: !Ref Gateway
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Network
+  Internet:
+    Type: AWS::EC2::Route
+    DependsOn: Attachment
+    Properties:
+      RouteTableId: !Ref Routes
+      GatewayId: !Ref Gateway
+      DestinationCidrBlock: 0.0.0.0/0
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      CidrBlock: 10.84.0.0/24
+      VpcId: !Ref Network
+  Routing:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref Subnet
+      RouteTableId: !Ref Routes
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Outbound HTTPS for dependencies and private build storage
+      VpcId: !Ref Network
+      SecurityGroupEgress:
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0 }
+  Execution:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRole
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*'
+      Policies:
+        - PolicyName: PullBuilderAndSendLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: '*'
+              - Effect: Allow
+                Action: [ecr:BatchGetImage, ecr:GetDownloadUrlForLayer, ecr:BatchCheckLayerAvailability]
+                Resource: !GetAtt Registry.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${Logs}:log-stream:build/*'
+  Builder:
+    Type: AWS::ECS::TaskDefinition
+    Condition: HasImage
+    Properties:
+      Family: !Sub '${AWS::StackName}-builder'
+      Cpu: '1024'
+      Memory: '2048'
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      RuntimePlatform: { OperatingSystemFamily: LINUX, CpuArchitecture: ARM64 }
+      ExecutionRoleArn: !GetAtt Execution.Arn
+      Volumes: [{ Name: scratch }]
+      ContainerDefinitions:
+        - Name: builder
+          Image: !Sub '${Registry.RepositoryUri}@${ImageDigest}'
+          Essential: true
+          User: '1000:1000'
+          ReadonlyRootFilesystem: true
+          MountPoints:
+            - { SourceVolume: scratch, ContainerPath: /work, ReadOnly: false }
+          LinuxParameters:
+            Capabilities: { Drop: [ALL] }
+          Ulimits:
+            - { Name: nofile, SoftLimit: 4096, HardLimit: 4096 }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-region: !Ref AWS::Region
+              awslogs-group: !Ref Logs
+              awslogs-stream-prefix: build
+Outputs:
+  Repository:
+    Value: !GetAtt Registry.RepositoryUri
+  Bucket:
+    Value: !Ref Staging
+  Cluster:
+    Value: !Ref Cluster
+  Subnet:
+    Value: !Ref Subnet
+  SecurityGroup:
+    Value: !GetAtt SecurityGroup.GroupId
+  TaskDefinition:
+    Condition: HasImage
+    Value: !Ref Builder
+  LogGroup:
+    Value: !Ref Logs
