@@ -1,8 +1,8 @@
 import { and, eq, lte, or, sql } from 'drizzle-orm';
 import { leaseExpiry, ownsJob, type BuildLease } from './build-queue';
-import { db } from './config/db';
-import { clearPending } from './production';
-import { buildJobs, deployments, deploymentEvents, projects, user, type BuildArtifact } from './config/schema';
+import { db } from '../config/db';
+import { clearPending } from '../services/production';
+import { buildJobs, deployments, deploymentEvents, projects, user, type BuildArtifact } from '../models';
 
 export const buildStartMessage = 'Starting isolated build.';
 

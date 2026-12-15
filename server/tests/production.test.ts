@@ -3,12 +3,12 @@ import { betterAuth } from 'better-auth';
 import { testUtils } from 'better-auth/plugins';
 import { eq, sql } from 'drizzle-orm';
 import app from '../src/app';
-import { auth } from '../src/auth';
-import { claimExecution, finishExecution } from '../src/build-execution';
-import { claimBuildJob, finishPreparation } from '../src/build-queue';
+import { auth } from '../src/config/auth';
+import { claimExecution, finishExecution } from '../src/repositories/build-execution';
+import { claimBuildJob, finishPreparation } from '../src/repositories/build-queue';
 import { db } from '../src/config/db';
-import { buildJobs, deployments, projects, user } from '../src/config/schema';
-import { claimPublication, finishPublication } from '../src/publication-queue';
+import { buildJobs, deployments, projects, user } from '../src/models';
+import { claimPublication, finishPublication } from '../src/repositories/publication-queue';
 
 const branch = process.env.TEST_BRANCH;
 

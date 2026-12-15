@@ -5,11 +5,11 @@ import { testUtils } from 'better-auth/plugins';
 import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto';
 import { eq } from 'drizzle-orm';
 import app from '../src/app';
-import { auth } from '../src/auth';
+import { auth } from '../src/config/auth';
 import { db } from '../src/config/db';
-import { buildJobs, deployments, projects, projectVariables, user } from '../src/config/schema';
-import { previewBucket, storage } from '../src/config/storage';
-import { previewOrigin } from '../src/preview-host';
+import { buildJobs, deployments, projects, projectVariables, user } from '../src/models';
+import { previewBucket, storage } from '../src/integrations/aws/storage';
+import { previewOrigin } from '../src/config/preview';
 
 const branch = process.env.TEST_BRANCH;
 const live = test.skipIf(!branch || process.env.TEST_PRODUCTION !== '1');

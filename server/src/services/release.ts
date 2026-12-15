@@ -1,9 +1,9 @@
 import { and, eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { db } from './config/db';
-import { buildJobs, deployments, productionReleases, projects } from './config/schema';
-import { enqueueBuild } from './deployments';
+import { db } from '../config/db';
+import { buildJobs, deployments, productionReleases, projects } from '../models';
+import { enqueueBuild } from './deployment';
 import { lockRoute, scheduleProduction, switchProduction } from './production';
 
 const revision = z.int().nonnegative();

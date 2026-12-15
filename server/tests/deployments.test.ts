@@ -3,9 +3,9 @@ import { betterAuth } from 'better-auth';
 import { testUtils } from 'better-auth/plugins';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import app from '../src/app';
-import { auth } from '../src/auth';
+import { auth } from '../src/config/auth';
 import { db } from '../src/config/db';
-import { buildJobs, deploymentEvents, deployments, projects, user } from '../src/config/schema';
+import { buildJobs, deploymentEvents, deployments, projects, user } from '../src/models';
 
 const branch = process.env.TEST_BRANCH;
 

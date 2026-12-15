@@ -4,10 +4,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { releasePrefix, removeRelease, storage } from './config/storage';
-import { finishPublication, type Publication } from './publication-queue';
-import { previewOrigin, previewUrl } from './preview-host';
-import { extractRelease, PublicationError } from './release-files';
+import { releasePrefix, removeRelease, storage } from '../integrations/aws/storage';
+import { finishPublication, type Publication } from '../repositories/publication-queue';
+import { previewOrigin, previewUrl } from '../config/preview';
+import { extractRelease, PublicationError } from '../services/release-files';
 
 async function upload(bucket: string, key: string, type: string, file: string, signal: AbortSignal) {
   const body = await readFile(file, { signal });

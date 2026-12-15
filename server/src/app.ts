@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
-import { auth } from './auth';
+import { auth } from './config/auth';
 import { githubRoutes } from './github';
 import { projectRoutes } from './projects';
-import { servePreview } from './preview';
+import { servePreview } from './middleware/preview';
 import { sourceRoutes } from './source-routes';
 
 const app = new Hono();

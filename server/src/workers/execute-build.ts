@@ -1,10 +1,10 @@
 import { ConflictException, DescribeTasksCommand, ECSClient, RunTaskCommand, StopTaskCommand } from '@aws-sdk/client-ecs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { finishExecution, recordTask, type Execution } from './build-execution';
+import { finishExecution, recordTask, type Execution } from '../repositories/build-execution';
 import { followLogs } from './build-logs';
-import { buildObjects, removeTransfers, stageBuild, stagedArtifact } from './build-storage';
-import { awsConfig, type BuildStack } from './config/build-stack';
-import { removeCheckout } from './source-files';
+import { buildObjects, removeTransfers, stageBuild, stagedArtifact } from '../integrations/aws/build-storage';
+import { awsConfig, type BuildStack } from '../integrations/aws/build-stack';
+import { removeCheckout } from '../services/source-files';
 
 const ecs = new ECSClient(awsConfig);
 const timeout = 15 * 60_000;

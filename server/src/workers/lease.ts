@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { leaseSeconds, renewBuildLease, type BuildLease } from './build-queue';
+import { leaseSeconds, renewBuildLease, type BuildLease } from '../repositories/build-queue';
 
 async function heartbeat(job: BuildLease, controller: AbortController) {
   const { signal } = controller;

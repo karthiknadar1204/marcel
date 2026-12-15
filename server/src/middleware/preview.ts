@@ -1,11 +1,11 @@
 import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { and, eq } from 'drizzle-orm';
 import type { MiddlewareHandler } from 'hono';
-import { previewDb } from './config/db';
-import { buildJobs, deployments, productionRoutes } from './config/schema';
-import { previewBucket, releasePrefix, storage } from './config/storage';
-import { previewOrigin } from './preview-host';
-import { assetType } from './release-files';
+import { previewDb } from '../config/db';
+import { buildJobs, deployments, productionRoutes } from '../models';
+import { previewBucket, releasePrefix, storage } from '../integrations/aws/storage';
+import { previewOrigin } from '../config/preview';
+import { assetType } from '../services/release-files';
 
 function assetPath(pathname: string) {
   try {

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { packTar, type TarHeader } from 'modern-tar';
-import { prepareSource, removeAbandonedAttempts } from '../src/source-files';
+import { prepareSource, removeAbandonedAttempts } from '../src/services/source-files';
 
 const store = await mkdtemp(join(tmpdir(), 'marcel-files-'));
 const sha = 'a'.repeat(40);

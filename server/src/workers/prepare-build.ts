@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises';
-import { finishPreparation, type ClaimedBuild } from './build-queue';
-import { downloadArchive, GitHubError, githubRequest, installationToken, repositoryData } from './github-client';
-import { prepareSource, removeAbandonedAttempts, SourceError } from './source-files';
+import { finishPreparation, type ClaimedBuild } from '../repositories/build-queue';
+import { downloadArchive, GitHubError, githubRequest, installationToken, repositoryData } from '../integrations/github/client';
+import { prepareSource, removeAbandonedAttempts, SourceError } from '../services/source-files';
 
 async function download(job: ClaimedBuild, signal: AbortSignal) {
   const { repositoryId, githubInstallationId, commitSha } = job;

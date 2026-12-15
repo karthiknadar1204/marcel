@@ -1,8 +1,8 @@
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
-import { db } from './config/db';
-import * as schema from './config/schema';
+import { db } from './db';
+import * as schema from '../models/auth';
 
 function required(name: string) {
   const value = process.env[name];

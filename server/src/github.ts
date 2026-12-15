@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { auth, githubApp } from './auth';
-import type { GitHubAccount, Repository, RepositoryAccess } from './github-types';
-import { GitHubError, githubRequest, repositoryData } from './github-client';
+import { auth, githubApp } from './config/auth';
+import type { GitHubAccount, Repository, RepositoryAccess } from './types/github';
+import { GitHubError, githubRequest, repositoryData } from './integrations/github/client';
 
 const repositoryPage = z.array(repositoryData);
 

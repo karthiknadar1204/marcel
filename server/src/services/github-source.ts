@@ -1,8 +1,8 @@
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { githubApp } from './auth';
-import { selectAccount } from './github';
-import { downloadArchive, GitHubError, githubRequest, installationToken, repositoryData, sha } from './github-client';
+import { githubApp } from '../config/auth';
+import { selectAccount } from '../github';
+import { downloadArchive, GitHubError, githubRequest, installationToken, repositoryData, sha } from '../integrations/github/client';
 
 export { sha };
 export const branchName = z.string().min(1).max(255).refine(name =>

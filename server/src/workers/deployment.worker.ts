@@ -1,14 +1,14 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { claimBuildJob, leaseSeconds } from './build-queue';
-import { db } from './config/db';
-import { claimExecution } from './build-execution';
-import { loadBuildStack, type BuildStack } from './config/build-stack';
-import { executeBuild } from './fargate';
+import { claimBuildJob, leaseSeconds } from '../repositories/build-queue';
+import { db } from '../config/db';
+import { claimExecution } from '../repositories/build-execution';
+import { loadBuildStack, type BuildStack } from '../integrations/aws/build-stack';
+import { executeBuild } from './execute-build';
 import { withLease } from './lease';
 import { prepareBuild } from './prepare-build';
-import { claimPublication } from './publication-queue';
+import { claimPublication } from '../repositories/publication-queue';
 import { publish } from './publish';
-import { projectSourceDirectory } from './source-files';
+import { projectSourceDirectory } from '../services/source-files';
 
 const pollMs = 2000;
 const recoveryMs = leaseSeconds * 1000 / 3;

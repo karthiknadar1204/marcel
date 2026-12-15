@@ -1,7 +1,7 @@
 import { symmetricEncrypt } from 'better-auth/crypto';
 import { z } from 'zod';
-import { revision } from './github-source';
-import { variableTarget } from './config/schema';
+import { revision } from '../services/github-source';
+import { variableTarget } from '../models';
 
 export const directory = z.string().trim().min(1).max(1024)
   .refine(root => !root.startsWith('/') && !/[\\\x00-\x1f]/.test(root) && !root.split('/').includes('..'))

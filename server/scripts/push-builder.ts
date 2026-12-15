@@ -2,7 +2,7 @@ import { ECRClient, GetAuthorizationTokenCommand, DescribeImagesCommand } from '
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { awsConfig, stackOutputs } from '../src/config/build-stack';
+import { awsConfig, stackOutputs } from '../src/integrations/aws/build-stack';
 
 const stack = process.env.MARCEL_BUILD_STACK;
 if (!stack) throw new Error('Set MARCEL_BUILD_STACK.');

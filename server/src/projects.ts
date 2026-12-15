@@ -4,20 +4,20 @@ import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { rm } from 'node:fs/promises';
 import { z } from 'zod';
-import { auth } from './auth';
+import { auth } from './config/auth';
 import { db } from './config/db';
-import { deployments, projects, projectVariables } from './config/schema';
-import { removeRelease } from './config/storage';
+import { deployments, projects, projectVariables } from './models';
+import { removeRelease } from './integrations/aws/storage';
 import {
   deploymentRequest, getDeployment, latestForProject, queueDeployment, recentDeployments, workspaceDeployments,
-} from './deployments';
-import { inspectSource } from './framework';
-import { GitHubSource, installationSource, sourceError, type Revision } from './github-source';
+} from './services/deployment';
+import { inspectSource } from './services/framework';
+import { GitHubSource, installationSource, sourceError, type Revision } from './services/github-source';
 import { resolveRepository } from './github';
-import { encryptVariables, projectImport, projectSettings } from './project-settings';
-import { projectSourceDirectory } from './source-files';
-import { productionState, releaseHistory } from './production';
-import { changeRelease, releaseRequest } from './release-actions';
+import { encryptVariables, projectImport, projectSettings } from './validators/project';
+import { projectSourceDirectory } from './services/source-files';
+import { productionState, releaseHistory } from './services/production';
+import { changeRelease, releaseRequest } from './services/release';
 
 export const projectRoutes = new Hono<{ Variables: { userId: string } }>();
 

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
-import type { BuildArtifact } from './config/schema';
+import type { BuildArtifact } from '../models';
 
 export class PublicationError extends Error {}
 

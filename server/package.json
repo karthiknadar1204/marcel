@@ -2,7 +2,7 @@
   "name": "server",
   "scripts": {
     "dev": "bun run --hot src/index.ts",
-    "worker": "bun run src/worker.ts",
+    "worker": "bun run src/workers/deployment.worker.ts",
     "push-builder": "bun run scripts/push-builder.ts"
   },
   "dependencies": {

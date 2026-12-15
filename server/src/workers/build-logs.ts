@@ -1,11 +1,11 @@
 import { CloudWatchLogsClient, GetLogEventsCommand, ResourceNotFoundException } from '@aws-sdk/client-cloudwatch-logs';
-import { buildMessages } from './deployments';
+import { buildMessages } from '../services/deployment';
 import { stripVTControlCharacters } from 'node:util';
-import { buildStartMessage } from './build-execution';
-import { ownsJob, type BuildLease } from './build-queue';
-import { awsConfig } from './config/build-stack';
-import { db } from './config/db';
-import { buildJobs, deploymentEvents } from './config/schema';
+import { buildStartMessage } from '../repositories/build-execution';
+import { ownsJob, type BuildLease } from '../repositories/build-queue';
+import { awsConfig } from '../integrations/aws/build-stack';
+import { db } from '../config/db';
+import { buildJobs, deploymentEvents } from '../models';
 
 const logs = new CloudWatchLogsClient({ ...awsConfig, maxAttempts: 2 });
 const limit = 128 * 1024;

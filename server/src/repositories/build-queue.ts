@@ -1,7 +1,7 @@
 import { and, eq, gt, inArray, lte, sql } from 'drizzle-orm';
-import { db } from './config/db';
-import { clearPending } from './production';
-import { buildJobs, deploymentEvents, deployments } from './config/schema';
+import { db } from '../config/db';
+import { clearPending } from '../services/production';
+import { buildJobs, deploymentEvents, deployments } from '../models';
 
 export const leaseSeconds = 60;
 export const leaseExpiry = sql`now() + make_interval(secs => ${leaseSeconds})`;

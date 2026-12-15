@@ -1,13 +1,13 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { eq, sql } from 'drizzle-orm';
 import app from '../src/app';
-import { claimBuildJob, finishPreparation, renewBuildLease } from '../src/build-queue';
-import { claimExecution, finishExecution, recordTask } from '../src/build-execution';
+import { claimBuildJob, finishPreparation, renewBuildLease } from '../src/repositories/build-queue';
+import { claimExecution, finishExecution, recordTask } from '../src/repositories/build-execution';
 import { db } from '../src/config/db';
-import { buildJobs, deploymentEvents, deployments, projects, user } from '../src/config/schema';
-import { getDeployment, queueDeployment } from '../src/deployments';
-import { claimPublication, finishPublication } from '../src/publication-queue';
-import { previewUrl } from '../src/preview-host';
+import { buildJobs, deploymentEvents, deployments, projects, user } from '../src/models';
+import { getDeployment, queueDeployment } from '../src/services/deployment';
+import { claimPublication, finishPublication } from '../src/repositories/publication-queue';
+import { previewUrl } from '../src/config/preview';
 
 const branch = process.env.TEST_BRANCH;
 

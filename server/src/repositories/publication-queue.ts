@@ -1,9 +1,9 @@
 import { and, eq, isNotNull, lte, or, sql } from 'drizzle-orm';
 import { leaseExpiry, ownsJob, type BuildLease } from './build-queue';
-import { db } from './config/db';
-import { buildJobs, deploymentEvents, deployments, projects } from './config/schema';
-import { previewHost } from './preview-host';
-import { assignPublished, clearPending } from './production';
+import { db } from '../config/db';
+import { buildJobs, deploymentEvents, deployments, projects } from '../models';
+import { previewHost } from '../config/preview';
+import { assignPublished, clearPending } from '../services/production';
 
 export function claimPublication(id: string | null) {
   return db.transaction(async tx => {

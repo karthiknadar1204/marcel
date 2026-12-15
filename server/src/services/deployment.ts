@@ -1,11 +1,11 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { db } from './config/db';
-import { buildJobs, deploymentEnvironment, deploymentEvents, deployments, productionReleases, projects, projectVariables } from './config/schema';
+import { db } from '../config/db';
+import { buildJobs, deploymentEnvironment, deploymentEvents, deployments, productionReleases, projects, projectVariables } from '../models';
 import { lockRoute, productionState, scheduleProduction, type Transaction } from './production';
 import { sha } from './github-source';
-import { previewUrl } from './preview-host';
+import { previewUrl } from '../config/preview';
 
 export const deploymentRequest = z.strictObject({
   requestId: z.uuid(),

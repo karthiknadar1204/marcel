@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import app from '../src/app';
-import { extractRelease } from '../src/release-files';
-import { previewHost, previewUrl } from '../src/preview-host';
+import { extractRelease } from '../src/services/release-files';
+import { previewHost, previewUrl } from '../src/config/preview';
 
 const index = { name: 'index.html', size: 4 };
 

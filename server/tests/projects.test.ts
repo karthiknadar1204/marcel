@@ -7,10 +7,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import app from '../src/app';
-import { auth } from '../src/auth';
+import { auth } from '../src/config/auth';
 import { db } from '../src/config/db';
-import { account, buildJobs, deploymentEvents, projects, projectVariables, session } from '../src/config/schema';
-import { installationSource } from '../src/github-source';
+import { account, buildJobs, deploymentEvents, projects, projectVariables, session } from '../src/models';
+import { installationSource } from '../src/services/github-source';
 
 const endpoint = '/api/projects';
 

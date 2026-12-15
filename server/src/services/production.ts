@@ -1,7 +1,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { db } from './config/db';
-import { deployments, productionReleases, productionRoutes, projects, user } from './config/schema';
-import { previewUrl, productionHost } from './preview-host';
+import { db } from '../config/db';
+import { deployments, productionReleases, productionRoutes, projects, user } from '../models';
+import { previewUrl, productionHost } from '../config/preview';
 
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Route = typeof productionRoutes.$inferSelect;

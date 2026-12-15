@@ -4,9 +4,9 @@ import { symmetricDecrypt } from 'better-auth/crypto';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Execution } from './build-execution';
-import { storage } from './config/storage';
-import { projectSourceDirectory } from './source-files';
+import type { Execution } from '../../repositories/build-execution';
+import { storage } from './storage';
+import { projectSourceDirectory } from '../../services/source-files';
 
 export function buildObjects(bucket: string, job: Execution) {
   const path = job.deploymentId + '/' + job.attempts + '.tgz';
