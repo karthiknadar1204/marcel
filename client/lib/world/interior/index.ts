@@ -1,0 +1,40 @@
+import { Group, type Scene } from "three"
+import type { Studio, Obstacle, Furniture } from "../types"
+import { display } from "./display"
+import { floor } from "./floor"
+import { defaultFurniture, footprint } from "./furniture"
+import { furnishing } from "./objects"
+import { room } from "./room"
+
+export { defaultFurniture, furnitureOptions, footprint } from "./furniture"
+
+export function createInterior(scene: Scene, studio: Studio) {
+  const root = new Group()
+  root.name = studio.name
+  const shell = room(root, studio.color)
+  const boards = floor(root, studio.color)
+  const models = furnishing(root, studio.color)
+  const disposeDisplay = display(root, studio)
+  const obstacles: Obstacle[] = []
+  function layout(items: Furniture[]) {
+    models.arrange(items)
+    boards.draw(items)
+    obstacles.length = 0
+    for (const item of items) if (item.kind !== "rug") obstacles.push(footprint(item))
+  }
+  layout(studio.furniture ?? defaultFurniture)
+  scene.add(root)
+  return {
+    root,
+    obstacles,
+    layout,
+    update: shell.update,
+    dispose() {
+      scene.remove(root)
+      disposeDisplay()
+      models.dispose()
+      boards.dispose()
+      shell.dispose()
+    },
+  }
+}
