@@ -1,4 +1,4 @@
-import { Color, PerspectiveCamera, Scene, type Group } from "three";
+import { Color, PerspectiveCamera, Scene, type Group, type Raycaster } from "three";
 import { createInterior } from "./interior";
 import { clamp } from "./motion";
 import type { Furniture, Pose, Studio } from "./types";
@@ -36,6 +36,9 @@ export function studioRoom() {
     scene,
     lens,
     prepare,
+    targetsDisplay(ray: Raycaster) {
+      return !editing && !!inside && ray.intersectObject(inside.panel).length > 0;
+    },
     attach(player: Group, peers: Group) {
       scene.add(player, peers);
     },

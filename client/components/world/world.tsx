@@ -100,12 +100,13 @@ function Proximity({ w }: { w: WorldState }) {
         </a>
         {next && next !== studio && (
           <button
-            className="mw-icon"
+            className="mw-secondary mw-next"
             aria-label="Next project"
             title={"Next project · " + next.name}
             onClick={() => w.enter(next)}
           >
-            <IconArrowRight />
+            <span>Next</span>
+            <IconArrowRight size={16} />
           </button>
         )}
         {studio.mine && (

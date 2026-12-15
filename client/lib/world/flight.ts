@@ -48,7 +48,7 @@ export class Flight {
     if (!atField) this.altitude = Math.max(this.altitude, 26);
     const climb = clamp((this.altitude - p.y) * 1.7, -12, 14);
     p.y += climb * dt;
-    if (lift < 0 && atField && p.y < 0.4 && this.altitude === 0) {
+    if (atField && p.y < 0.4 && this.altitude === 0) {
       this.cruising = false;
       p.speed = p.y = p.pitch = p.roll = 0;
       p.yaw = plane ? (p.z > 0 ? Math.PI : 0) : -Math.PI / 2;

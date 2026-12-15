@@ -63,19 +63,21 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     ({ x, z, w, d }) =>
       new T.Box3(new T.Vector3(x - w / 2, 0, z - d / 2), new T.Vector3(x + w / 2, 5.8, z + d / 2)),
   );
-  function pick(x: number, y: number) {
-    if (motion.room) return;
+  const point = new T.Vector3();
+  const pointer = new T.Vector2();
+  function slotAt(x: number, y: number) {
     const rect = canvas.getBoundingClientRect();
     ray.setFromCamera(
-      new T.Vector2((2 * (x - rect.left)) / rect.width - 1, 1 - (2 * (y - rect.top)) / rect.height),
-      camera.lens,
+      pointer.set((2 * (x - rect.left)) / rect.width - 1, 1 - (2 * (y - rect.top)) / rect.height),
+      motion.room ? room.lens : camera.lens,
     );
-    const pin = pins.pick(ray);
-    if (pin !== undefined) {
-      events.pick(pin);
-      return;
+    if (motion.room) {
+      if (!room.targetsDisplay(ray)) return -1;
+      const studio = studios.find((s) => s.slug === motion.pose.room);
+      return studio ? studio.slot % lots.length : -1;
     }
-    const point = new T.Vector3();
+    const pin = pins.pick(ray);
+    if (pin !== undefined) return pin;
     let min = ["glide", "plane", "helicopter"].includes(motion.pose.mode) ? 150 : 55,
       id = -1;
     for (const [i, box] of boxes.entries()) {
@@ -86,9 +88,21 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
         min = dist;
       }
     }
-    if (id >= 0) events.pick(id);
+    return id;
+  }
+  function pick(x: number, y: number) {
+    const slot = slotAt(x, y);
+    if (slot >= 0) events.pick(slot);
   }
   const controls = new Controls(canvas, motion, pick, abort.signal);
+  canvas.addEventListener(
+    "pointermove",
+    (event) => {
+      if (event.pointerType !== "mouse" || event.buttons || controls.paused) return;
+      canvas.toggleAttribute("data-interactive", slotAt(event.clientX, event.clientY) >= 0);
+    },
+    { signal: abort.signal },
+  );
 
   sky.setNight(initial.night);
   let collected = initial.collected;

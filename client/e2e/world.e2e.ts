@@ -216,3 +216,21 @@ test("the stunt park launches the player and surf tricks persist across refresh"
   await button(page, "Play").click();
   await expect(page.locator(".mw-body")).toContainText("Best trick");
 });
+
+test("a city pin and the display inside its studio both open the project", async ({ page }) => {
+  await page.setViewportSize({ width: 1390, height: 835 });
+  await page.goto("/world");
+  await ready(page);
+  const canvas = page.locator(".mw-scene");
+  const pin = { x: 414, y: 166 };
+  await canvas.hover({ position: pin });
+  await expect(canvas).toHaveCSS("cursor", "pointer");
+  await canvas.click({ position: pin });
+  const project = await page.locator(".mw-sign").innerText();
+  await button(page, "Go to studio").click();
+  await expect(button(page, "Enter studio")).toBeVisible();
+  await page.keyboard.press("e");
+  await expect(button(page, "Leave studio")).toBeVisible();
+  await canvas.click({ position: { x: 695, y: 216 } });
+  await expect(page.locator(".mw-sign")).toHaveText(project);
+});

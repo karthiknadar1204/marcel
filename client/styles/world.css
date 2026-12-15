@@ -16,6 +16,7 @@
 .mw button { transition:background-color .15s,box-shadow .15s,transform .16s; }
 .mw button:active:not(:disabled) { transform:scale(.97); }
 .mw-scene { position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none;cursor:grab; }
+.mw-scene[data-interactive] {cursor:pointer;}
 .mw-scene:active {cursor:grabbing;}
 .mw-glass,.mw-panel {
   background:rgba(255,255,253,.94); border:1px solid #fff;
@@ -151,13 +152,13 @@
 
 .mw-near .mw-row span { overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }
 .mw-near button.mw-primary,.mw-near button.mw-secondary { min-height:34px;padding:0 12px;font-size:13px; }
-.mw-near.mw-indoor {width:min(500px,95%);gap:6px;padding-right:12px;}
+.mw-near.mw-indoor {width:min(530px,95%);gap:6px;padding-right:12px;}
 .mw-near.mw-airport {gap:5px;width:min(365px,96%);padding-right:10px;}
 .mw-indoor a.mw-primary {min-height:36px;padding:0 13px;font-size:13px;gap:4px;}
 @media(max-width:520px){
   .mw-indoor a.mw-primary {padding:0 10px;}
-  .mw-indoor .mw-icon {padding:0;width:36px;min-width:36px;}
-  .mw-indoor:has(.mw-secondary + .mw-secondary) a span {display:none;}
+  .mw-near.mw-indoor button.mw-next {padding:0;width:36px;min-width:36px;}
+  .mw-indoor .mw-next span,.mw-indoor:has(.mw-next + .mw-secondary + .mw-secondary) a span {display:none;}
   .mw-near.mw-indoor .mw-row .mw-tile {display:none;}
   .mw-near.mw-indoor .mw-row,.mw-near.mw-airport .mw-row {padding:3px 5px;white-space:normal;}
   .mw-near.mw-airport .mw-row span {white-space:normal;}

@@ -14,7 +14,7 @@ export function createInterior(scene: Scene, studio: Studio) {
   const shell = room(root, studio.color)
   const boards = floor(root, studio.color)
   const models = furnishing(root, studio.color)
-  const disposeDisplay = display(root, studio)
+  const project = display(root, studio)
   const obstacles: Obstacle[] = []
   function layout(items: Furniture[]) {
     models.arrange(items)
@@ -27,11 +27,12 @@ export function createInterior(scene: Scene, studio: Studio) {
   return {
     root,
     obstacles,
+    panel: project.panel,
     layout,
     update: shell.update,
     dispose() {
       scene.remove(root)
-      disposeDisplay()
+      project.dispose()
       models.dispose()
       boards.dispose()
       shell.dispose()

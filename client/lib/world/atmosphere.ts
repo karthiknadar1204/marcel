@@ -45,7 +45,7 @@ export function atmosphere(scene: T.Scene) {
     for (let j = 0; j < 4; j++) {
       const scale = 4 + Math.sin(i + 3 * j) * 2;
       matrix.makeScale(1.7 * scale, scale * 0.68, scale);
-      matrix.setPosition(129 * Math.cos(a) + j * 5, 20 + (i % 4) * 9 + Math.sin(j * 4 + i) * 2, 129 * Math.sin(a));
+      matrix.setPosition(129 * Math.cos(a) + j * 5, 84 + (i % 4) * 5 + Math.sin(j * 4 + i) * 2, 129 * Math.sin(a));
       clouds.setMatrixAt(i * 4 + j, matrix);
     }
   }
@@ -72,6 +72,9 @@ export function atmosphere(scene: T.Scene) {
   return {
     setNight,
     update(position: T.Vector3, time: number) {
+      const aerial = T.MathUtils.smoothstep(position.y, 9, 34);
+      haze.near = 48 + aerial * 60;
+      haze.far = 185 + aerial * 90;
       dome.position.copy(position);
       clouds.rotation.y = time * 0.002;
     },

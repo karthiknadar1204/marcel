@@ -64,10 +64,13 @@ export function display(root: Group, studio: Studio) {
     }
     image.src = studio.banner
   }
-  return () => {
-    image.onload = null
-    panel.geometry.dispose()
-    panel.material.dispose()
-    map.dispose()
+  return {
+    panel,
+    dispose() {
+      image.onload = null
+      panel.geometry.dispose()
+      panel.material.dispose()
+      map.dispose()
+    },
   }
 }
