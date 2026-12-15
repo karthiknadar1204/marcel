@@ -47,16 +47,27 @@ export const profile = z.strictObject({
   name: text(24), color, hair: color, skin: color, style: text(32), photo: image,
 });
 
-export const pose = z.strictObject({
+const position = z.strictObject({
   x: z.number().min(-105).max(105),
-  y: z.number().min(-1).max(5),
   z: z.number().min(-105).max(105),
   yaw: z.number().min(-1e6).max(1e6),
-  speed: z.number().min(-10).max(30),
-  mode: z.enum(['walk', 'skate', 'car', 'boat']),
   emote: z.enum(['', 'wave', 'dance', 'sit', 'cheer']),
-  district, room: room.optional(),
-}).refine(position => !position.room || indoors.safeParse(position).success);
+  district,
+});
+export const pose = z.discriminatedUnion('mode', [
+  position.extend({
+    mode: z.enum(['walk', 'skate', 'car', 'boat']),
+    y: z.number().min(-1).max(5),
+    speed: z.number().min(-10).max(30),
+    room: room.optional(),
+  }).refine(p => !p.room || indoors.safeParse(p).success),
+  position.extend({
+    mode: z.literal('glide'),
+    y: z.number().min(0).max(42),
+    speed: z.number().min(0).max(28),
+    room: z.literal('').optional(),
+  }),
+]);
 
 const progress = z.strictObject({
   collected: z.array(z.int().nonnegative()).max(4096),
@@ -69,7 +80,7 @@ const playerState = z.strictObject({
 });
 export const playerUpdate = z.union([
   playerState.extend({ userId: text(128), savedAt: z.int().positive() }),
-  playerState.partial().refine(update => Object.keys(update).length > 0),
+  playerState.partial().extend({ userId: text(128) }).refine(update => Object.keys(update).length > 1),
 ]);
 
 export const studioDesign = z.strictObject({

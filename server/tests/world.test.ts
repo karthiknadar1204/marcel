@@ -52,6 +52,20 @@ test('external projects require public HTTPS links, and avatar and banner upload
   expect(studioCreate.safeParse({ ...style, url: 'https://example.com', banner: 'data:image/svg+xml;base64,AAAA' }).success).toBeFalse();
 });
 
+test('gliding has separate height and speed limits, and requires an outdoor position', () => {
+  const airborne = { ...position, mode: 'glide', y: 42, speed: 28 } as const;
+  expect(pose.parse(airborne)).toEqual(airborne);
+  expect(pose.safeParse({ ...airborne, room: '', y: 0, speed: 0 }).success).toBeTrue();
+  for (const change of [{ y: -0.01 }, { y: 42.01 }, { speed: -0.01 }, { speed: 28.01 }, { room: 'studio', x: 0, y: 1 }]) {
+    expect(pose.safeParse({ ...airborne, ...change }).success).toBeFalse();
+  }
+  for (const mode of ['walk', 'skate', 'car', 'boat']) {
+    expect(pose.safeParse({ ...position, mode, y: -1, speed: -10 }).success).toBeTrue();
+    expect(pose.safeParse({ ...position, mode, y: 5, speed: 30 }).success).toBeTrue();
+    expect(pose.safeParse({ ...airborne, mode }).success).toBeFalse();
+  }
+});
+
 test('studio interiors enforce allowed furniture, floor bounds and room slugs', () => {
   const full = { furniture: [...layout, ...layout, ...layout] };
   expect(studioPatch.parse(full)).toEqual(full);
@@ -106,9 +120,9 @@ test.skipIf(!process.env.TEST_BRANCH)('sign-in persists player state and studio 
     expect(banner.headers.get('Content-Type')).toBe('image/png');
     expect(Buffer.from(await banner.arrayBuffer()).toString('base64')).toBe(png.split(',')[1]);
     const base = '/studios/' + saved.slug;
-    expect((await owner.send('PUT', '/me', { profile: avatar, pose: position, saved: [saved.slug], progress })).status).toBe(200);
+    expect((await owner.send('PUT', '/me', { userId: owner.id, profile: avatar, pose: position, saved: [saved.slug], progress })).status).toBe(200);
     const updated = { ...position, x: 1, mode: 'car' };
-    expect((await owner.send('PUT', '/me', { pose: updated })).status).toBe(200);
+    expect((await owner.send('PUT', '/me', { userId: owner.id, pose: updated })).status).toBe(200);
     expect((await owner.get()).me).toMatchObject({
       id: owner.id, workspaceSlug: owner.workspaceSlug, profile: avatar, pose: updated, saved: [saved.slug], progress,
     });
@@ -161,6 +175,24 @@ test.skipIf(!process.env.TEST_BRANCH)('sign-in persists player state and studio 
   }
 }, 90000);
 
+test.skipIf(!process.env.TEST_BRANCH)('glide state survives a reload and stale tabs cannot save to another account', async () => {
+  const { makeActor, cleanup } = await actors();
+  try {
+    const [player, other] = await Promise.all([makeActor(), makeActor()]);
+    const airborne = { ...position, mode: 'glide', y: 32.25, speed: 18.1 };
+    const full = { userId: player.id, savedAt: Date.now(), profile: avatar, pose: airborne, saved: [], progress };
+    expect((await player.send('PUT', '/me', full)).status).toBe(200);
+    expect((await other.send('PUT', '/me', { userId: other.id, pose: position })).status).toBe(200);
+    expect((await other.send('PUT', '/me', full)).status).toBe(403);
+    expect((await other.send('PUT', '/me', { userId: player.id, pose: airborne })).status).toBe(403);
+    expect((await other.send('PUT', '/me', { pose: airborne })).status).toBe(400);
+    expect((await other.get()).me.pose).toEqual(position);
+    expect((await player.get()).me.pose).toEqual(airborne);
+  } finally {
+    await cleanup();
+  }
+}, 60000);
+
 test.skipIf(!process.env.TEST_BRANCH)('studio layout and indoor player position survive a reload, and only owners can edit', async () => {
   const { makeActor, cleanup } = await actors();
   try {
@@ -173,7 +205,7 @@ test.skipIf(!process.env.TEST_BRANCH)('studio layout and indoor player position 
     const base = '/studios/' + studio.slug;
     const inside = { ...position, x: 1.5, room: studio.slug };
     expect((await visitor.send('PATCH', base, { furniture: [] })).status).toBe(404);
-    expect((await visitor.send('PUT', '/me', { pose: inside })).status).toBe(200);
+    expect((await visitor.send('PUT', '/me', { userId: visitor.id, pose: inside })).status).toBe(200);
     expect((await owner.send('PATCH', base, { furniture: [{ ...layout[0], turn: 5 }] })).status).toBe(400);
     const furniture = layout.slice(1);
     const rearranged = await owner.send('PATCH', base, { furniture });

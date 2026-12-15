@@ -52,7 +52,7 @@ export async function getPlayer(userId: string) {
 }
 
 export async function savePlayer(userId: string, state: Partial<PlayerState>, updatedAt: Date) {
-  const [saved] = await previewDb.insert(worldPlayers).values({ userId, ...state, updatedAt })
+  const [saved] = await previewDb.insert(worldPlayers).values({ ...state, userId, updatedAt })
     .onConflictDoUpdate({
       target: worldPlayers.userId,
       set: { ...state, updatedAt },

@@ -41,10 +41,11 @@ async function player(headers: Headers) {
 }
 
 export async function savePlayer(currentUserId: string, update: PlayerUpdate) {
-  const now = Date.now();
-  if (!('userId' in update)) return repo.savePlayer(currentUserId, update, new Date(now));
-  const { userId, savedAt, ...state } = update;
+  const { userId, ...payload } = update;
   if (userId !== currentUserId) throw new ServiceError(403, 'Your account changed. Reopen the world to continue.');
+  if (!('savedAt' in payload)) return repo.savePlayer(currentUserId, payload, new Date());
+  const { savedAt, ...state } = payload;
+  const now = Date.now();
   const timestamp = savedAt > now + 5000 ? now : savedAt;
   return repo.savePlayer(currentUserId, state, new Date(timestamp));
 }
