@@ -3,7 +3,6 @@ import { createReadStream, createWriteStream } from 'node:fs';
 import { lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { createHash } from 'node:crypto';
 
 const deadline = AbortSignal.timeout(10 * 60_000);
 const workspace = '/work';
@@ -113,11 +112,9 @@ async function build() {
   if (size > outputLimit) throw new Error();
   if (output) {
     phase = 'upload';
-    const digest = createHash('sha256');
-    for await (const chunk of createReadStream('output.tgz')) digest.update(chunk);
     const response = await fetch(output, {
       method: 'PUT', body: createReadStream('output.tgz'), duplex: 'half', redirect: 'error', signal: deadline,
-      headers: { 'content-length': String(size), 'if-none-match': '*', 'x-amz-checksum-sha256': digest.digest('base64') },
+      headers: { 'content-length': String(size), 'if-none-match': '*' },
     });
     if (!response.ok) throw new Error();
   }
