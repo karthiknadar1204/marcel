@@ -336,3 +336,30 @@ test("regional map destinations and the last location survive fast travel and re
   await ready(page);
   await expect(page.locator(".mw-location")).toContainText("Downtown");
 });
+
+test("the studio editor keeps the save button accessible on phones in both orientations", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/world");
+  await ready(page);
+  await button(page, "Add project").click();
+  await page.getByLabel("Project link").fill("https://example.org/gallery");
+  await page.getByLabel("Studio name").fill("The Gallery");
+  await button(page, "Preview in world").click();
+  await button(page, "Enter studio").click();
+  await button(page, "Decorate").click();
+  await button(page, "Layouts").click();
+  await button(page, "Gallery").click();
+  const save = button(page, "Save layout");
+  for (const [width, height] of [
+    [320, 720],
+    [568, 320],
+    [844, 390],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await expect(button(page, "Close without saving")).toBeInViewport({ ratio: 1 });
+  }
+  await save.click();
+  await expect(button(page, "Leave studio")).toBeVisible();
+});

@@ -138,8 +138,8 @@ export function studioRoom(city: Scene) {
       inside?.layout(items);
     },
     update(t: number, dt: number, p: Pose, width: number, height: number, zoom: number) {
-      const compact = width <= 680;
-      const w = editing && !compact ? Math.max(width - 390, 240) : width;
+      const compact = width <= 680 && (height > 540 || height >= width);
+      const w = editing && !compact ? width - Math.min(390, width * 0.52) : width;
       const h = editing && compact ? height * 0.45 : height;
       if (editing) {
         const distance = Math.max(20.8, (22 * h) / w) * clamp(zoom, 0.68, 1.6);
