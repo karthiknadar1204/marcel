@@ -1,10 +1,12 @@
 import { ConflictException, DescribeTasksCommand, ECSClient, RunTaskCommand, StopTaskCommand } from '@aws-sdk/client-ecs';
+import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { finishExecution, recordTask, type Execution } from '../repositories/build-execution';
+import { archiveBuildInput } from './build-input';
 import { followLogs } from './build-logs';
 import { buildObjects, removeTransfers, stageBuild, stagedArtifact } from '../integrations/aws/build-storage';
 import { awsConfig, type BuildStack } from '../integrations/aws/build-stack';
-import { removeCheckout } from '../services/source-files';
+import { projectSourceDirectory, removeCheckout } from '../services/source-files';
 
 const ecs = new ECSClient(awsConfig);
 const timeout = 15 * 60_000;
@@ -18,7 +20,9 @@ const errors: Record<number, string> = {
 };
 
 async function launch(job: Execution, stack: BuildStack, signal: AbortSignal) {
-  const environment = await stageBuild(job, buildObjects(stack.Bucket, job), signal);
+  const directory = join(projectSourceDirectory(job.projectId), job.deploymentId);
+  const archive = await archiveBuildInput(job, directory, process.env.PROJECT_ENCRYPTION_KEY!);
+  const environment = await stageBuild(archive, buildObjects(stack.Bucket, job), signal);
   const command = new RunTaskCommand({
     cluster: stack.Cluster, taskDefinition: stack.TaskDefinition, launchType: 'FARGATE',
     clientToken: job.deploymentId + '-' + job.attempts, startedBy: job.deploymentId, count: 1,

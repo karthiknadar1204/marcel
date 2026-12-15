@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
+import { symmetricEncrypt } from 'better-auth/crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { archiveBuildInput } from '../src/workers/build-input';
 
 const image = process.env.TEST_BUILDER_IMAGE;
 const docker = test.skipIf(!image);
@@ -25,11 +27,13 @@ async function execute(script: string, code: number) {
     await mkdir(work);
     await writeFile(join(root, 'package.json'), JSON.stringify({ scripts: { build: 'node build.cjs' } }));
     await writeFile(join(root, 'build.cjs'), script);
-    await writeFile(join(dir, 'build.json'), JSON.stringify({
-      attempt: 1, root: 'site', variables: { TEST_VALUE: 'only-this-build' },
+    const key = crypto.randomUUID();
+    const encryptedValue = await symmetricEncrypt({ key, data: 'only-this-build' });
+    const archive = await archiveBuildInput({
+      attempts: 1, root: 'site', variables: [{ key: 'TEST_VALUE', encryptedValue }],
       installCommand: 'npm install', buildCommand: 'npm run build', outputDirectory: 'dist',
-    }));
-    await Bun.$`COPYFILE_DISABLE=1 tar -czf ${work}/input.tgz -C ${dir} 1 build.json`.quiet();
+    }, dir, key);
+    await writeFile(join(work, 'input.tgz'), archive);
     const result = await Bun.$`docker run --rm --network none --read-only --cap-drop ALL --memory=512m --cpus=1 -v ${work}:/work ${image!}`.quiet().nothrow();
     expect(result.exitCode).toBe(code);
     expect(result.text()).not.toContain('only-this-build');

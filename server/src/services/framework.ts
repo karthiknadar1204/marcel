@@ -1,5 +1,6 @@
 import { ServiceError } from '../errors/service-error';
 import { z } from 'zod';
+import type { ProjectRevision } from '../types/project';
 import { sha, type Revision } from '../validators/source';
 import type { GitHubSource } from './github-source';
 
@@ -88,7 +89,7 @@ async function folder(source: GitHubSource, tree: Tree): Promise<Folder> {
   }
 }
 
-export async function inspectSource(source: GitHubSource, root: string, selected: Revision) {
+export async function inspectSource(source: GitHubSource, root: string, selected: Revision): Promise<ProjectRevision> {
   const { tree, ...commit } = await source.commit(selected.branch, selected.sha);
   let treeId = tree;
   const segments = root === './' ? [] : root.split('/');
@@ -107,5 +108,3 @@ export async function inspectSource(source: GitHubSource, root: string, selected
   const build = detectBuild(await Promise.all(trees.map(items => folder(source, items))));
   return { branch: selected.branch, ...commit, ...build };
 }
-
-export type ProjectRevision = Awaited<ReturnType<typeof inspectSource>>;

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, jsonb, pgEnum, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import type { ProjectRevision } from '../services/framework';
+import type { ProjectRevision } from '../types/project';
 import { user } from './auth';
 import { createdAt, updatedAt } from './columns';
 
