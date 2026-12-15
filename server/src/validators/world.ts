@@ -1,0 +1,80 @@
+import { imageSize } from 'image-size';
+import { parse } from 'tldts';
+import { z } from 'zod';
+
+export const districtCount = 100;
+export const districtSize = 32;
+export const district = z.int().min(0).lt(districtCount);
+const color = z.string().regex(/^#[\da-f]{6}$/i);
+const text = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\p{Cc}\p{Cf}]+$/u);
+export const slug = z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+
+const image = z.string().max(48 * 1024).refine(value => {
+  if (!value) return true;
+  const file = /^data:image\/(jpeg|png);base64,([a-zA-Z0-9+/]+={0,2})$/.exec(value);
+  if (!file) return false;
+  try {
+    const bytes = Buffer.from(file[2], 'base64');
+    const { width, height, type } = imageSize(bytes);
+    return (type === 'jpg' ? 'jpeg' : type) === file[1] &&
+      width > 0 && width <= 1024 && height > 0 && height <= 1024;
+  } catch {
+    return false;
+  }
+});
+
+const externalUrl = z.string().trim().max(1024).transform((value, ctx) => {
+  const url = URL.parse(value);
+  const host = url?.hostname.replace(/\.$/, '');
+  if (!url || !host || !z.hostname().max(244).safeParse(host).success ||
+      url.protocol !== 'https:' || url.port || url.username || url.password || url.hash || url.search ||
+      !parse(host).isIcann || !parse(host).domain || host.endsWith('.cloudfront.net') || host.endsWith('.on.aws')) {
+    ctx.addIssue({ code: 'custom', message: 'Enter a public HTTPS URL without credentials, a port, query or fragment.' });
+    return z.NEVER;
+  }
+  return 'https://' + host + url.pathname.replace(/\/+$/, '');
+});
+
+export const profile = z.strictObject({
+  name: text(24), color, hair: color, skin: color, style: text(32), photo: image,
+});
+
+export const pose = z.strictObject({
+  x: z.number().min(-105).max(105),
+  y: z.number().min(-1).max(5),
+  z: z.number().min(-105).max(105),
+  yaw: z.number().min(-1e6).max(1e6),
+  speed: z.number().min(-10).max(30),
+  mode: z.enum(['walk', 'skate', 'car', 'boat']),
+  emote: z.enum(['', 'wave', 'dance', 'sit', 'cheer']),
+  district,
+});
+
+export const playerUpdate = z.strictObject({
+  profile, pose, saved: z.array(slug).max(512).transform(values => Array.from(new Set(values))),
+}).partial().refine(update => Object.keys(update).length > 0);
+
+export const studioDesign = z.strictObject({
+  name: text(60), description: z.union([z.literal(''), text(200)]), category: text(32), color,
+  banner: image.optional(),
+});
+export const studioCreate = z.union([
+  studioDesign.extend({ projectId: z.uuid() }),
+  studioDesign.extend({ url: externalUrl }),
+]);
+export const studioEvent = z.strictObject({ kind: z.enum(['visit', 'click', 'report']), visitor: z.uuid() });
+
+export const worldMessage = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('join'), profile, pose }),
+  z.strictObject({ type: z.literal('move'), pose }),
+  z.strictObject({ type: z.literal('chat'), text: text(200) }),
+  z.strictObject({ type: z.literal('ping') }),
+]);
+
+export type PlayerPose = z.infer<typeof pose>;
+export type PlayerProfile = z.infer<typeof profile>;
+export type PlayerUpdate = z.infer<typeof playerUpdate>;
+export type StudioCreate = z.infer<typeof studioCreate>;
+export type StudioDesign = z.infer<typeof studioDesign>;
+export type StudioEvent = z.infer<typeof studioEvent>;
+export type WorldMessage = z.infer<typeof worldMessage>;
