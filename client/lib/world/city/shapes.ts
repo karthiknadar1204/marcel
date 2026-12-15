@@ -1,0 +1,106 @@
+import {
+  BoxGeometry, Color, CylinderGeometry, DodecahedronGeometry, Group, IcosahedronGeometry,
+  InstancedMesh, Matrix4, MeshLambertMaterial, Object3D, Quaternion, Vector3,
+} from "three"
+
+type Form = "box" | "post" | "rock" | "leaf" | "cone" | "taper"
+type Instance = { matrix: Matrix4; color: Color }
+type Palette = Map<Form, Instance[]>
+type Point = [number, number, number]
+
+const up = new Vector3(0, 1, 0)
+
+export class Shapes {
+  private readonly forms = {
+    box: new BoxGeometry(),
+    post: new CylinderGeometry(0.5, 0.5, 1, 10),
+    taper: new CylinderGeometry(0.31, 0.5, 1, 8),
+    cone: new CylinderGeometry(0, 0.5, 1, 8),
+    rock: new DodecahedronGeometry(0.5),
+    leaf: new IcosahedronGeometry(0.5),
+  }
+  private readonly paint = new MeshLambertMaterial({ flatShading: true })
+  private readonly instances = new Set<InstancedMesh>()
+
+  bake(group: Group, instances: Palette) {
+    for (const [form, parts] of instances) {
+      const mesh = new InstancedMesh(this.forms[form], this.paint, parts.length)
+      for (const [i, { matrix, color }] of parts.entries()) {
+        mesh.setMatrixAt(i, matrix)
+        mesh.setColorAt(i, color)
+      }
+      mesh.computeBoundingSphere()
+      this.instances.add(mesh)
+      group.add(mesh)
+    }
+  }
+
+  dispose() {
+    for (const mesh of this.instances) mesh.dispose()
+    this.instances.clear()
+    for (const geometry of Object.values(this.forms)) geometry.dispose()
+    this.paint.dispose()
+  }
+}
+
+export class Batch {
+  private readonly mold = new Object3D()
+  private readonly basis = new Matrix4()
+  private readonly parts: Palette
+
+  constructor() {
+    this.parts = new Map()
+  }
+
+  place(x: number, y: number, z: number, yaw: number) {
+    this.basis.makeRotationY(yaw).setPosition(x, y, z)
+  }
+
+  private add(form: Form, color: string) {
+    this.mold.updateMatrix()
+    const matrix = new Matrix4().multiplyMatrices(this.basis, this.mold.matrix)
+    const instance = { matrix, color: new Color(color) }
+    const entries = this.parts.get(form)
+    if (entries) entries.push(instance)
+    else this.parts.set(form, [instance])
+  }
+
+  shape(form: Form, x: number, y: number, z: number, w: number, h: number, d: number, color: string, yaw = 0, roll = 0, pitch = 0) {
+    this.mold.position.set(x, y, z)
+    this.mold.scale.set(w, h, d)
+    this.mold.rotation.set(pitch, yaw, roll, "YXZ")
+    this.add(form, color)
+  }
+
+  box(x: number, y: number, z: number, w: number, h: number, d: number, color: string, yaw = 0, roll = 0, pitch = 0) {
+    this.shape("box", x, y, z, w, h, d, color, yaw, roll, pitch)
+  }
+
+  column(x: number, y: number, z: number, diameter: number, height: number, color: string) {
+    this.shape("post", x, y, z, diameter, height, diameter, color)
+  }
+
+  beam(a: Point, b: Point, w: number, d: number, color: string) {
+    const start = new Vector3(...a)
+    const end = new Vector3(...b)
+    const direction = end.clone().sub(start)
+    this.mold.position.lerpVectors(start, end, 0.5)
+    this.mold.scale.set(w, direction.length(), d)
+    this.mold.quaternion.copy(new Quaternion().setFromUnitVectors(up, direction.normalize()))
+    this.add("box", color)
+  }
+
+  finish(shapes: Shapes, parent: Group) {
+    shapes.bake(parent, this.parts)
+    this.parts.clear()
+  }
+}
+
+export function randomSequence(seed: number) {
+  let state = seed
+  return () => {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+
