@@ -5,6 +5,21 @@ import type { Avatar } from './avatar'
 const { sin, cos, atan2, acos, abs, min, hypot } = Math
 const { damp, clamp } = MathUtils
 
+function hang(actor: Avatar, t: number, turn: number) {
+  const { hips, chest, head, legs } = actor
+  hips.position.set(0.009 * sin(t * 1.54), 0.767, 0)
+  hips.rotation.set(0, 0, -0.082 * turn)
+  chest.rotation.set(0.129 + 0.012 * sin(t * 2.3), 0, 0)
+  head.rotation.set(0.04 + 0.04 * sin(t * 1.83), 0.31 * turn, -0.037 * turn)
+  for (const { side, shoulder, elbow, thigh, knee, ankle } of legs) {
+    shoulder.rotation.set(-1.42, 0, side * 0.02)
+    elbow.rotation.set(-0.5, 0, -side * 0.02)
+    thigh.rotation.set(-0.17 + side * 0.155 + 0.095 * sin(2.9 * t + side), 0, side * 0.107)
+    knee.rotation.set(0.72 + 0.095 * sin(3.4 * t + side), 0, 0)
+    ankle.rotation.set(-0.32, side * 0.087, -thigh.rotation.z)
+  }
+}
+
 export class Motion {
   private stride = 0
   private walking = 0
@@ -20,17 +35,21 @@ export class Motion {
     const { hips, chest, head, legs, eyes } = actor
     const drive = mode === 'car' || mode === 'boat'
     const skate = mode === 'skate'
+    const free = mode === 'walk' || skate
     const idle = mode === 'walk' && abs(speed) < 0.3
     const run = clamp((abs(speed) - 4) / 4, 0, 1)
 
     this.travelling = damp(this.travelling, min(1, abs(speed) * 0.33), 16, dt)
     this.walking = damp(this.walking, mode === 'walk' ? min(1, abs(speed) * 0.57) : 0, 17, dt)
-    this.jumping = damp(this.jumping, !drive && pose.y > 0.045 ? 1 : 0, 18, dt)
+    this.jumping = damp(this.jumping, free && pose.y > 0.045 ? 1 : 0, 18, dt)
     this.dancing = damp(this.dancing, idle && emote === 'dance' ? 1 : 0, 12, dt)
-    this.waving = damp(this.waving, !drive && emote === 'wave' ? 1 : 0, 15, dt)
-    this.cheering = damp(this.cheering, !drive && emote === 'cheer' ? 1 : 0, 15, dt)
+    this.waving = damp(this.waving, free && emote === 'wave' ? 1 : 0, 15, dt)
+    this.cheering = damp(this.cheering, free && emote === 'cheer' ? 1 : 0, 15, dt)
     this.sitting = damp(this.sitting, idle && emote === 'sit' ? 1 : 0, 13, dt)
     this.stride += dt * (7 + min(8, abs(speed)) * 1.28) * this.walking
+
+    eyes.scale.y = 1 - 0.91 * Math.pow(Math.max(0, cos(1.75 * t)), 960)
+    if (mode === 'glide') return hang(actor, t, turn)
 
     const { stride, dancing, waving, cheering, jumping, sitting, travelling } = this
     const walk = this.walking * (1 - jumping)
@@ -55,7 +74,6 @@ export class Motion {
       (skate ? 0.795 : 0) - chest.rotation.y * 0.52 + 0.115 * sin(1.22 * t) * (1 - travelling) + turn * 0.18,
       dance * 0.136 - waving * 0.071,
     )
-    eyes.scale.y = 1 - 0.91 * Math.pow(Math.max(0, cos(1.75 * t)), 960)
 
     for (const { side, shoulder, elbow, thigh, knee, ankle } of legs) {
       const swing = sin(stride) * side

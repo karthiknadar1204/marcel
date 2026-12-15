@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Scene, SkinnedMesh } from 'three'
+import { Raycaster, Scene, SkinnedMesh, Vector3 } from 'three'
 import { spawn } from '../layout'
 import type { Pose, Profile } from '../types'
 import { createActor, photoToProfile } from './index'
@@ -36,6 +36,56 @@ test('the complete animated body stays in one draw and follows the player across
   }
   actor.dispose()
   assert.equal(scene.children.length, 0)
+})
+
+test('the glider banks into turns and keeps first-person flight unobstructed after outfit changes', () => {
+  const actor = createActor(profile)
+  const pose: Pose = { ...spawn, y: 42, mode: 'glide', speed: 18, yaw: 0 }
+  actor.setFirstPerson(true)
+  actor.update(pose, 0, 1 / 60)
+  const visible = () => actor.root.children.filter(part => part instanceof SkinnedMesh && part.visible)
+  assert.equal(visible().length, 1)
+  actor.setProfile({ ...profile, color: '#2579bd' })
+  assert.equal(visible().length, 1)
+  actor.setFirstPerson(false)
+
+  const [pilot, wing] = visible()
+  assert.ok(pilot instanceof SkinnedMesh && wing instanceof SkinnedMesh)
+  let time = 0
+  for (const direction of [-1, 1]) {
+    for (let i = 0; i < 60; i++) {
+      pose.yaw += direction * 0.03
+      time += 1 / 60
+      actor.update(pose, time, 1 / 60)
+    }
+    actor.root.updateMatrixWorld()
+    pilot.computeBoundingBox()
+    wing.computeBoundingBox()
+    assert.ok(pilot.boundingBox && wing.boundingBox)
+    assert.ok(pilot.boundingBox.min.y < 0.2)
+    assert.ok(pilot.boundingBox.max.y > 1.65)
+    assert.ok(wing.boundingBox.max.x - wing.boundingBox.min.x > 4.8)
+    const tip = new Vector3()
+    const heights = [0, 0]
+    for (let vertex = 0; vertex < wing.geometry.getAttribute('position').count; vertex++) {
+      wing.getVertexPosition(vertex, tip)
+      if (Math.abs(tip.x) < 2) continue
+      const side = tip.x < 0 ? 0 : 1
+      heights[side] = Math.max(heights[side], tip.y)
+    }
+    assert.ok(direction * (heights[0] - heights[1]) > 0.6)
+
+    actor.setFirstPerson(true)
+    assert.deepEqual(visible(), [wing])
+    const eye = actor.root.localToWorld(new Vector3(0, 1.62, 0))
+    for (const pitch of [0, 0.28, 0.48]) {
+      const forward = new Vector3(0, -Math.sin(pitch), Math.cos(pitch)).applyQuaternion(actor.root.quaternion)
+      const ray = new Raycaster(eye, forward)
+      assert.equal(ray.intersectObject(wing).length, 0)
+    }
+    actor.setFirstPerson(false)
+  }
+  actor.dispose()
 })
 
 test('avatar changes release replaced meshes and every emote produces a finite skinned pose', () => {

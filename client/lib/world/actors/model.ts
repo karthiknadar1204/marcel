@@ -4,7 +4,7 @@ import {
   Sphere, SphereGeometry, Uint8BufferAttribute, Vector3,
 } from 'three'
 
-type Triple = [number, number, number]
+export type Triple = [number, number, number]
 type Paint = Color | string
 type Section = [height: number, width: number, length: number, center: number]
 
@@ -102,6 +102,14 @@ export class Part extends Bone {
 
   tube(color: Paint, at: Triple, size: Triple, rotation?: Triple) {
     this.draw(cylinder, color, at, size, rotation)
+  }
+
+  panel(color: Paint, a: Triple, b: Triple, c: Triple, d: Triple) {
+    const vertices = [...a, ...b, ...c, ...d, ...d, ...c, ...b, ...a]
+    const shape = new BufferGeometry()
+      .setAttribute('position', new Float32BufferAttribute(vertices, 3))
+      .setIndex([0, 1, 2, 0, 2, 3, 4, 5, 7, 5, 6, 7])
+    this.draw(shape, color, [0, 0, 0], [1, 1, 1])
   }
 
   hull(color: Paint, sections: Section[]) {

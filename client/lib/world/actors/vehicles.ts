@@ -1,5 +1,6 @@
 import { MathUtils } from 'three'
 import type { Pose } from '../types'
+import { glide } from './glider'
 import { Model, Part, shade } from './model'
 
 const tire = '#1d2232'
@@ -145,6 +146,7 @@ function boat(model: Model, color: string) {
 
 export function vehicle(mode: Exclude<Pose['mode'], 'walk'>, color: string) {
   const model = new Model()
-  const animate = { car, skate: board, boat }[mode](model, color)
-  return { ...model.build(mode === 'boat' ? 6 : 2.4), animate }
+  const animate = { car, skate: board, boat, glide }[mode](model, color)
+  const radius = { car: 2.4, skate: 2.4, boat: 6, glide: 4.3 }[mode]
+  return { ...model.build(radius), animate }
 }

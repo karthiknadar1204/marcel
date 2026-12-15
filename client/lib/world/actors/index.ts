@@ -12,6 +12,7 @@ const shadowRadius = {
   car: [1.557, 2.971],
   boat: [1.286, 2.531],
   skate: [0.533, 0.788],
+  glide: [2.46, 1.42],
 }
 
 export function createActor(initial: Profile) {
