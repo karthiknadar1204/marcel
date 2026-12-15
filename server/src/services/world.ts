@@ -3,7 +3,7 @@ import { Resolver } from 'node:dns/promises';
 import { auth } from '../config/auth';
 import { ServiceError } from '../errors/service-error';
 import * as repo from '../repositories/world';
-import type { StudioCreate, StudioDesign, StudioEvent } from '../validators/world';
+import type { PlayerUpdate, StudioCreate, StudioDesign, StudioEvent } from '../validators/world';
 import { ownership, verifyOwnership } from './domain-dns';
 import { refreshStudios } from './world-live';
 
@@ -35,8 +35,17 @@ async function player(headers: Headers) {
   });
   return {
     id, name, workspaceSlug, projects, profile: progress?.profile ?? null, pose: progress?.pose ?? null,
-    progress: progress?.progress ?? null, saved: progress?.saved ?? [],
+    progress: progress?.progress ?? null, saved: progress?.saved ?? [], savedAt: progress?.updatedAt.getTime() ?? 0,
   };
+}
+
+export async function savePlayer(currentUserId: string, update: PlayerUpdate) {
+  const now = Date.now();
+  if (!('userId' in update)) return repo.savePlayer(currentUserId, update, new Date(now));
+  const { userId, savedAt, ...state } = update;
+  if (userId !== currentUserId) throw new ServiceError(403, 'Your account changed. Reopen the world to continue.');
+  const timestamp = savedAt > now + 5000 ? now : savedAt;
+  return repo.savePlayer(currentUserId, state, new Date(timestamp));
 }
 
 export async function world(headers: Headers) {

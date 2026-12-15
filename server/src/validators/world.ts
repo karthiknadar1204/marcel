@@ -57,9 +57,13 @@ const progress = z.strictObject({
   night: z.boolean(), muted: z.boolean(), tutorial: z.boolean(),
 });
 
-export const playerUpdate = z.strictObject({
+const playerState = z.strictObject({
   profile, pose, progress, saved: z.array(slug).max(512).transform(values => Array.from(new Set(values))),
-}).partial().refine(update => Object.keys(update).length > 0);
+});
+export const playerUpdate = z.union([
+  playerState.extend({ userId: text(128), savedAt: z.int().positive() }),
+  playerState.partial().refine(update => Object.keys(update).length > 0),
+]);
 
 export const studioDesign = z.strictObject({
   name: text(60), description: z.union([z.literal(''), text(200)]), category: text(32), color,
@@ -81,6 +85,7 @@ export const worldMessage = z.discriminatedUnion('type', [
 export type WorldProgress = z.infer<typeof progress>;
 export type PlayerPose = z.infer<typeof pose>;
 export type PlayerProfile = z.infer<typeof profile>;
+export type PlayerState = z.infer<typeof playerState>;
 export type PlayerUpdate = z.infer<typeof playerUpdate>;
 export type StudioCreate = z.infer<typeof studioCreate>;
 export type StudioDesign = z.infer<typeof studioDesign>;

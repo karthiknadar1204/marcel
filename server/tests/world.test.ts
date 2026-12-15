@@ -91,7 +91,17 @@ test.skipIf(!process.env.TEST_BRANCH)('sign-in persists player state and studio 
     expect((await owner.get()).me).toMatchObject({
       id: owner.id, workspaceSlug: owner.workspaceSlug, profile: avatar, pose: updated, saved: [saved.slug], progress,
     });
-    expect((await other.get()).me).toMatchObject({ profile: null, pose: null, saved: [], progress: null });
+    expect((await other.get()).me).toMatchObject({ profile: null, pose: null, saved: [], progress: null, savedAt: 0 });
+    const savedAt = Date.now();
+    const full = { userId: owner.id, savedAt, profile: avatar, pose: position, saved: [], progress };
+    expect((await other.send('PUT', '/me', full)).status).toBe(403);
+    expect((await owner.send('PUT', '/me', { userId: owner.id, savedAt, pose: position })).status).toBe(400);
+    expect(await (await owner.send('PUT', '/me', full)).json()).toEqual({ ok: true, savedAt });
+    expect((await owner.send('PUT', '/me', { ...full, savedAt: savedAt - 50, pose: updated })).status).toBe(409);
+    expect((await owner.get()).me).toMatchObject({ pose: position, saved: [], savedAt });
+    const future = await owner.send('PUT', '/me', { ...full, savedAt: savedAt + 86400000 });
+    expect((await future.json()).savedAt).toBeLessThanOrEqual(Date.now());
+    expect((await owner.send('PUT', '/me', { ...full, savedAt: Date.now() })).status).toBe(200);
     expect((await other.send('POST', '/studios', studio)).status).toBe(409);
     expect((await other.send('PATCH', base, style)).status).toBe(404);
     expect((await other.send('PUT', base + '/verify', {})).status).toBe(404);

@@ -1,6 +1,6 @@
 import type { Handler } from 'hono';
 import type { SessionEnv } from '../middleware/session';
-import { getBanner, savePlayer } from '../repositories/world';
+import { getBanner } from '../repositories/world';
 import * as world from '../services/world';
 import { playerUpdate, studioCreate, studioDesign, studioEvent } from '../validators/world';
 
@@ -11,8 +11,8 @@ export const getWorld: Handler<SessionEnv> = async c => c.json(await world.world
 export const updatePlayer: Handler<SessionEnv> = async c => {
   const data = playerUpdate.safeParse(await c.req.json().catch(() => null));
   if (!data.success) return c.json({ error: 'Check your avatar, game position and saved projects.' }, 400);
-  await savePlayer(c.get('userId'), data.data);
-  return c.json({ ok: true });
+  const savedAt = await world.savePlayer(c.get('userId'), data.data);
+  return c.json({ ok: true, savedAt });
 };
 
 export const addStudio: Handler<SessionEnv> = async c => {

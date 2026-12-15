@@ -1,9 +1,9 @@
-import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { db, previewDb, type Transaction } from '../config/db';
 import { previewUrl } from '../config/preview';
 import { ServiceError } from '../errors/service-error';
 import { domains, productionRoutes, projects, worldEvents, worldPlayers, worldStudios } from '../models';
-import { districtCount, districtSize, type PlayerUpdate, type StudioCreate, type StudioDesign } from '../validators/world';
+import { districtCount, districtSize, type PlayerState, type StudioCreate, type StudioDesign } from '../validators/world';
 import { activePrimary } from './production';
 
 const capacity = districtCount * districtSize;
@@ -46,13 +46,20 @@ export async function ownedProjects(userId: string) {
 export async function getPlayer(userId: string) {
   const [player] = await previewDb.select({
     profile: worldPlayers.profile, pose: worldPlayers.pose, progress: worldPlayers.progress, saved: worldPlayers.saved,
+    updatedAt: worldPlayers.updatedAt,
   }).from(worldPlayers).where(eq(worldPlayers.userId, userId));
   return player;
 }
 
-export async function savePlayer(userId: string, update: PlayerUpdate) {
-  await previewDb.insert(worldPlayers).values({ userId, ...update })
-    .onConflictDoUpdate({ target: worldPlayers.userId, set: { ...update, updatedAt: new Date() } });
+export async function savePlayer(userId: string, state: Partial<PlayerState>, updatedAt: Date) {
+  const [saved] = await previewDb.insert(worldPlayers).values({ userId, ...state, updatedAt })
+    .onConflictDoUpdate({
+      target: worldPlayers.userId,
+      set: { ...state, updatedAt },
+      setWhere: lte(worldPlayers.updatedAt, updatedAt),
+    }).returning({ updatedAt: worldPlayers.updatedAt });
+  if (!saved) throw new ServiceError(409, 'A newer game is already saved. Refresh to load it.');
+  return saved.updatedAt.getTime();
 }
 
 async function validateSource(tx: Transaction, ownerId: string, input: StudioCreate) {
