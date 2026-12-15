@@ -1,3 +1,4 @@
+import type { BuildSettings } from '../validators/build';
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, index, jsonb, pgEnum, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { ProjectRevision } from '../types/project';
@@ -15,6 +16,8 @@ export const projects = pgTable('projects', {
   private: boolean('private').notNull(),
   branch: text('branch').notNull(),
   root: text('root').notNull(),
+  buildSettings: jsonb('build_settings').$type<BuildSettings>(),
+  cacheId: uuid('cache_id').defaultRandom().notNull(),
   source: jsonb('source').$type<ProjectRevision>(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),

@@ -33,6 +33,7 @@ export const productionReleases = pgTable('production_releases', {
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
   revision: integer('revision').notNull(),
   action: releaseAction('action').notNull(),
+  reason: text('reason'),
   actorId: text('actor_id').references(() => user.id, { onDelete: 'set null' }),
   previousId: uuid('previous_id'),
   deploymentId: uuid('deployment_id').notNull(),

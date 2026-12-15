@@ -1,5 +1,6 @@
+import type { BuildSnapshot } from '../validators/build';
 import { sql } from 'drizzle-orm';
-import { bigint, check, foreignKey, index, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, check, foreignKey, index, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { createdAt } from './columns';
 import { projects } from './project';
 
@@ -14,6 +15,8 @@ export const deployments = pgTable('deployments', {
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
   requestId: uuid('request_id'),
   promotedFromId: uuid('promoted_from_id'),
+  rebuiltFromId: uuid('rebuilt_from_id'),
+  buildSettings: jsonb('build_settings').$type<BuildSnapshot>(),
   environment: deploymentEnvironment('environment').notNull(),
   trigger: deploymentTrigger('trigger').notNull(),
   status: deploymentStatus('status').notNull().default('queued'),
@@ -51,6 +54,7 @@ export const deployments = pgTable('deployments', {
   `),
   uniqueIndex('deployments_project_request').on(table.projectId, table.requestId).where(sql`${table.requestId} is not null`),
   unique('deployments_project_identity').on(table.projectId, table.id),
+  foreignKey({ columns: [table.projectId, table.rebuiltFromId], foreignColumns: [table.projectId, table.id] }),
   foreignKey({ columns: [table.projectId, table.promotedFromId], foreignColumns: [table.projectId, table.id] }),
   uniqueIndex('deployments_preview_host').on(table.previewHost).where(sql`${table.previewHost} is not null`),
   index('deployments_publishing').on(table.createdAt, table.id).where(sql`${table.status} = 'publishing'`),
