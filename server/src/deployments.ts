@@ -1,8 +1,8 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { db } from './config/db';
-import { buildJobs, deploymentEnvironment, deploymentEvents, deployments, projects } from './config/schema';
+import { buildJobs, deploymentEnvironment, deploymentEvents, deployments, projects, projectVariables } from './config/schema';
 import { sha } from './github-source';
 
 export const deploymentRequest = z.strictObject({
@@ -47,7 +47,10 @@ export function queueDeployment(userId: string, projectId: string, input: z.infe
       buildCommand: source.buildCommand, outputDirectory: source.outputDirectory,
     }).returning(summary);
     await tx.insert(deploymentEvents).values({ deploymentId: deployment.id, status: deployment.status });
-    await tx.insert(buildJobs).values({ deploymentId: deployment.id });
+    const variables = await tx.select({ key: projectVariables.key, encryptedValue: projectVariables.encryptedValue })
+      .from(projectVariables).where(and(eq(projectVariables.projectId, projectId),
+        inArray(projectVariables.target, ['both', environment]))).orderBy(projectVariables.target);
+    await tx.insert(buildJobs).values({ deploymentId: deployment.id, variables });
     return { deployment, created: true };
   });
 }

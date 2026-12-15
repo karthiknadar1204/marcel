@@ -208,6 +208,10 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     expect(JSON.stringify(prepared)).not.toContain(store);
     const [job] = await db.select().from(buildJobs).where(eq(buildJobs.deploymentId, deployment.id));
     expect(job).toMatchObject({ status: 'prepared', attempts: 1, leaseToken: null, leaseExpiresAt: null });
+    expect(job.variables).toHaveLength(1);
+    expect(job.variables[0].key).toBe('TOKEN');
+    expect(job.variables[0].encryptedValue).not.toContain(value);
+    expect(await symmetricDecrypt({ key: process.env.PROJECT_ENCRYPTION_KEY!, data: job.variables[0].encryptedValue })).toBe(value);
     const directory = join(store, id, deployment.id, String(job.attempts));
     expect((await Bun.file(join(directory, 'client/package.json')).json()).name).toBe('client');
     expect(await Bun.file(join(directory, 'client/bun.lock')).exists()).toBe(true);
