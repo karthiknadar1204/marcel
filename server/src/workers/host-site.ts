@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { publishRuntime, retireAlias, routeVersion } from '../integrations/aws/runtime';
 import { storage } from '../integrations/aws/storage';
-import type { Publication } from '../repositories/publication-queue';
+import { registerRuntime, type Publication } from '../repositories/publication-queue';
 import { PublicationError } from '../services/release-files';
 import { decryptVariables } from './build-input';
 import { prepareDomain } from '../repositories/production';
@@ -50,6 +50,7 @@ export async function hostSite(job: Publication, bucket: string, artifact: { key
   const { projectId, deploymentId } = job;
   const variables = await decryptVariables(job.variables, process.env.PROJECT_ENCRYPTION_KEY!);
   const version = await publishRuntime(projectId, deploymentId, { ...artifact, bucket, variables }, signal);
+  await registerRuntime(job, version);
   const alias = 'deploy-' + deploymentId;
   const host = await routeVersion(projectId, alias, version);
   try {

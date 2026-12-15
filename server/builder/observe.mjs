@@ -32,6 +32,7 @@ for (const level of ['debug', 'info', 'log', 'warn', 'error']) {
 
 export function observe(handle, tracer) {
   return awslambda.streamifyResponse(async (event, stream, context) => {
+    context.callbackWaitsForEmptyEventLoop = false;
     const started = performance.now();
     const record = {
       requestId: context.awsRequestId, method: event.requestContext.http.method,

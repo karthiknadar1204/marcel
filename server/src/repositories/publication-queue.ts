@@ -37,6 +37,14 @@ export function claimPublication(id: string | null) {
 
 export type Publication = NonNullable<Awaited<ReturnType<typeof claimPublication>>>;
 
+export async function registerRuntime(job: Publication, version: string) {
+  const [row] = await db.update(deployments).set({ runtimeVersion: version })
+    .where(and(eq(deployments.id, job.deploymentId), eq(deployments.status, 'publishing'),
+      sql`exists (select 1 from ${buildJobs} where ${ownsJob(job)})`))
+    .returning({ id: deployments.id });
+  if (!row) throw new Error('Publication lease expired.');
+}
+
 export function finishPublication(lease: BuildLease, error: string | null, site?: { host: string; version: string } | null) {
   const { deploymentId } = lease;
   const status = error ? 'failed' : 'ready';

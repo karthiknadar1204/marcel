@@ -1,3 +1,4 @@
+import { expireRequests } from '../repositories/runtime-ingest';
 import { CloudWatchLogsClient, ResourceNotFoundException } from '@aws-sdk/client-cloudwatch-logs';
 import { DescribeTasksCommand, StopTaskCommand } from '@aws-sdk/client-ecs';
 import { awsConfig, type BuildStack } from '../integrations/aws/build-stack';
@@ -125,6 +126,7 @@ export async function finishTask(task: string, stack: BuildStack, signal: AbortS
 }
 
 export async function recoverBuilds(stack: BuildStack, signal: AbortSignal) {
+  await expireRequests();
   await scheduleWaiting();
   const pending = await unreportedBuilds();
   for (const row of pending) await notifyGitHub(row.id);

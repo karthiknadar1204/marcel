@@ -60,7 +60,7 @@ exports.run = async (event, record, clean, serve) => {
     try {
       await serve();
     } finally {
-      record.truncated ||= capture.truncated;
+      if (capture.truncated) record.truncated = true;
       captures.delete(traceId);
       span.end();
     }

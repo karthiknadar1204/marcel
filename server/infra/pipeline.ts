@@ -71,6 +71,7 @@ export function pipeline(input: Pipeline) {
     { ...allow(build.TaskDefinition, 'ecs:RunTask'), Condition: { ArnEquals: { 'ecs:cluster': cluster } } },
     allow(tasks + '*', 'ecs:StopTask'),
   ]);
+  worker('Runtime', 45, 512, [params()]);
   worker('Logs', 45, 512, [params(), readLogs]);
   worker('Publish', 850, 2048, [
     params('GITHUB_APP_PRIVATE_KEY', 'PROJECT_ENCRYPTION_KEY'), send, readLogs, storage,
@@ -87,6 +88,14 @@ export function pipeline(input: Pipeline) {
       FunctionName: ref(name), EventSourceArn: queue, BatchSize: 1, ScalingConfig: { MaximumConcurrency: 2 },
     } };
   }
+  const runtimeGroup = '/marcel/' + hosting;
+  resources.RuntimePermission = { Type: 'AWS::Lambda::Permission', Properties: {
+    Action: 'lambda:InvokeFunction', Principal: 'logs.amazonaws.com', FunctionName: ref('Runtime'),
+    SourceArn: resource('logs', 'log-group:' + runtimeGroup + ':*'), SourceAccount: account,
+  } };
+  resources.RuntimeEvents = { Type: 'AWS::Logs::SubscriptionFilter', DependsOn: 'RuntimePermission', Properties: {
+    DestinationArn: arn('Runtime'), LogGroupName: runtimeGroup, FilterPattern: '',
+  } };
   resources.LogPermission = { Type: 'AWS::Lambda::Permission', Properties: {
     Action: 'lambda:InvokeFunction', Principal: 'logs.amazonaws.com', FunctionName: ref('Logs'),
     SourceArn: logGroup + ':*', SourceAccount: account,

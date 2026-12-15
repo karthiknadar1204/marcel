@@ -13,7 +13,7 @@ const batch = z.object({ awslogs: z.object({ data: z.string() }) });
 
 async function configure() {
   const keys = ['DATABASE_URL'];
-  if (mode !== 'logs') keys.push('GITHUB_APP_PRIVATE_KEY');
+  if (mode !== 'logs' && mode !== 'runtime') keys.push('GITHUB_APP_PRIVATE_KEY');
   if (mode === 'start' || mode === 'publish') keys.push('PROJECT_ENCRYPTION_KEY');
   const prefix = process.env.MARCEL_PARAMETERS!;
   const client = new SSMClient();
@@ -35,6 +35,13 @@ async function execute(event: unknown, signal: AbortSignal) {
   if (!configured) {
     await configure();
     configured = true;
+  }
+  if (mode === 'runtime') {
+    const input = batch.parse(event);
+    const data = JSON.parse(gunzipSync(Buffer.from(input.awslogs.data, 'base64')).toString());
+    if (data.messageType !== 'DATA_MESSAGE' || data.logGroup !== '/marcel/' + process.env.MARCEL_HOSTING_STACK) return;
+    const { receiveRuntime } = await import('../repositories/runtime-ingest');
+    return receiveRuntime(data.logStream, data.logEvents);
   }
   const jobs = await import('./cloud-build');
   if (mode === 'logs') {
