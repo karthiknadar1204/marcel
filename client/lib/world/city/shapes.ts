@@ -1,9 +1,9 @@
 import {
-  BoxGeometry, Color, CylinderGeometry, DodecahedronGeometry, Group, IcosahedronGeometry,
+  BoxGeometry, Color, CylinderGeometry, DodecahedronGeometry, Group, IcosahedronGeometry, MeshBasicMaterial,
   InstancedMesh, Matrix4, MeshLambertMaterial, Object3D, Quaternion, Vector3,
 } from "three"
 
-type Form = "box" | "post" | "rock" | "leaf" | "cone" | "taper"
+type Form = "box" | "post" | "rock" | "leaf" | "cone" | "taper" | "glow"
 type Instance = { matrix: Matrix4; color: Color }
 type Palette = Map<Form, Instance[]>
 type Point = [number, number, number]
@@ -13,18 +13,20 @@ const up = new Vector3(0, 1, 0)
 export class Shapes {
   private readonly forms = {
     box: new BoxGeometry(),
+    glow: new BoxGeometry(),
     post: new CylinderGeometry(0.5, 0.5, 1, 10),
     taper: new CylinderGeometry(0.31, 0.5, 1, 8),
     cone: new CylinderGeometry(0, 0.5, 1, 8),
     rock: new DodecahedronGeometry(0.5),
     leaf: new IcosahedronGeometry(0.5),
   }
+  private readonly glow = new MeshBasicMaterial()
   private readonly paint = new MeshLambertMaterial({ flatShading: true })
   private readonly instances = new Set<InstancedMesh>()
 
   bake(group: Group, instances: Palette) {
     for (const [form, parts] of instances) {
-      const mesh = new InstancedMesh(this.forms[form], this.paint, parts.length)
+      const mesh = new InstancedMesh(this.forms[form], form === "glow" ? this.glow : this.paint, parts.length)
       for (const [i, { matrix, color }] of parts.entries()) {
         mesh.setMatrixAt(i, matrix)
         mesh.setColorAt(i, color)
@@ -40,6 +42,7 @@ export class Shapes {
     this.instances.clear()
     for (const geometry of Object.values(this.forms)) geometry.dispose()
     this.paint.dispose()
+    this.glow.dispose()
   }
 }
 

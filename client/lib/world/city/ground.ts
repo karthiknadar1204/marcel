@@ -1,4 +1,4 @@
-import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from "three"
+import { CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from "three"
 import { randomSequence } from "./shapes"
 
 const paving = "#dfd5c6"
@@ -153,7 +153,7 @@ function island(ctx: CanvasRenderingContext2D) {
 
 export class Ground {
   private readonly ctx: CanvasRenderingContext2D
-  readonly mesh: Mesh<PlaneGeometry, MeshBasicMaterial>
+  readonly mesh: Mesh<PlaneGeometry, MeshLambertMaterial>
   private readonly texture: CanvasTexture
 
   constructor(resolution: number) {
@@ -168,7 +168,7 @@ export class Ground {
     this.texture = new CanvasTexture(canvas)
     this.texture.colorSpace = SRGBColorSpace
     this.texture.anisotropy = 4
-    this.mesh = new Mesh(new PlaneGeometry(140, 140), new MeshBasicMaterial({ map: this.texture }))
+    this.mesh = new Mesh(new PlaneGeometry(140, 140), new MeshLambertMaterial({ map: this.texture }))
     this.mesh.rotation.x = -Math.PI / 2
     this.mesh.name = "Port Marcel"
   }
