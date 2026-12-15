@@ -49,7 +49,7 @@ function resident(scene: Scene, route: Route) {
   let waveUntil = -10;
   let lateral = 0, side = 0;
   let visible = false;
-  const clearance = mode === "car" || mode === "boat" ? 0 : mode === "skate" ? 0.44 : 0.51;
+  const clearance = mode === "car" || mode === "boat" ? 0 : mode === "skate" ? 0.27 : 0.35;
 
   function update(time: number, dt: number, player: Vector3) {
     path.getPoint(phase, point);
@@ -88,10 +88,10 @@ function resident(scene: Scene, route: Route) {
 
 export function createCrowd(scene: Scene) {
   const shops = circuit(44, 13.1, 2.7);
-  const arcade = circuit(3.86, 52, 3.5);
+  const arcade = circuit(3.75, 52, 3.5);
   const routes: Route[] = [
     { path: promenade(4.8), mode: "walk", start: 0.46, speed: 1.47, style: "bun", color: "#25a8ac", hair: "#52332e", skin: "#df906e" },
-    { path: promenade(9.98), mode: "skate", start: 0.92, speed: -4.2, style: "beanie", color: "#efb23b", hair: "#213145", skin: "#945844" },
+    { path: promenade(9.44), mode: "skate", start: 0.92, speed: -4.2, style: "beanie", color: "#efb23b", hair: "#213145", skin: "#945844" },
     { path: shops, mode: "walk", start: 0.14, speed: 1.84, style: "bob", color: "#be75cf", hair: "#8a4a32", skin: "#ebac7c" },
     { path: shops, mode: "walk", start: 0.57, speed: 2.04, style: "short", color: "#3691ed", hair: "#fff3b5", skin: "#f3bb94" },
     { path: circuit(49.6, 8.4, 2.2), mode: "skate", start: 0.12, speed: 6.7, style: "curls", color: "#e05877", hair: "#302c45", skin: "#834a37" },

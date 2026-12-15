@@ -1,0 +1,70 @@
+.mw-fishing {
+  display: grid;
+  gap: 14px;
+  color: #18252d;
+  font-size: 14px;
+  user-select: none;
+}
+.mw-fishing > svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 15px;
+}
+.mw-fishing .mw-net {
+  stroke: #fff8d5;
+  fill: #fff;
+}
+.mw-fishing .in-range {
+  stroke: #fff993;
+  fill: #ffeb55;
+}
+.mw-fishing-status,
+.mw-fishing-status span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.mw-fishing-status { justify-content: space-between; }
+.mw-fishing-status strong { font-size: 16px; letter-spacing: -.025em; font-weight: 620; }
+.mw-fishing-status span {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: #157a70;
+  font-weight: 550;
+}
+.mw-fishing progress {
+  width: 100%;
+  height: 9px;
+  overflow: hidden;
+  appearance: none;
+  border: none;
+  background-color: #e1ebea;
+  color: #157a70;
+  accent-color: #157a70;
+  border-radius: 10px;
+}
+.mw-fishing progress::-webkit-progress-bar { background: #e1ebea; }
+.mw-fishing progress::-webkit-progress-value { background: #157a70; border-radius: 10px; }
+.mw-fishing progress::-moz-progress-bar { background: #157a70; border-radius: 10px; }
+.mw-panel .mw-fishing p { margin: 0; font-size: 13px; line-height: 1.5; color: #4a5c63; }
+.mw-fishing .mw-primary {
+  min-height: 48px;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.mw-fishing .mw-reel:active { background: #157a70; }
+@media (prefers-reduced-motion: no-preference) {
+  .mw-fish-bubbles { animation: mw-rise 3.4s infinite linear; }
+  .mw-swimmer { animation: mw-swim 1.2s infinite ease-in-out alternate; }
+}
+@keyframes mw-rise {
+  0% { opacity: 0; transform: translate(0, 24px); }
+  30%, 72% { opacity: .65; }
+  100% { opacity: 0; transform: translate(-4px, -30px); }
+}
+@keyframes mw-swim {
+  0% { transform: rotate(-5deg); }
+  100% { transform: rotate(4deg); }
+}
