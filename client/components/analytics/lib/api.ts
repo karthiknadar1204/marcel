@@ -125,6 +125,10 @@ export interface BreakdownRow {
   extra?: string | null;
 }
 
+export type Funnel = { id: string; name: string };
+export type FunnelStep = { type: 'page' | 'goal'; value: string };
+export type FunnelStat = FunnelStep & { visitors: number };
+
 export type Filters = Record<string, string>;
 
 export interface Query {
