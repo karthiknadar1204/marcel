@@ -1,18 +1,22 @@
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
 import {
   IconArrowBackUp,
+  IconArrowForwardUp,
   IconChevronLeft,
   IconChevronRight,
   IconRotateClockwise,
   IconTrash,
   IconX,
 } from "@tabler/icons-react";
-import { furnitureOptions, footprint } from "@/lib/world/interior/furniture";
+import type { Game } from "@/lib/world/engine";
+import { FurnitureCatalog } from "./furniture-catalog";
+import { footprint } from "@/lib/world/interior/furniture";
 import type { Furniture, Studio } from "@/lib/world/types";
 import "@/styles/world-furnish.css";
 
 type Kind = Furniture["kind"];
 type Props = {
+  game: Game | null;
   studio: Studio;
   initial: Furniture[];
   onSave: (items: Furniture[]) => Promise<void>;
@@ -40,7 +44,6 @@ const labels = {
   rug: "Rug",
   chair: "Chair",
 };
-const snap = (n: number) => Math.round(n * 4) / 4;
 
 export function placementIssue(item: Furniture, items: Furniture[], index: number) {
   const { x, z, w, d } = footprint(item);
@@ -174,19 +177,30 @@ function PlanIcon({ kind }: { kind: Kind }) {
   }
 }
 
-export function Furnish({ studio, initial, onPreview, onSave, close }: Props) {
+export function Furnish({ game, studio, initial, onPreview, onSave, close }: Props) {
   const [source] = useState(initial);
   const [items, setItems] = useState(source);
   const [index, select] = useState(0);
   const [history, setHistory] = useState<Snapshot[]>([]);
+  const [redoStack, setRedo] = useState<Snapshot[]>([]);
+  const [mode, setMode] = useState("Furniture");
+  const [grid, setGrid] = useState(true);
+  const snap = (n: number) => (grid ? Math.round(n * 4) / 4 : Math.round(n * 100) / 100);
   const [issue, warn] = useState("");
   const [saving, setSaving] = useState(false);
   const drag = useRef<Drag | null>(null);
   const board = useRef<HTMLDivElement>(null);
   const selected = items[index];
   const edited = items !== source;
+  useEffect(() => {
+    game?.highlight(selected);
+  }, [game, selected]);
+  useEffect(() => {
+    game?.layout(source);
+  }, [game, source]);
 
   function apply(next: Furniture[], active: number, remember: boolean) {
+    if (remember) setRedo([]);
     if (remember) setHistory((old) => [...old.slice(-29), { items, index }]);
     select(active);
     setItems(next);
@@ -203,8 +217,17 @@ export function Furnish({ studio, initial, onPreview, onSave, close }: Props) {
   function undo() {
     const previous = history.at(-1);
     if (!previous) return;
+    setRedo((old) => [...old, { items, index }]);
     setHistory(history.slice(0, -1));
     apply(previous.items, previous.index, false);
+  }
+
+  function redo() {
+    const next = redoStack.at(-1);
+    if (!next) return;
+    setHistory((old) => [...old, { items, index }]);
+    setRedo(redoStack.slice(0, -1));
+    apply(next.items, next.index, false);
   }
 
   function add(kind: Kind) {
@@ -242,11 +265,14 @@ export function Furnish({ studio, initial, onPreview, onSave, close }: Props) {
 
   const key = useEffectEvent((event: KeyboardEvent) => {
     if (saving || event.altKey || (drag.current && event.key !== "Escape")) return;
+    if (event.target instanceof HTMLInputElement && event.key !== "Escape") return;
     const modifier = event.metaKey || event.ctrlKey;
     const delta = event.shiftKey ? 0.5 : 0.25;
     if (event.key === "Escape") cancel();
-    else if (modifier && event.code === "KeyZ" && !event.repeat) undo();
-    else if (!selected || modifier) return;
+    else if (modifier && event.code === "KeyZ" && !event.repeat) {
+      if (event.shiftKey) redo();
+      else undo();
+    } else if (!selected || modifier) return;
     else if (event.code === "KeyR" && !event.repeat) rotate();
     else if (["Delete", "Backspace"].includes(event.key) && !event.repeat) remove();
     else if (event.key === "ArrowUp") replace(index, { ...selected, z: selected.z - delta });
@@ -302,6 +328,48 @@ export function Furnish({ studio, initial, onPreview, onSave, close }: Props) {
     replace(p.index, { ...items[p.index], x: snap(x - p.dx), z: snap(z - p.dz) });
   }
 
+  function grab(e: PointerEvent<HTMLDivElement>) {
+    if (saving || drag.current || !game) return;
+    const hit = game.editorPoint(e.clientX, e.clientY);
+    const active = hit && e.button === 0 ? hit.index : -1;
+    const item = items[active];
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.focus({ preventScroll: true });
+    drag.current = {
+      id: e.pointerId,
+      index: active,
+      dx: item && hit ? hit.x - item.x : e.clientX,
+      dz: item && hit ? hit.z - item.z : e.clientY,
+      changed: false,
+    };
+    if (item) select(active);
+    warn("");
+  }
+  function dragView(e: PointerEvent<HTMLDivElement>) {
+    const current = drag.current;
+    if (!game || saving) return;
+    if (!current) {
+      if (e.pointerType === "mouse")
+        e.currentTarget.style.cursor =
+          (game.editorPoint(e.clientX, e.clientY)?.index ?? -1) >= 0 ? "move" : "grab";
+      return;
+    }
+    if (current.id !== e.pointerId) return;
+    if (current.index === -1) {
+      game.orbit(e.clientX - current.dx, e.clientY - current.dz);
+      current.dx = e.clientX;
+      current.dz = e.clientY;
+      return;
+    }
+    const hit = game.editorPoint(e.clientX, e.clientY);
+    if (hit)
+      replace(current.index, {
+        ...items[current.index],
+        x: snap(hit.x - current.dx),
+        z: snap(hit.z - current.dz),
+      });
+  }
+
   async function save() {
     if (saving) return;
     setSaving(true);
@@ -314,149 +382,182 @@ export function Furnish({ studio, initial, onPreview, onSave, close }: Props) {
   }
 
   return (
-    <aside
-      className="mw-furnish"
-      aria-label="Arrange furniture"
-      aria-busy={saving}
-      aria-keyshortcuts="Escape Control+Z Meta+Z"
-    >
-      <header>
-        <div>
-          <h2>Arrange furniture</h2>
-          <p>{studio.name}</p>
-        </div>
-        <button className="mw-icon" onClick={cancel} disabled={saving} aria-label="Close without saving">
-          <IconX />
-        </button>
-      </header>
-
-      <div className="mw-furnish-content">
-        <div className="mw-floor-frame">
-          <div
-            className="mw-floor"
-            role="group"
-            aria-label="Studio floor plan"
-            aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight R Delete"
-            tabIndex={0}
-            ref={board}
-            onPointerDown={start}
-            onPointerMove={move}
-            onPointerCancel={() => {
-              drag.current = null;
-            }}
-            onLostPointerCapture={() => {
-              drag.current = null;
-            }}
-          >
-            <div className="mw-entry" aria-hidden />
-            {items.map((item, i) => {
-              const { w, d } = footprint({ ...item, turn: 0 });
-              return (
-                <button
-                  key={i}
-                  data-piece={i}
-                  data-kind={item.kind}
-                  disabled={saving}
-                  aria-label={labels[item.kind] + " " + (i + 1)}
-                  aria-pressed={i === index}
-                  onClick={() => {
-                    select(i);
-                    warn("");
-                  }}
-                  style={{
-                    left: ((item.x + 6 - w / 2) / 12) * 100 + "%",
-                    top: (item.z + 5 - d / 2) * 10 + "%",
-                    width: (w / 12) * 100 + "%",
-                    height: d * 10 + "%",
-                    rotate: item.turn * 90 + "deg",
-                  }}
-                >
-                  <PlanIcon kind={item.kind} />
-                </button>
-              );
-            })}
+    <>
+      <div
+        className="mw-orbit"
+        role="group"
+        aria-label="3D studio editor"
+        tabIndex={0}
+        onPointerDown={grab}
+        onPointerMove={dragView}
+        onContextMenu={(e) => e.preventDefault()}
+        onLostPointerCapture={() => {
+          drag.current = null;
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+        }}
+        onWheel={(e) => game?.zoomEditor(e.deltaY)}
+      >
+        <div className="mw-glass mw-orbit-info">Drag furniture to move it · Drag empty space to rotate</div>
+      </div>
+      <aside
+        className="mw-furnish"
+        aria-label="Arrange furniture"
+        aria-busy={saving}
+        aria-keyshortcuts="Escape Control+Z Meta+Z"
+      >
+        <header>
+          <div>
+            <h2>Arrange furniture</h2>
+            <p>{studio.name}</p>
           </div>
-        </div>
+          <button className="mw-icon" onClick={cancel} disabled={saving} aria-label="Close without saving">
+            <IconX />
+          </button>
+        </header>
 
-        <div className="mw-furniture-shop" role="group" aria-label="Add furniture">
-          {furnitureOptions.map(({ kind, name }) => (
-            <button
-              key={kind}
-              aria-label={"Add " + name.toLowerCase()}
-              title={"Add " + name.toLowerCase()}
-              disabled={saving || items.length >= 24}
-              onClick={() => add(kind)}
-            >
-              <PlanIcon kind={kind} />
-              {labels[kind]}
+        <div className="mw-tabs">
+          {["Furniture", "In room", "Floor plan"].map((tab) => (
+            <button key={tab} aria-pressed={mode === tab} onClick={() => setMode(tab)}>
+              {tab}
             </button>
           ))}
         </div>
-      </div>
-
-      <fieldset disabled={saving || !selected} className="mw-furnish-tools">
-        <button
-          aria-label="Previous piece"
-          onClick={() => {
-            select((index + items.length - 1) % items.length);
-            warn("");
-          }}
-        >
-          <IconChevronLeft size={16} />
-        </button>
-        <strong aria-live="polite">{selected ? labels[selected.kind] : "Empty"}</strong>
-        <button
-          aria-label="Next piece"
-          onClick={() => {
-            select((index + 1) % items.length);
-            warn("");
-          }}
-        >
-          <IconChevronRight size={16} />
-        </button>
-        <button title="Rotate (R)" onClick={rotate}>
-          <IconRotateClockwise size={17} />
-          Rotate
-        </button>
-        <button title="Remove (Delete)" aria-label="Remove piece" onClick={remove}>
-          <IconTrash size={17} />
-        </button>
-      </fieldset>
-
-      {issue ? (
-        <p role="alert">{issue}</p>
-      ) : (
-        <p>
-          {items.length} / 24 ·{" "}
-          {items.length === 0 ? (
-            "Choose a piece to add it."
-          ) : items.length === 24 ? (
-            "Remove a piece to add another."
-          ) : (
-            <>
-              <span className="mw-desktop">Drag or use arrow keys to move. R rotates.</span>
-              <span className="mw-mobile">Drag a piece or tap the floor to move it.</span>
-            </>
+        <div className="mw-furnish-content">
+          {mode === "In room" && (
+            <div className="mw-inventory">
+              {items.map((piece, i) => (
+                <button className="mw-row" key={i} aria-pressed={i === index} onClick={() => select(i)}>
+                  <PlanIcon kind={piece.kind} />
+                  <span>{labels[piece.kind]}</span>
+                  <small>{i + 1}</small>
+                </button>
+              ))}
+              {!items.length && <p>Add a piece from Furniture to begin.</p>}
+            </div>
           )}
-        </p>
-      )}
-      <footer>
-        <button
-          className="mw-icon"
-          disabled={saving || !history.length}
-          aria-label="Undo"
-          title="Undo"
-          onClick={undo}
-        >
-          <IconArrowBackUp size={18} />
-        </button>
-        <button className="mw-secondary" disabled={saving || !edited} onClick={() => apply(source, 0, true)}>
-          Reset
-        </button>
-        <button className="mw-primary" disabled={saving || !edited} onClick={save}>
-          {saving ? "Saving…" : "Save layout"}
-        </button>
-      </footer>
-    </aside>
+          <div className="mw-floor-frame" hidden={mode !== "Floor plan"}>
+            <div
+              className="mw-floor"
+              role="group"
+              aria-label="Studio floor plan"
+              aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight R Delete"
+              tabIndex={0}
+              ref={board}
+              onPointerDown={start}
+              onPointerMove={move}
+              onPointerCancel={() => {
+                drag.current = null;
+              }}
+              onLostPointerCapture={() => {
+                drag.current = null;
+              }}
+            >
+              <div className="mw-entry" aria-hidden />
+              {items.map((item, i) => {
+                const { w, d } = footprint({ ...item, turn: 0 });
+                return (
+                  <button
+                    key={i}
+                    data-piece={i}
+                    data-kind={item.kind}
+                    disabled={saving}
+                    aria-label={labels[item.kind] + " " + (i + 1)}
+                    aria-pressed={i === index}
+                    onClick={() => {
+                      select(i);
+                      warn("");
+                    }}
+                    style={{
+                      left: ((item.x + 6 - w / 2) / 12) * 100 + "%",
+                      top: (item.z + 5 - d / 2) * 10 + "%",
+                      width: (w / 12) * 100 + "%",
+                      height: d * 10 + "%",
+                      rotate: item.turn * 90 + "deg",
+                    }}
+                  >
+                    <PlanIcon kind={item.kind} />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {mode === "Furniture" && (
+            <FurnitureCatalog color={studio.color} add={add} disabled={saving || items.length >= 24} />
+          )}
+        </div>
+        <label className="mw-grid-choice">
+          <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> Snap to grid
+        </label>
+        <fieldset disabled={saving || !selected} className="mw-furnish-tools">
+          <button
+            aria-label="Previous piece"
+            onClick={() => {
+              select((index + items.length - 1) % items.length);
+              warn("");
+            }}
+          >
+            <IconChevronLeft size={16} />
+          </button>
+          <strong aria-live="polite">{selected ? labels[selected.kind] : "Empty"}</strong>
+          <button
+            aria-label="Next piece"
+            onClick={() => {
+              select((index + 1) % items.length);
+              warn("");
+            }}
+          >
+            <IconChevronRight size={16} />
+          </button>
+          <button title="Rotate (R)" onClick={rotate}>
+            <IconRotateClockwise size={17} />
+            Rotate
+          </button>
+          <button title="Remove (Delete)" aria-label="Remove piece" onClick={remove}>
+            <IconTrash size={17} />
+          </button>
+        </fieldset>
+
+        {issue ? (
+          <p role="alert">{issue}</p>
+        ) : (
+          <p>
+            {items.length} / 24 ·{" "}
+            {items.length === 0 ? (
+              "Choose a piece to add it."
+            ) : items.length === 24 ? (
+              "Remove a piece to add another."
+            ) : (
+              <>
+                <span className="mw-desktop">Drag or use arrow keys to move. R rotates.</span>
+                <span className="mw-mobile">Drag a piece or tap the floor to move it.</span>
+              </>
+            )}
+          </p>
+        )}
+        <footer>
+          <button
+            className="mw-icon"
+            disabled={saving || !history.length}
+            aria-label="Undo"
+            title="Undo"
+            onClick={undo}
+          >
+            <IconArrowBackUp size={18} />
+          </button>
+          <button className="mw-icon" aria-label="Redo" disabled={saving || !redoStack.length} onClick={redo}>
+            <IconArrowForwardUp size={18} />
+          </button>
+          <button className="mw-secondary" disabled={saving || !edited} onClick={() => apply(source, 0, true)}>
+            Reset
+          </button>
+          <button className="mw-primary" disabled={saving || !edited} onClick={save}>
+            {saving ? "Saving…" : "Save layout"}
+          </button>
+        </footer>
+      </aside>
+    </>
   );
 }

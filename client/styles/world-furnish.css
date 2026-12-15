@@ -121,23 +121,6 @@
   height: 100%;
   pointer-events: none;
 }
-.mw-furniture-shop {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-}
-.mw-furniture-shop button {
-  display: grid;
-  place-items: center;
-  gap: 4px;
-  padding: 7px 4px;
-  font-size: 11.5px;
-  font-weight: 530;
-  border-radius: 10px;
-  background: #f3f6f6;
-}
-.mw-furniture-shop svg { width: 38px; height: 22px; }
-.mw-furniture-shop button:hover:not(:disabled),
 .mw-furnish-tools button:hover:not(:disabled) {
   background: #e0efec;
   color: #125f57;
@@ -182,16 +165,10 @@
     border-radius: 18px;
   }
   .mw-furnish-content {
-    grid-template-columns: minmax(0, 1fr) 104px;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
     gap: 8px;
   }
-  .mw-furniture-shop {
-    grid-template-columns: 1fr 1fr;
-    gap: 4px;
-  }
-  .mw-furniture-shop button { gap: 2px; padding: 4px 2px; font-size: 10.5px; }
-  .mw-furniture-shop svg { height: 17px; width: 29px; }
   .mw-furnish h2 { font-size: 16px; }
   .mw-furnish-tools { padding: 3px 0; }
 }
@@ -208,7 +185,20 @@
     max-height: calc(100dvh - 12px);
   }
   .mw-furnish-content { grid-template-columns: 1fr 106px; gap: 7px; align-items: center; }
-  .mw-furniture-shop { grid-template-columns: 1fr 1fr; gap: 3px; }
-  .mw-furniture-shop button { gap: 2px; padding: 3px 1px; font-size: 10px; }
-  .mw-furniture-shop svg { height: 15px; width: 27px; }
 }
+.mw-orbit {position:absolute;inset:0;touch-action:none;cursor:grab;outline:none;}
+.mw-orbit:active {cursor:grabbing!important;}
+.mw-orbit-info {position:absolute;bottom:24px;left:calc(50% - 193px);translate:-50% 0;text-align:center;white-space:nowrap;font-size:13px;pointer-events:none;padding:10px 16px;}
+.mw-grid-choice {display:flex;gap:8px;align-items:center;font-size:12px;font-weight:500;}
+.mw-grid-choice input {accent-color:#127363;}
+.mw-furnish .mw-furnish-content {display:block;min-width:0;}
+.mw-furnish .mw-floor-frame[hidden] {display:none;}
+.mw-furnish .mw-tabs {background:#edf1ef;}
+.mw-furnish .mw-tabs button {min-width:0;white-space:nowrap;font-size:12px;}
+.mw-inventory {max-height:min(43dvh,410px);overflow:auto;}
+.mw-inventory svg {width:34px;height:30px;}
+.mw-inventory .mw-row[aria-pressed=true]{background:#e2f3f0;color:#086753;}
+.mw-furnish footer .mw-icon {margin-right:0;}
+.mw-furnish footer .mw-primary {flex:1;}
+@media(max-width:850px){.mw-orbit-info{display:none;}}
+@media(max-width:680px){.mw-inventory{max-height:145px;}.mw-furnish .mw-floor-frame{margin:auto;width:min(100%,28dvh);}}

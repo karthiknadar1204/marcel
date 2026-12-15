@@ -349,6 +349,10 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
       return room.editorPoint((2 * (x - rect.left)) / rect.width - 1, 1 - (2 * (y - rect.top)) / rect.height);
     },
     orbit: room.orbit,
+    zoomEditor(delta: number) {
+      controls.zoom = Math.max(0.68, Math.min(1.6, controls.zoom * Math.exp(delta * 0.001)));
+    },
+    highlight: room.highlight,
     decorate(editing: boolean) {
       room.edit(editing);
       controls.zoom = 1;

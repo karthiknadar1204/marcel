@@ -1,4 +1,17 @@
-import { Color, Group, Light, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3 } from "three";
+import {
+  BufferGeometry,
+  LineBasicMaterial,
+  LineLoop,
+  Color,
+  Group,
+  Light,
+  PerspectiveCamera,
+  Plane,
+  Raycaster,
+  Scene,
+  Vector2,
+  Vector3,
+} from "three";
 import { createInterior } from "./interior";
 import { footprint } from "./interior/furniture";
 import { clamp } from "./motion";
@@ -8,6 +21,18 @@ import type { Furniture, Pose, Studio } from "./types";
 export function studioRoom(city: Scene) {
   const scene = new Scene();
   const space = new Group();
+  const outline = new LineLoop(
+    new BufferGeometry().setFromPoints([
+      new Vector3(-0.5, 0, -0.5),
+      new Vector3(0.5, 0, -0.5),
+      new Vector3(0.5, 0, 0.5),
+      new Vector3(-0.5, 0, 0.5),
+    ]),
+    new LineBasicMaterial({ color: 0x00634d, depthTest: false, transparent: true }),
+  );
+  outline.renderOrder = 20;
+  outline.visible = false;
+  scene.add(outline);
   const lens = new PerspectiveCamera(44, 1, 0.05, 520);
   const floor = new Plane(new Vector3(0, 1, 0), 0);
   const ray = new Raycaster();
@@ -82,6 +107,13 @@ export function studioRoom(city: Scene) {
     lens,
     prepare,
     editorPoint,
+    highlight(item: Furniture | undefined) {
+      outline.visible = !!item;
+      if (!item) return;
+      const box = footprint(item);
+      outline.scale.set(box.w + 0.14, 1, box.d + 0.14);
+      outline.position.set(box.x, 0.065, box.z);
+    },
     orbit(dx: number, dy: number) {
       spin = clamp(spin + dx * 0.008, -1.18, 1.18);
       elevation = clamp(elevation + dy * 0.007, 0.36, 1.43);
@@ -131,6 +163,8 @@ export function studioRoom(city: Scene) {
       inside?.update(t, dt);
     },
     dispose() {
+      outline.geometry.dispose();
+      outline.material.dispose();
       inside?.dispose();
       space.removeFromParent();
     },

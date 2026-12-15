@@ -41,6 +41,7 @@ function Decorator({ w, studio }: { w: WorldState; studio: Studio }) {
   return (
     <Furnish
       studio={studio}
+      game={runtime}
       initial={studio.furniture ?? defaultFurniture}
       close={w.close}
       onPreview={(items) => runtime?.layout(items)}
