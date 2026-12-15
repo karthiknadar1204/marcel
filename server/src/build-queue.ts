@@ -60,7 +60,7 @@ export function ownsJob(lease: BuildLease) {
 
 export async function renewBuildLease(lease: BuildLease) {
   const rows = await db.update(buildJobs).set({ leaseExpiresAt: leaseExpiry, updatedAt: sql`now()` })
-    .from(deployments).where(and(ownsJob(lease), eq(buildJobs.deploymentId, deployments.id), inArray(deployments.status, ['preparing', 'building'])))
+    .from(deployments).where(and(ownsJob(lease), eq(buildJobs.deploymentId, deployments.id), inArray(deployments.status, ['preparing', 'building', 'publishing'])))
     .returning({ id: buildJobs.deploymentId });
   return rows.length === 1;
 }

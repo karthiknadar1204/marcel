@@ -1,0 +1,175 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "89209941-32b0-44d9-b8c7-3d689aa81e7a",
+  "prevIds": [
+    "3dd1faf5-b647-4e7e-a276-32ecb37cf3aa"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "build_jobs",
+        "build_finished_at"
+      ],
+      "writes": [
+        "s|col|public.build_jobs.build_finished_at",
+        "n|col|public.build_jobs.build_finished_at",
+        "e|col|public.build_jobs.build_finished_at"
+      ],
+      "reads": [
+        "n|tbl|public.build_jobs",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "deployments",
+        "preview_host"
+      ],
+      "writes": [
+        "s|col|public.deployments.preview_host",
+        "n|col|public.deployments.preview_host",
+        "e|col|public.deployments.preview_host"
+      ],
+      "reads": [
+        "n|tbl|public.deployments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "deployments",
+        "deployments_preview_host"
+      ],
+      "writes": [
+        "s|idx|public.deployments_preview_host",
+        "n|idx|public.deployments_preview_host",
+        "e|idx|public.deployments_preview_host",
+        "n|rel|public.deployments_preview_host"
+      ],
+      "reads": [
+        "n|tbl|public.deployments",
+        "n|sch|public",
+        "n|col|public.deployments.preview_host"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "deployments",
+        "deployments_publishing"
+      ],
+      "writes": [
+        "s|idx|public.deployments_publishing",
+        "n|idx|public.deployments_publishing",
+        "e|idx|public.deployments_publishing",
+        "n|rel|public.deployments_publishing"
+      ],
+      "reads": [
+        "n|tbl|public.deployments",
+        "n|sch|public",
+        "n|col|public.deployments.created_at",
+        "n|col|public.deployments.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "build_jobs",
+        "name": "build_finished_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployments",
+        "name": "preview_host",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployments",
+        "name": "deployments_preview_host",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "preview_host",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"preview_host\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployments",
+        "name": "deployments_publishing",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"status\" = 'publishing'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}
