@@ -1,3 +1,5 @@
+import { analyticsRoutes } from './routes/analytics.routes';
+import { publicAnalytics } from './analytics/public';
 import { Hono } from 'hono';
 import { auth } from './config/auth';
 import { githubRoutes } from './routes/github.routes';
@@ -11,6 +13,8 @@ app.use('*', servePreview);
 app.get('/', c => c.text('Hello Hono!'));
 app.route('/api/github/source', sourceRoutes);
 app.route('/api/github', githubRoutes);
+app.route('/', publicAnalytics);
+app.route('/api/projects/:projectId/analytics', analyticsRoutes);
 app.route('/api/projects', projectRoutes);
 app.on(['GET', 'POST'], '/api/auth/*', c => auth.handler(c.req.raw));
 
