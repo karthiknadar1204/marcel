@@ -31,16 +31,31 @@ export function ProjectSetupSkeleton() {
   </div></LoadingRegion>;
 }
 
-export function ProjectListSkeleton() {
-  return <LoadingRegion label="Loading workspace projects"><div className="projects-title"><h2 className="section-name">Projects</h2></div>
+export function ProjectListSkeleton({ section }: { section: "projects" | "deployments" }) {
+  return <LoadingRegion label={`Loading ${section}`}>
+    {section === "projects" && <div className="projects-title"><h2 className="section-name">Projects</h2></div>}
     <div className="workspace-panel sk-project"><Skeleton className="sk-icon" /><div className="sk-stack"><Skeleton className="sk-name" /><Skeleton className="sk-branch" /></div></div>
   </LoadingRegion>;
 }
 
+function FactsSkeleton() {
+  return <div className="workspace-panel project-facts">{[0, 1, 2, 3, 4].map(row =>
+    <div key={row}><Skeleton className="sk-label" /><Skeleton className="sk-name" /></div>)}</div>;
+}
+
 export function ProjectOverviewSkeleton() {
   return <LoadingRegion label="Loading project"><div className="project-heading"><Skeleton className="sk-title" /></div>
-    <div className="workspace-panel project-facts">{[0, 1, 2, 3].map(row => <div key={row}><Skeleton className="sk-label" /><Skeleton className="sk-name" /></div>)}</div>
-    <h2 className="section-name">Deployments</h2><div className="workspace-panel deployment-empty"><Skeleton className="sk-icon" /><Skeleton className="sk-name" /></div>
+    <h2 className="section-name">Recent deployments</h2><div className="workspace-panel deployment-empty"><Skeleton className="sk-icon" /><Skeleton className="sk-name" /></div>
+    <h2 className="section-name">Project settings</h2><FactsSkeleton />
+  </LoadingRegion>;
+}
+
+export function DeploymentSkeleton() {
+  return <LoadingRegion label="Loading deployment">
+    <div className="guide-link"><Skeleton className="sk-name" /></div>
+    <div className="project-heading"><h1>Deployment details</h1><Skeleton className="sk-label" /></div>
+    <FactsSkeleton />
+    <h2 className="section-name">Build settings</h2><FactsSkeleton />
   </LoadingRegion>;
 }
 

@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { getProjects } from "@/lib/session";
+import { DeploymentStatus } from "./deployment-summary";
 
 export async function WorkspaceProjects({ workspace, page, children }: { workspace: string; page: number; children: ReactNode }) {
   const result = await getProjects(page);
@@ -16,7 +17,10 @@ export async function WorkspaceProjects({ workspace, page, children }: { workspa
       {result.projects.map(project => <li key={project.id}><Link href={`/${workspace}/projects/${project.id}`}>
         <span className="provider-symbol"><IconFolder aria-hidden="true" /></span>
         <div><strong>{project.name}</strong><small>{project.repository} · {project.root}</small></div>
-        <span className="project-label">Imported</span><IconArrowUpRight aria-hidden="true" />
+        {project.latestStatus
+          ? <DeploymentStatus status={project.latestStatus} />
+          : <span className="project-label">Imported</span>}
+        <IconArrowUpRight aria-hidden="true" />
       </Link></li>)}
     </ul>
     {(page > 1 || result.hasMore) && <nav className="project-pagination" aria-label="Project pages">

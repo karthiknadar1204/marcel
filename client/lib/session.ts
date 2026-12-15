@@ -1,9 +1,10 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { cache } from "react";
 import { backendOrigin } from "./backend";
 
-import type { Project, ProjectList } from "./projects";
+import type { Deployment, DeploymentRequest, Project, ProjectList } from "./projects";
 import type { RepositoryAccess } from "@/lib/github-types";
 
 export type WorkspaceUser = { name: string; email: string; workspaceSlug: string };
@@ -88,24 +89,42 @@ export async function getRepositoryAccess(account: string | undefined): Promise<
   return response.json();
 }
 
-function projectPath(id: string): `/api/projects/${string}` {
+function validId(id: string) {
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) notFound();
-  return `/api/projects/${id}`;
+  return id;
 }
 
-export async function getProjects(page: number): Promise<ProjectList | null> {
+function projectPath(id: string): `/api/projects/${string}` {
+  return `/api/projects/${validId(id)}`;
+}
+
+export const getProjects = cache(async (page: number): Promise<ProjectList | null> => {
   const response = await sessionRequest("/api/projects", new URLSearchParams({ page: String(page) })).catch(() => undefined);
   if (response === null || response?.status === 401) redirect("/login");
   if (!response?.ok) return null;
   return response.json();
-}
+});
 
-export async function getProject(id: string): Promise<Project | null> {
-  const response = await sessionRequest(projectPath(id)).catch(() => undefined);
+async function projectResource<T>(path: `/api/projects/${string}`): Promise<T | null> {
+  const response = await sessionRequest(path).catch(() => undefined);
   if (response === null || response?.status === 401) redirect("/login");
   if (response?.status === 404) notFound();
   if (!response?.ok) return null;
   return response.json();
+}
+
+export function getProject(id: string) {
+  return projectResource<Project>(projectPath(id));
+}
+
+export function getDeployment(projectId: string, deploymentId: string) {
+  return projectResource<Deployment>(`${projectPath(projectId)}/deployments/${validId(deploymentId)}`);
+}
+
+export function createDeployment(id: string, input: DeploymentRequest) {
+  return sessionRequest(`${projectPath(id)}/deployments`, undefined, {
+    method: "POST", body: JSON.stringify(input),
+  }).catch(() => undefined);
 }
 
 export function mutateProject(id: string | null, method: "POST" | "PUT" | "DELETE", body?: string) {

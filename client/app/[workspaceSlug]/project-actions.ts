@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { ProjectSettings, ProjectSource } from "@/lib/projects";
-import { mutateProject, requireWorkspaceUser } from "@/lib/session";
+import type { DeploymentRequest, ProjectSettings, ProjectSource } from "@/lib/projects";
+import { createDeployment, mutateProject, requireWorkspaceUser } from "@/lib/session";
 
 export async function saveProject(workspace: string, id: string | null, input: ProjectSettings | (ProjectSettings & ProjectSource)) {
   const user = await requireWorkspaceUser(workspace, "/login");
@@ -15,6 +15,18 @@ export async function saveProject(workspace: string, id: string | null, input: P
   const path = `/${user.workspaceSlug}`;
   revalidatePath(path, "layout");
   redirect(`${path}/projects/${result.id}${result.created === false ? "?existing=1" : ""}`);
+}
+
+export async function deployProject(workspace: string, id: string, input: DeploymentRequest) {
+  const user = await requireWorkspaceUser(workspace, "/login");
+  const response = await createDeployment(id, input);
+  if (response === null || response?.status === 401) redirect("/login");
+  const result = await response?.json().catch(() => null);
+  if (!response?.ok || !result?.id) return String(result?.error ?? "Couldn’t confirm the deployment. Try again.");
+  const path = `/${user.workspaceSlug}/projects/${id}`;
+  revalidatePath(`/${user.workspaceSlug}`);
+  revalidatePath(path);
+  redirect(`${path}/deployments/${result.id}`);
 }
 
 export async function deleteProject(workspace: string, id: string) {

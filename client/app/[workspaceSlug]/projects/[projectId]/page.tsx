@@ -1,4 +1,4 @@
-import { IconArrowLeft, IconBrandGithub, IconDownload, IconGitBranch, IconHistory } from "@tabler/icons-react";
+import { IconArrowLeft, IconBrandGithub, IconDownload, IconGitBranch } from "@tabler/icons-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -9,6 +9,8 @@ import { ProjectSetup } from "../../import/project-setup";
 import { ProjectOverviewSkeleton, ProjectSetupSkeleton } from "../../workspace-skeletons";
 import { Workspace } from "../../workspace";
 import { DeleteProject } from "./delete-project";
+import { DeployProject } from "./deploy-project";
+import { RecentDeployments } from "../../deployment-summary";
 
 export const metadata: Metadata = { title: "Project | Marcel" };
 
@@ -41,8 +43,14 @@ async function ProjectDetails({ workspace, id, editing, existing }: DetailProps)
   return <>
     <div className="project-heading"><h1>{project.name}</h1>
       <Link className={buttonVariants({ variant: "outline", className: "edit-project" })} href={`${path}?edit=1`}>Edit setup</Link>
+      {project.source && <DeployProject key={`${project.updatedAt}-${project.deployments[0]?.id}`} workspace={workspace} id={project.id}
+        commitSha={project.source.sha} projectUpdatedAt={project.updatedAt} />}
     </div>
     {existing && <p role="status" className="repo-notice">This repository and directory were already imported. Your saved settings are unchanged.</p>}
+    {!project.source && <p className="repo-notice">Select a commit in <Link href={`${path}?edit=1`}>Edit setup</Link> before deploying.</p>}
+    <h2 className="section-name">Recent deployments</h2>
+    <RecentDeployments path={path} deployments={project.deployments} />
+    <h2 className="section-name">Project settings</h2>
     <dl className="workspace-panel project-facts">
       <div><dt>Git repository</dt><dd><IconBrandGithub />{project.repository}</dd></div>
       <div><dt>Branch</dt><dd><IconGitBranch />{project.source?.branch ?? project.branch}</dd></div>
@@ -61,8 +69,6 @@ async function ProjectDetails({ workspace, id, editing, existing }: DetailProps)
       <div><dt>Environment variables</dt><dd>{project.variables.length ? project.variables.map(({key, target}) =>
         <code key={`${key}:${target}`}>{key} · {targetLabels[target]}</code>) : "None"}</dd></div>
     </dl>
-    <h2 className="section-name">Deployments</h2>
-    <div className="workspace-panel deployment-empty"><IconHistory aria-hidden="true" /><div><h3>No deployments yet</h3></div></div>
     <div className="project-management">
       {project.source && <a className="guide-link" href={`/api/projects/${project.id}/archive`} download><IconDownload />Download source</a>}
       <DeleteProject workspace={workspace} id={project.id} name={project.name} />

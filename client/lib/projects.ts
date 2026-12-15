@@ -1,7 +1,15 @@
 export type VariableTarget = "both" | "production" | "preview";
 export type Variable = { key: string; target: VariableTarget };
 export type ProjectSummary = { id: string; name: string; root: string; repository: string };
-export type ProjectList = { projects: ProjectSummary[]; hasMore: boolean };
+export type WorkspaceDeployment = Pick<DeploymentSummary, "id" | "status" | "environment" | "createdAt"> & {
+  projectId: string;
+  projectName: string;
+};
+export type ProjectList = {
+  projects: (ProjectSummary & { latestStatus: DeploymentSummary["status"] | null })[];
+  hasMore: boolean;
+  deployments: WorkspaceDeployment[];
+};
 export type ProjectSource = { repositoryId: number; githubAccountId: string };
 export type Revision = { branch: string; sha: string };
 export type Commit = { sha: string; message: string; author: string | null; date: string | null };
@@ -12,11 +20,34 @@ export type SourceDetails = Revision & Commit & {
   buildCommand: string | null;
   outputDirectory: string | null;
 };
+export type DeploymentEnvironment = Exclude<VariableTarget, "both">;
+export type DeploymentRequest = {
+  requestId: string;
+  environment: DeploymentEnvironment;
+  commitSha: string;
+  projectUpdatedAt: string;
+};
+export type DeploymentSummary = {
+  id: string;
+  status: "queued" | "preparing" | "building" | "publishing" | "ready" | "failed" | "canceled";
+  environment: DeploymentEnvironment;
+  branch: string;
+  commitSha: string;
+  commitMessage: string;
+  createdAt: string;
+};
+export type Deployment = DeploymentSummary & Pick<SourceDetails, "framework" | "installCommand" | "buildCommand" | "outputDirectory"> & {
+  projectName: string;
+  repository: string;
+  root: string;
+};
 export type Project = ProjectSummary & ProjectSource & {
   branch: string;
   source: SourceDetails | null;
   private: boolean;
   variables: Variable[];
+  updatedAt: string;
+  deployments: DeploymentSummary[];
 };
 export type ProjectSettings = {
   revision: Revision;

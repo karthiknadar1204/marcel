@@ -1,5 +1,5 @@
 import {
-  IconArrowRight, IconBook2, IconBrandGithub, IconCircleCheck, IconGitBranch, IconHistory, IconWorld,
+  IconArrowRight, IconBook2, IconBrandGithub, IconCircleCheck, IconGitBranch, IconWorld,
 } from "@tabler/icons-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { getLinkedProviders, requireWorkspaceUser } from "@/lib/session";
 import { ConnectionSkeleton, ProjectListSkeleton } from "./workspace-skeletons";
 import { WorkspaceProjects } from "./projects-list";
+import { WorkspaceDeployments } from "./deployment-summary";
 import { Workspace } from "./workspace";
 
 async function ProviderConnection({ provider }: { provider: "google" | "github" }) {
@@ -30,7 +31,7 @@ export default async function Overview({ params, searchParams }: PageProps<"/[wo
       </div>
       <div className="overview-grid">
         <section className="project-section" aria-label="Projects">
-          <Suspense key={page} fallback={<ProjectListSkeleton />}>
+          <Suspense key={page} fallback={<ProjectListSkeleton section="projects" />}>
             <WorkspaceProjects workspace={user.workspaceSlug} page={page}>
               <h2 className="section-name" id="projects-title">Projects</h2>
               <div className="first-project workspace-panel">
@@ -70,10 +71,9 @@ export default async function Overview({ params, searchParams }: PageProps<"/[wo
           </section>
           <section aria-labelledby="deployments-title">
             <h2 className="section-name" id="deployments-title">Recent deployments</h2>
-            <div className="deployment-empty workspace-panel">
-              <IconHistory aria-hidden="true" />
-              <div><h3>No deployments yet</h3><p>Your releases will appear here.</p></div>
-            </div>
+            <Suspense fallback={<ProjectListSkeleton section="deployments" />}>
+              <WorkspaceDeployments workspace={user.workspaceSlug} page={page} />
+            </Suspense>
           </section>
         </div>
       </div>

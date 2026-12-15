@@ -7,6 +7,7 @@ for (const [path, login] of [
   ["/example-1000", "/login"],
   ["/example-1000/import", "/login?next=import"],
   ["/example-1000/projects/sample-draft", "/login"],
+  ["/example-1000/projects/sample-draft/deployments/sample-build", "/login"],
 ]) {
   test(`signed-out GET ${path} redirects before streaming the workspace`, async () => {
     const response = await fetch(new URL(path, origin), { redirect: "manual" });
