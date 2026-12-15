@@ -5,10 +5,10 @@ import { awsConfig } from './build-stack';
 
 const cdn = new CloudFrontClient({ ...awsConfig, region: 'us-east-1' });
 
-async function distribution(projectId: string) {
+export async function distribution(projectId: string, signal?: AbortSignal) {
   let Marker: string | undefined;
   do {
-    const { DistributionList: page } = await cdn.send(new ListDistributionsCommand({ Marker }));
+    const { DistributionList: page } = await cdn.send(new ListDistributionsCommand({ Marker }), { abortSignal: signal });
     const match = page?.Items?.find(item => item.Comment === 'Marcel ' + projectId);
     if (match) return match;
     Marker = page?.NextMarker;

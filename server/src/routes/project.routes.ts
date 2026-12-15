@@ -1,4 +1,4 @@
-import { runtime, runtimeDetails, runtimeEvents } from '../controllers/runtime.controller';
+import { cdnMetrics, runtime, runtimeDetails, runtimeEvents } from '../controllers/runtime.controller';
 import { Hono } from 'hono';
 import { deploymentStream } from '../controllers/deployment-stream.controller';
 import { cancelDeployment, createDeployment, deploymentDetails, updateProduction } from '../controllers/deployment.controller';
@@ -17,6 +17,7 @@ projectRoutes.get('/', listProjects);
 projectRoutes.get('/:id', projectDetails);
 projectRoutes.get('/:id/runtime', runtime);
 projectRoutes.get('/:id/runtime/events', runtimeEvents);
+projectRoutes.get('/:id/runtime/cdn', cdnMetrics);
 projectRoutes.get('/:id/runtime/:request', runtimeDetails);
 projectRoutes.get('/:id/domains', projectDomains);
 projectRoutes.get('/:id/history', history);

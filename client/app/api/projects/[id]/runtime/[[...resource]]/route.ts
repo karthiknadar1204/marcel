@@ -4,7 +4,7 @@ export async function GET(request: Request, context: RouteContext<"/api/projects
   const { id, resource = [] } = await context.params;
   const uuid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
   const [child] = resource;
-  if (!uuid.test(id) || resource.length > 1 || (child && child !== "events" && !uuid.test(child))) {
+  if (!uuid.test(id) || resource.length > 1 || (child && child !== "events" && child !== "cdn" && !uuid.test(child))) {
     return new Response(null, { status: 404 });
   }
   const path = `/api/projects/${id}/runtime${child ? "/" + child : ""}` as const;

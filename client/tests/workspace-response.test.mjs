@@ -26,9 +26,9 @@ for (const [path, login] of [
   });
 }
 
-test("runtime history, detail and live endpoints require a session", async () => {
+test("runtime history, CDN, detail and live endpoints require a session", async () => {
   const path = `/api/projects/${crypto.randomUUID()}/runtime`;
-  for (const suffix of ["", "/" + crypto.randomUUID(), "/events"]) {
+  for (const suffix of ["", "/" + crypto.randomUUID(), "/events", "/cdn"]) {
     const response = await fetch(new URL(path + suffix, origin), { redirect: "manual" });
     assert.equal(response.status, 401);
   }

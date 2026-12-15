@@ -1,6 +1,6 @@
 import { and, desc, eq, getTableColumns, gte, isNotNull, lt, sql } from 'drizzle-orm';
 import { db } from '../config/db';
-import { deployments as d, projects, requests as r } from '../models';
+import { deployments as d, productionRoutes, projects, requests as r } from '../models';
 import type { RuntimeQuery } from '../validators/runtime';
 import { cutoff } from './runtime-ingest';
 
@@ -26,6 +26,13 @@ function filters(query: RuntimeQuery) {
     q ? sql`strpos(lower(concat_ws(' ', ${r.path}, ${r.host}, ${r.requestId}, ${r.traceId}, ${r.method}, ${r.status},
       ${r.failure}, ${d.branch}, ${d.commitSha}, ${r.logs}::text, ${r.spans}::text)), lower(${q})) > 0` : undefined,
   );
+}
+
+export async function runtimeDistribution(user: string, id: string) {
+  const [project] = await db.select({ host: productionRoutes.host }).from(projects)
+    .leftJoin(productionRoutes, eq(productionRoutes.projectId, projects.id))
+    .where(and(eq(projects.id, id), eq(projects.userId, user)));
+  return project;
 }
 
 export async function requestDetails(user: string, id: string, request: string) {
@@ -73,6 +80,7 @@ async function requestMetrics(where: ReturnType<typeof and>, start: number, inte
     timeout: sql<number>`count(*) filter (where ${r.failure} = 'timeout')::int`,
     clientErrors: sql<number>`count(*) filter (where ${r.status} between 400 and 499)::int`,
     invocations: sql<number>`count(${r.invocation})::int`,
+    timed: sql<number>`count(${duration})::int`,
     p50: sql<number | null>`percentile_cont(0.5) within group (order by ${duration})`,
     p95: sql<number | null>`percentile_cont(0.95) within group (order by ${duration})`,
     memory: sql<number | null>`max(${r.memory})`, capacity: sql<number | null>`max(${r.capacity})`,

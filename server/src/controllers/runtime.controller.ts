@@ -4,8 +4,9 @@ import { z } from 'zod';
 import type { SessionEnv } from '../middleware/session';
 import { listen } from '../repositories/deployment-events';
 import { findProjectName } from '../repositories/project';
-import { requestDetails, runtimePage } from '../repositories/runtime';
-import { runtimeQuery } from '../validators/runtime';
+import { cloudFrontRequests } from '../integrations/aws/cdn-metrics';
+import { requestDetails, runtimeDistribution, runtimePage } from '../repositories/runtime';
+import { cdnQuery, runtimeQuery } from '../validators/runtime';
 
 export const runtime: Handler<SessionEnv, '/:id/runtime'> = async c => {
   const user = c.get('userId');
@@ -14,6 +15,21 @@ export const runtime: Handler<SessionEnv, '/:id/runtime'> = async c => {
   if (!query.success) return c.json({ error: 'Invalid request filters.' }, 400);
   if (!await findProjectName(user, id)) return c.body(null, 404);
   return c.json(await runtimePage(user, id, query.data));
+};
+
+export const cdnMetrics: Handler<SessionEnv, '/:id/runtime/cdn'> = async c => {
+  const query = cdnQuery.safeParse(c.req.query());
+  if (!query.success) return c.json({ error: 'Invalid CDN time range.' }, 400);
+  const id = c.req.param('id');
+  const project = await runtimeDistribution(c.get('userId'), id);
+  if (!project) return c.body(null, 404);
+  if (!project.host?.endsWith('.cloudfront.net')) return c.json({ state: 'unconfigured' });
+  try {
+    return c.json(await cloudFrontRequests(id, project.host, query.data.range));
+  } catch (error) {
+    console.warn('CloudFront metrics unavailable', id, error instanceof Error ? error.name : 'unknown');
+    return c.json({ error: 'CDN metrics are temporarily unavailable.' }, 503);
+  }
 };
 
 export const runtimeDetails: Handler<SessionEnv, '/:id/runtime/:request'> = async c => {

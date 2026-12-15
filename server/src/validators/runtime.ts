@@ -40,4 +40,6 @@ export const runtimeQuery = z.object({
   cursor: z.string().regex(/^\d{13}:[a-f0-9-]{36}$/).refine(v => z.guid().safeParse(v.slice(14)).success).optional(),
 });
 
+export const cdnQuery = runtimeQuery.pick({ range: true }).strict();
+
 export type RuntimeQuery = z.infer<typeof runtimeQuery>;
