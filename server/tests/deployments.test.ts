@@ -71,7 +71,13 @@ describe.skipIf(!branch)('deployment storage on Neon', () => {
     expect(jobs[0]).toMatchObject({ status: 'queued', attempts: 0 });
     const next = await submit({ ...input, requestId: crypto.randomUUID(), environment: 'production' });
     expect(next.status).toBe(201);
-    expect((await next.json()).id).not.toBe(first.id);
+    const production = await next.json();
+    expect(production.id).not.toBe(first.id);
+    const overview = await (await app.request('/api/projects', { headers })).json();
+    expect(overview.projects).toContainEqual(expect.objectContaining({ id: project.id, latestStatus: 'queued' }));
+    expect(overview.projects).toContainEqual(expect.objectContaining({ id: projectId, latestStatus: null }));
+    expect(overview.deployments.map((item: { id: string }) => item.id)).toEqual([production.id, first.id]);
+    expect(overview.deployments[0]).toMatchObject({ projectId: project.id, environment: 'production', status: 'queued' });
   }, 30000);
 
   test('deduplicates a request but permits a new deployment of the same commit', async () => {

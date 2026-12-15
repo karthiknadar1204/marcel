@@ -171,6 +171,8 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     const deployment = await queued.json();
     const permalink = url + '/deployments/' + deployment.id;
     expect((await app.request(permalink, { headers: guest.headers })).status).toBe(404);
+    const guestOverview = await (await app.request(endpoint, { headers: guest.headers })).json();
+    expect(guestOverview.deployments).toEqual([]);
     const edit = (data: typeof update) => app.request(url, { method: 'PUT', headers, body: JSON.stringify(data) });
     expect((await edit({ ...update, variables: [{ key: 'MISSING', target: 'both' }] })).status).toBe(409);
     expect((await edit({ ...update, root: 'server' })).status).toBe(200);

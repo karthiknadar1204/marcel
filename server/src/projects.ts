@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
@@ -6,7 +6,9 @@ import { z } from 'zod';
 import { auth } from './auth';
 import { db } from './config/db';
 import { projects, projectVariables } from './config/schema';
-import { deploymentRequest, getDeployment, queueDeployment, recentDeployments } from './deployments';
+import {
+  deploymentRequest, getDeployment, latestForProject, queueDeployment, recentDeployments, workspaceDeployments,
+} from './deployments';
 import { inspectSource } from './framework';
 import { GitHubSource, installationSource, sourceError, type Revision } from './github-source';
 import { resolveRepository } from './github';
@@ -54,11 +56,17 @@ projectRoutes.get('/', async c => {
   const page = z.coerce.number().int().min(1).max(100000).safeParse(c.req.query('page') ?? 1);
   if (!page.success) return c.json({ error: 'Invalid page.' }, 400);
   const size = 25;
-  const items = await db.select({
-    id: projects.id, name: projects.name, repository: projects.repository, root: projects.root,
-  }).from(projects).where(eq(projects.userId, c.get('userId')))
-    .orderBy(desc(projects.updatedAt), projects.id).limit(size + 1).offset((page.data - 1) * size);
-  return c.json({ projects: items.slice(0, size), hasMore: items.length > size });
+  const userId = c.get('userId');
+  const latest = latestForProject(1);
+  const [items, deployments] = await Promise.all([
+    db.select({
+      id: projects.id, name: projects.name, repository: projects.repository, root: projects.root,
+      latestStatus: latest.status,
+    }).from(projects).leftJoinLateral(latest, sql`true`).where(eq(projects.userId, userId))
+      .orderBy(desc(projects.updatedAt), projects.id).limit(size + 1).offset((page.data - 1) * size),
+    workspaceDeployments(userId),
+  ]);
+  return c.json({ projects: items.slice(0, size), hasMore: items.length > size, deployments });
 });
 
 projectRoutes.get('/:id', async c => {

@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { db } from './config/db';
@@ -55,6 +55,23 @@ export function queueDeployment(userId: string, projectId: string, input: z.infe
 export function recentDeployments(projectId: string) {
   return db.select(summary).from(deployments).where(eq(deployments.projectId, projectId))
     .orderBy(desc(deployments.createdAt), desc(deployments.id)).limit(5);
+}
+
+export function latestForProject(limit: number) {
+  return db.select({
+    id: deployments.id, environment: deployments.environment, status: deployments.status, createdAt: deployments.createdAt,
+  }).from(deployments).where(eq(deployments.projectId, projects.id))
+    .orderBy(desc(deployments.createdAt), desc(deployments.id)).limit(limit).as('recent');
+}
+
+export function workspaceDeployments(userId: string) {
+  const limit = 3;
+  const recent = latestForProject(limit);
+  return db.select({
+    projectId: projects.id, projectName: projects.name,
+    id: recent.id, environment: recent.environment, status: recent.status, createdAt: recent.createdAt,
+  }).from(projects).innerJoinLateral(recent, sql`true`).where(eq(projects.userId, userId))
+    .orderBy(desc(recent.createdAt), desc(recent.id)).limit(limit);
 }
 
 export async function getDeployment(userId: string, projectId: string, deploymentId: string) {
