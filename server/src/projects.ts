@@ -51,6 +51,8 @@ projectRoutes.onError((error, c) => {
   if (cause instanceof Error && 'code' in cause && cause.code === '23505') {
     return c.json({ error: 'This workspace already uses that project name or repository directory.' }, 409);
   }
+  console.error('Project request failed', c.req.method, error.name, cause?.constructor?.name,
+    cause && typeof cause === 'object' && 'code' in cause ? cause.code : 'unknown');
   return c.json({ error: 'Unable to access project data. Try again.' }, 500);
 });
 

@@ -1,5 +1,6 @@
 import { createAppAuth } from '@octokit/auth-app';
 import { readFile } from 'node:fs/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 
 export const sha = z.string().regex(/^[a-f0-9]{40}$/);
@@ -14,12 +15,27 @@ export const repositoryData = z.object({
   id: z.int().positive(), full_name: z.string(), default_branch: z.string(), private: z.boolean(),
 });
 
+async function githubRead(url: string | URL, options: RequestInit, ms: number, signal: AbortSignal | undefined) {
+  const read = () => fetch(url, { ...options, signal: timeout(ms, signal) });
+  try {
+    const response = await read();
+    if (![500, 502, 503, 504].includes(response.status) || response.headers.has('retry-after') ||
+        response.headers.get('x-ratelimit-remaining') === '0') return response;
+    await response.body?.cancel();
+  } catch (error) {
+    if (signal?.aborted || !(error instanceof Error)) throw error;
+    const code = 'code' in error ? String(error.code) : '';
+    if (error.name !== 'TimeoutError' && !['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EAI_AGAIN'].includes(code)) throw error;
+  }
+  await sleep(350, undefined, { signal });
+  return read();
+}
+
 export async function githubRequest(path: string, accessToken?: string, signal?: AbortSignal) {
-  const response = await fetch(`https://api.github.com${path}`, {
+  const response = await githubRead(`https://api.github.com${path}`, {
     headers: { ...(accessToken && { Authorization: `Bearer ${accessToken}` }), Accept: 'application/vnd.github+json', 'User-Agent': 'Marcel' },
     redirect: 'error',
-    signal: timeout(10000, signal),
-  });
+  }, 10000, signal);
   if (!response.ok) {
     const limited = response.status === 429 || response.headers.has('retry-after') || response.headers.get('x-ratelimit-remaining') === '0';
     throw new GitHubError(response.status, limited);
@@ -46,16 +62,16 @@ export async function installationToken(repositoryId: number, installationId: nu
 export async function downloadArchive(fullName: string, commit: string, token: string | undefined, signal?: AbortSignal) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(fullName)) throw new Error('Invalid repository');
   const id = sha.parse(commit);
-  const response = await fetch(`https://api.github.com/repos/${fullName}/tarball/${id}`, {
+  const response = await githubRead(`https://api.github.com/repos/${fullName}/tarball/${id}`, {
     headers: { ...(token && { Authorization: `Bearer ${token}` }), 'User-Agent': 'Marcel' },
-    redirect: 'manual', signal: timeout(15000, signal),
-  });
+    redirect: 'manual',
+  }, 10000, signal);
   if (response.status !== 302) throw new GitHubError(response.status, response.status === 429);
   const location = new URL(response.headers.get('location') ?? '');
   if (location.origin !== 'https://codeload.github.com' || location.username || location.password) {
     throw new Error('Unexpected archive location');
   }
-  const archive = await fetch(location, { redirect: 'error', signal: timeout(120000, signal) });
+  const archive = await githubRead(location, { redirect: 'error' }, 120000, signal);
   if (!archive.ok || !archive.body) throw new GitHubError(archive.status, false);
   return archive.body;
 }
