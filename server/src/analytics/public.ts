@@ -15,6 +15,8 @@ import { shareRoutes } from './share';
 
 export const publicAnalytics = new Hono<AppEnv>();
 const app = publicAnalytics;
+app.use('/oauth/*',bodyLimit({maxSize: 16384}));
+app.use('/mcp',bodyLimit({maxSize: 256 * 1024}));
 app.use('/api/webhooks/*', bodyLimit({maxSize: 2 * 1024 * 1024}));
 app.use('/api/event', bodyLimit({maxSize:8192}));
 app.use('/api/v1/*', bodyLimit({maxSize:256 * 1024}));

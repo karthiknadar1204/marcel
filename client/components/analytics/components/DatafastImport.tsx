@@ -1,4 +1,5 @@
 import { useState, useRef, type DragEvent, type ChangeEvent } from 'react';
+import { currencyDecimals } from '../shared/currency';
 import { unzip } from 'fflate';
 import { api, type Site } from '../lib/api';
 import {
@@ -235,6 +236,7 @@ export function DatafastImport({ site, onSuccess }: Props) {
         <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="font-semibold text-stone-800 text-sm">Ready to import</h4>
+            <p className="mt-2 text-sm text-stone-500">Daily totals are used to estimate session times and visitor journeys. Clear an earlier import before importing the same dates again.</p>
             <span className="text-xs font-medium text-stone-500">
               {preview.summary.totalDays} days detected ({preview.summary.dateRange?.from} → {preview.summary.dateRange?.to})
             </span>
@@ -256,7 +258,7 @@ export function DatafastImport({ site, onSuccess }: Props) {
             <div className="rounded-lg bg-surface p-2.5 shadow-sm border border-stone-100">
               <div className="text-stone-500">Revenue</div>
               <div className="text-base font-semibold text-emerald-600 mt-0.5">
-                {site.currency} {(preview.summary.totalRevenue / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                {site.currency} {(preview.summary.totalRevenue / 10 ** currencyDecimals(site.currency)).toLocaleString(undefined, { minimumFractionDigits: 2 })}
               </div>
             </div>
             <div className="rounded-lg bg-surface p-2.5 shadow-sm border border-stone-100">
@@ -299,7 +301,7 @@ export function DatafastImport({ site, onSuccess }: Props) {
           </div>
           <p className="text-xs text-emerald-700">
             Successfully imported {completed.visitors.toLocaleString()} visitors, {completed.pageviews.toLocaleString()} pageviews
-            {completed.revenue > 0 ? ` and ${site.currency} ${(completed.revenue / 100).toFixed(2)} in revenue.` : '.'}
+            {completed.revenue > 0 ? ` and ${site.currency} ${(completed.revenue / 10 ** currencyDecimals(site.currency)).toFixed(2)} in revenue.` : '.'}
           </p>
           <div className="pt-2">
             <a

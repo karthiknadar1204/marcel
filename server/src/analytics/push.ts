@@ -165,8 +165,9 @@ export async function flushPush(env: Env, origin: string): Promise<number> {
       .bind(...ids.flat())
       .all<PaymentRow>(),
     db
-      .prepare('SELECT * FROM analytics_push_subscriptions')
-      .all<SubscriptionRow & { user_email: string | null }>(),
+      .prepare('SELECT * FROM analytics_push_subscriptions WHERE site_id = ANY(?::text[])')
+      .bind([...new Set(ids.map(([siteId]) => siteId))])
+      .all<SubscriptionRow>(),
   ]);
   if (!subs.results.length) return 0;
 

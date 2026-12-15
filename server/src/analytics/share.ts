@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { analyticsDb } from './database';
 import { Hono, type Context } from 'hono';
 import type { AppEnv, Site } from './env';
@@ -35,16 +36,14 @@ export function anonymizeOverview<T extends { series: { customers: { name: strin
   return { ...o, series: o.series.map((p) => ({ ...p, customers: p.customers.map((x,i) => ({ ...x, id: String(i), name: null, visitor: null })) })) };
 }
 
-export function anonymizeRealtime<T extends { visitors: Record<string, unknown>[]; feed: Record<string, unknown>[] }>(r: T): T {
-  const ids = new Map<unknown, string>();
-  const anonymous = (id: unknown) => {
-    if (!ids.has(id)) ids.set(id, randomId(8));
-    return ids.get(id);
-  };
+function anonymizeRealtime(r: Awaited<ReturnType<typeof realtime>>, site: Site) {
+  const anonymous = (id: string | null) => id
+    ? createHmac('sha256',site.api_key).update(site.share_token + ':' + id).digest('hex').slice(0,20)
+    : null;
   return {
     ...r,
-    visitors: r.visitors.map((v) => ({ ...v, visitor_id: anonymous(v.visitor_id), session_id: null, name: null, email: null })),
-    feed: r.feed.map((f) => ({ ...f, id: anonymous(f.id), visitor_id: anonymous(f.visitor_id), name: null })),
+    visitors: r.visitors.map(v => ({ ...v, visitor_id: anonymous(v.visitor_id), session_id: null, name: null, email: null })),
+    feed: r.feed.map(f => ({ ...f, id: anonymous(f.id), visitor_id: anonymous(f.visitor_id), name: null })),
   };
 }
 
@@ -65,7 +64,7 @@ shareRoutes.get('/:token/breakdown', async (c) => {
   }
 });
 
-shareRoutes.get('/:token/realtime', async (c) => c.json(anonymizeRealtime(await realtime(analyticsDb, site(c)))));
+shareRoutes.get('/:token/realtime', async (c) => c.json(anonymizeRealtime(await realtime(analyticsDb, site(c)), site(c))));
 
 shareRoutes.get('/:token/bots', botStats);
 

@@ -522,6 +522,7 @@ export function generateMinilyticsImport(
     }
 
     const totalSessions = Math.max(day.sessions, day.visitors);
+    const visitorIds = Array.from({length: day.visitors || totalSessions}, () => 'v_df_' + randHex(12));
     let remainingPageviews = Math.max(day.pageviews, totalSessions);
 
     const pendingPayments = [...day.payments];
@@ -539,7 +540,7 @@ export function generateMinilyticsImport(
 
     for (let i = 0; i < totalSessions; i++) {
       const sid = 's_df_' + randHex(12);
-      const vid = 'v_df_' + randHex(12);
+      const vid = visitorIds[i % visitorIds.length];
 
       const timeOffset = Math.floor(6 * 3600_000 + (i / Math.max(totalSessions, 1)) * 16 * 3600_000 + Math.random() * 300_000);
       const startedAt = dayStart + Math.min(timeOffset, 86_300_000);
@@ -549,17 +550,17 @@ export function generateMinilyticsImport(
       const src = sourcePool[i % sourcePool.length];
       const entryPage = entryPool.length > 0 ? entryPool[i % entryPool.length] : pagesPool[i % pagesPool.length];
       const exitPage = pagesPool[(i + 1) % pagesPool.length];
-      const country = countryPool.length > 0 ? countryPool[i % countryPool.length] : 'US';
-      const device = devicePool.length > 0 ? devicePool[i % devicePool.length] : 'Desktop';
-      const browser = browserPool.length > 0 ? browserPool[i % browserPool.length] : 'Chrome';
-      const os = osPool.length > 0 ? osPool[i % osPool.length] : 'Mac OS';
+      const country = countryPool.length > 0 ? countryPool[i % countryPool.length] : null;
+      const device = devicePool.length > 0 ? devicePool[i % devicePool.length] : null;
+      const browser = browserPool.length > 0 ? browserPool[i % browserPool.length] : null;
+      const os = osPool.length > 0 ? osPool[i % osPool.length] : null;
 
       const sessPvs = i === totalSessions - 1 ? remainingPageviews : Math.max(1, Math.min(remainingPageviews - (totalSessions - i - 1), Math.random() < 0.7 ? 1 : 2));
       remainingPageviews -= sessPvs;
 
       const paymentItem = pendingPayments.shift();
 
-      currentBatch.visitors.push({
+      if (i < visitorIds.length) currentBatch.visitors.push({
         site_id: siteId,
         id: vid,
         first_seen: startedAt,
@@ -621,27 +622,25 @@ export function generateMinilyticsImport(
         });
       }
 
+      for (const goal of day.goals) {
+        for (let g = i; g < goal.events; g += totalSessions) {
+          currentBatch.sessions[currentBatch.sessions.length - 1].goals++;
+          currentBatch.events.push({site_id:siteId,session_id:sid,visitor_id:vid,
+            ts:startedAt + Math.floor(duration * 0.8),type:'goal',name:goal.name,path:entryPage});
+        }
+      }
+
       if (currentBatch.sessions.length >= batchSize) {
         flushBatch();
       }
     }
 
-    if (day.goals.length > 0 && currentBatch.sessions.length > 0) {
-      for (const goal of day.goals) {
-        for (let g = 0; g < Math.min(goal.events, currentBatch.sessions.length); g++) {
-          const sess = currentBatch.sessions[g];
-          sess.goals++;
-          currentBatch.events.push({
-            site_id: siteId,
-            session_id: sess.id,
-            visitor_id: sess.visitor_id,
-            ts: sess.started_at + Math.floor(sess.duration * 0.8),
-            type: 'goal',
-            name: goal.name,
-            path: sess.entry_page,
-          });
-        }
-      }
+    for (const payment of pendingPayments) {
+      currentBatch.payments.push({
+        id: payment.id ?? 'pay_df_' + randHex(12), site_id: siteId, provider: 'datafast',
+        ts: dayStart, amount: payment.amount, kind: 'payment', currency: payment.currency ?? siteCurrency,
+        visitor_id: null, session_id: null, customer_id: null, email: payment.email ?? null, name: payment.name ?? null,
+      });
     }
   }
 

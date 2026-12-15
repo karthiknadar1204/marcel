@@ -49,7 +49,7 @@ export const TOOLS = [
   {
     name: 'list_sites',
     title: 'List websites',
-    description: 'All websites in this Marcel Analytics account with id, domain, timezone, currency, visitors and revenue in the last 30 days, and people online now.',
+    description: 'The authorized Marcel project environment with id, domain, timezone, currency, visitors and revenue in the last 30 days, and people online now.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: readOnly('List websites'),
   },

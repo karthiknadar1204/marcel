@@ -1,10 +1,11 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { expect, test } from 'bun:test';
 import { betterAuth } from 'better-auth';
 import { testUtils } from 'better-auth/plugins';
 import app from '../src/app';
 import { auth } from '../src/config/auth';
 import { db } from '../src/config/db';
+import { analyticsDb } from '../src/analytics/database';
 import { projects } from '../src/models';
 
 test('analytics requires a Marcel session',async () => {
@@ -101,6 +102,53 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
     expect(JSON.stringify(tools.result).includes(preview.id)).toBeFalse();
     await request(path+'/tokens/'+grant.id,'DELETE');
     expect((await app.request('/mcp',{method:'POST',headers:{authorization:'Bearer '+grant.token},body:JSON.stringify(rpc)})).status).toBe(401);
+    const redirect_uri = 'http://localhost:3456/complete';
+    const {client_id} = await request('/oauth/register','POST',{client_name:'Analytics integration test',redirect_uris:[redirect_uri]},{});
+    try {
+      const code_verifier = crypto.randomUUID() + crypto.randomUUID();
+      const code_challenge = createHash('sha256').update(code_verifier).digest('base64url');
+      const form = new URLSearchParams({client_id,redirect_uri,code_challenge,code_challenge_method:'S256',
+        response_type:'code',decision:'allow',site:site.id});
+      const browserHeaders = new Headers(headers);
+      browserHeaders.set('content-type','application/x-www-form-urlencoded');
+      const consent = await app.request('/oauth/authorize',{method:'POST',headers:browserHeaders,body:form.toString()});
+      expect(consent.status).toBe(302);
+      const code = new URL(consent.headers.get('location')!).searchParams.get('code')!;
+      async function exchange(values:Record<string,string>) {
+        const response = await app.request('/oauth/token',{method:'POST',
+          headers:{'content-type':'application/x-www-form-urlencoded'},
+          body:new URLSearchParams({client_id,...values}).toString()});
+        expect(response.ok).toBeTrue();
+        return response.json();
+      }
+      const authorized = await exchange({grant_type:'authorization_code',code,code_verifier,redirect_uri});
+      const refreshed = await exchange({grant_type:'refresh_token',refresh_token:authorized.refresh_token});
+      const response = await request('/mcp','POST',rpc,{authorization:'Bearer '+refreshed.access_token,'content-type':'application/json'});
+      expect(JSON.stringify(response.result).includes(site.id)).toBeTrue();
+      expect(JSON.stringify(response.result).includes(preview.id)).toBeFalse();
+      const [oauthGrant] = await get('tokens');
+      await request(path+'/tokens/'+oauthGrant.id,'DELETE');
+    } finally {
+      await analyticsDb.prepare('DELETE FROM analytics_oauth_clients WHERE id = ?').bind(client_id).run();
+    }
+
+    const ts = Date.now()-60_000;
+    const batch = {
+      earliestTs:ts,visitors:[{id:'v_df_test',first_seen:ts}],
+      sessions:[{id:'s_df_test',visitor_id:'v_df_test',started_at:ts,last_seen_at:ts,duration:0,pageviews:1,goals:0,
+        hostname:'example.test',entry_page:'/imported',exit_page:'/imported',source:'Direct',channel:'Direct'}],
+      events:[{visitor_id:'v_df_test',session_id:'s_df_test',ts,type:'pageview',path:'/imported'}],
+      payments:[{id:'imported',ts,amount:200,kind:'payment',currency:'USD',visitor_id:'v_df_test',session_id:'s_df_test'}],
+    };
+    const imported = path+'/import/datafast';
+    for (let i=0;i<2;i++) await request(imported,'POST',batch);
+    expect((await get('overview')).current).toMatchObject({visitors:2,pageviews:3,revenue:3900});
+    expect((await get('breakdown?dim=page')).find((r:{label:string})=>r.label==='/imported').pageviews).toBe(1);
+    await request(imported,'DELETE');
+    expect((await get('overview')).current).toMatchObject({visitors:1,pageviews:2,revenue:3700});
+    expect((await get('bots')).total.requests).toBe(1);
+    expect((await get('breakdown?dim=page&filters='+encodeURIComponent(JSON.stringify({goal:'signup'})))).length).toBe(2);
+    expect((await get('overview?period=24h')).series.some((point:{visitors:number})=>point.visitors===1)).toBeTrue();
     const {share_token} = await request(path+'/share','POST',{enabled:true});
     const link = '/api/share/'+share_token;
     for (const part of ['/site','/overview','/realtime']) {
