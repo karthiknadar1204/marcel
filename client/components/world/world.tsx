@@ -29,7 +29,7 @@ import { SaveProject } from "./studio";
 import { Furnish } from "./furnish";
 import type { Studio, World } from "@/lib/world/types";
 import { boardingPoint, isAircraft } from "@/lib/world/geography";
-import { Touch, useShortcuts, rides, exits, ride as switchRide, interact } from "./controls";
+import { board, Touch, useShortcuts, rides, exits, ride as switchRide, interact } from "./controls";
 import { MapArt, StudioIcon } from "./map";
 import { Panels } from "./panels";
 
@@ -133,7 +133,13 @@ function Proximity({ w }: { w: WorldState }) {
       </section>
     );
   }
-  if (w.hud.nearbyCar && (!studio || studio.slug === dismissed))
+  const site = pose.mode === "walk" ? boardingPoint(pose) : undefined;
+  const car = w.hud.nearbyCar && (
+    <button className="mw-icon" onClick={() => interact(w)} title="Take car (E)" aria-label="Take car">
+      <IconCar />
+    </button>
+  );
+  if (car && !site && (slot === undefined || studio?.slug === dismissed))
     return (
       <section className="mw-near mw-glass">
         <button className="mw-row" aria-label="Take car" onClick={() => interact(w)}>
@@ -156,9 +162,10 @@ function Proximity({ w }: { w: WorldState }) {
             Open plot · {slot + 1}
             <small>Place your project here</small>
           </span>
-          <kbd>E</kbd>
+          {!car && <kbd>E</kbd>}
           <IconChevronRight />
         </button>
+        {car}
       </section>
     );
   if (studio && studio.slug !== dismissed)
@@ -172,11 +179,7 @@ function Proximity({ w }: { w: WorldState }) {
           </span>
           <IconChevronRight />
         </button>
-        {w.hud.nearbyCar && (
-          <button className="mw-icon" onClick={() => interact(w)} title="Take car (E)" aria-label="Take car">
-            <IconCar />
-          </button>
-        )}
+        {car}
         {(!isPreview(studio) || !studio.hosted) && (
           <button className="mw-primary" aria-label="Enter studio" onClick={() => w.enter(studio)}>
             Enter {!w.hud.nearbyCar && <kbd>E</kbd>}
@@ -209,11 +212,10 @@ function Proximity({ w }: { w: WorldState }) {
       </section>
     );
   }
-  const site = boardingPoint(pose);
-  if (site === "airport" && pose.mode === "walk") {
+  if (site === "airport") {
     return (
       <section className="mw-near mw-glass mw-airport">
-        <button className="mw-row" onClick={() => interact(w)}>
+        <button className="mw-row" onClick={() => board(w, site)}>
           <span>
             Marcel Airport<small>Choose a ride</small>
           </span>
@@ -224,10 +226,11 @@ function Proximity({ w }: { w: WorldState }) {
         <button className="mw-secondary" onClick={() => switchRide(w, "helicopter")}>
           Helicopter
         </button>
+        {car}
       </section>
     );
   }
-  if (site && site !== "airport" && pose.mode === "walk") {
+  if (site) {
     const [name, action] = {
       plane: ["Runway", "Fly plane"],
       helicopter: ["Helipad", "Fly helicopter"],
@@ -236,14 +239,15 @@ function Proximity({ w }: { w: WorldState }) {
     }[site];
     return (
       <section className="mw-near mw-glass">
-        <button className="mw-row" onClick={() => interact(w)}>
+        <button className="mw-row" onClick={() => board(w, site)}>
           <span>
             {name}
             <small>{action}</small>
           </span>
-          <kbd>E</kbd>
+          {!car && <kbd>E</kbd>}
           <IconChevronRight />
         </button>
+        {car}
       </section>
     );
   }

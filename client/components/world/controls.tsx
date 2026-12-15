@@ -103,7 +103,10 @@ export function interact(w: WorldState) {
     w.setPanel((["games", "chat", "menu", "avatar"] as const)[place.slot - 32]);
     return;
   }
-  const boarding = boardingPoint(pose);
+  board(w, boardingPoint(pose));
+}
+
+export function board(w: WorldState, boarding: ReturnType<typeof boardingPoint>) {
   if (boarding === "airport") {
     w.setPanel("rides");
     return;

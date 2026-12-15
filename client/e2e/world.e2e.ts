@@ -234,3 +234,100 @@ test("a city pin and the display inside its studio both open the project", async
   await canvas.click({ position: { x: 695, y: 216 } });
   await expect(page.locator(".mw-sign")).toHaveText(project);
 });
+
+test("take a street car, park it, return to the same model and resume driving", async ({ page }) => {
+  await page.goto("/world");
+  await ready(page);
+  const take = button(page, "Take car");
+  await page.keyboard.down("s");
+  await expect(take).toContainText("Sunset Sprint");
+  await page.keyboard.up("s");
+  await page.keyboard.press("e");
+  await expect(button(page, "Exit car")).toBeVisible();
+  await button(page, "Exit car").click();
+  await expect(take).toContainText("Sunset Sprint");
+  await take.click();
+  await expect(button(page, "Exit car")).toBeVisible();
+  await page.reload();
+  await ready(page);
+  await page.keyboard.press("e");
+  await expect(take).toContainText("Sunset Sprint");
+});
+
+test("walk through a studio doorway, bookmark the project, and walk back out", async ({ page }) => {
+  await page.goto("/world");
+  await ready(page);
+  await button(page, "Explore projects").click();
+  await page.locator(".mw-results").getByText("Three.js").click();
+  await button(page, "Go to studio").click();
+  await expect(button(page, "Enter studio")).toBeVisible();
+  await page.keyboard.down("w");
+  await expect(button(page, "Leave studio")).toBeVisible();
+  await page.keyboard.up("w");
+  await button(page, "Save project").click();
+  await expect(button(page, "Unsave project")).toBeVisible();
+  await page.keyboard.down("s");
+  await expect(button(page, "Enter studio")).toBeVisible();
+  await page.keyboard.up("s");
+  await page.locator(".mw-near .mw-row").click();
+  await expect(button(page, "Unsave project")).toBeVisible();
+});
+
+test("plot selection, 3D dragging, furniture search and undo persist in a private studio", async ({ page }) => {
+  await page.setViewportSize({ width: 1390, height: 835 });
+  await page.goto("/world");
+  await ready(page);
+  await button(page, "Add project").click();
+  await page.getByLabel("Project link").fill("https://example.org/orbit");
+  await page.getByLabel("Studio name").fill("Orbit Space");
+  await page.getByText("Choose plot").click();
+  await button(page, "Plot 7").click();
+  await expect(page.getByText("District 1 · Plot 7")).toBeVisible();
+  await button(page, "Preview in world").click();
+  await button(page, "Enter studio").click();
+  await button(page, "Decorate").click();
+  await expect(page.getByLabel("3D studio editor")).toBeVisible();
+  const floor = page.locator(".mw-floor button");
+  const positions = () => floor.evaluateAll((items) => items.map((x) => x.getAttribute("style")));
+  await button(page, "Floor plan").click();
+  const before = await positions();
+  await button(page, "Furniture").click();
+  await page.mouse.move(322, 617);
+  await page.mouse.down();
+  await page.mouse.move(464, 573, { steps: 16 });
+  await page.mouse.up();
+  await button(page, "Floor plan").click();
+  expect(await positions()).not.toEqual(before);
+  await button(page, "Undo").click();
+  expect(await positions()).toEqual(before);
+  await button(page, "Redo").click();
+  await button(page, "Furniture").click();
+  await page.getByLabel("Search furniture").fill("arcade");
+  await expect(page.locator(".mw-catalog-grid button")).toHaveCount(1);
+  await expect(page.locator(".mw-catalog-name")).toBeVisible();
+  await button(page, "Add arcade cabinet").click();
+  await button(page, "Floor plan").click();
+  await expect(floor).toHaveCount(before.length + 1);
+  const layout = await positions();
+  await button(page, "Save layout").click();
+  await expect(button(page, "Decorate")).toBeVisible();
+  await page.reload();
+  await ready(page);
+  await button(page, "Decorate").click();
+  await button(page, "Floor plan").click();
+  expect(await positions()).toEqual(layout);
+});
+
+test("regional map destinations and the last location survive fast travel and refresh", async ({ page }) => {
+  await page.goto("/world");
+  await ready(page);
+  for (const name of ["Pine Harbor", "Copper Canyon", "Sunset Keys", "Wind Point", "Sail Rock", "Downtown"]) {
+    await button(page, "World map").click();
+    await button(page, "Places").click();
+    await button(page, name).click();
+    await expect(page.locator(".mw-location")).toContainText(name);
+  }
+  await page.reload();
+  await ready(page);
+  await expect(page.locator(".mw-location")).toContainText("Downtown");
+});
