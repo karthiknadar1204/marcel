@@ -2,6 +2,7 @@ import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import type { Deployment, DeploymentRequest, ProductionAction, Project, ProjectHistory, ProjectList } from "@/types/projects";
+import type { CustomDomain } from "@/types/domain";
 import { sessionRequest } from "./request";
 
 function validId(id: string) {
@@ -36,7 +37,7 @@ export const getProject = cache(async (id: string) => {
 });
 
 export function getDomains(id: string) {
-  return projectResource<{ production: Project["production"]; branches: { branch: string; url: string; deploymentId: string }[] }>(
+  return projectResource<{ custom: CustomDomain[]; production: Project["production"] & { generatedUrl: string }; branches: { branch: string; url: string; deploymentId: string }[] }>(
     `${projectPath(id)}/domains`,
   );
 }

@@ -1,4 +1,5 @@
 @import "./build-settings.css";
+@import "./domains.css";
 .project-workspace { --header-height: 3.65rem; --nav-width: 14.5rem; }
 .project-workspace .workspace-top { position: sticky; top: 0; z-index: 10; }
 .project-workspace .workspace-top-inner { width: auto; margin-inline: 1.5rem; min-height: var(--header-height); }
