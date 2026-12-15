@@ -12,7 +12,7 @@ import { installationSource } from '../src/github-source';
 const endpoint = '/api/projects';
 
 test('project endpoints require a session', async () => {
-  for (const route of ['installation', 'repositories']) {
+  for (const route of ['installation', 'repositories', 'repositories/2']) {
     const response = await app.request('/api/github/' + route);
     expect(response.status).toBe(401);
     expect(response.headers.get('cache-control')).toContain('no-store');
@@ -63,7 +63,24 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     const repositories = await app.request('/api/github/repositories', { headers });
     const access = await repositories.json();
     expect(access.status).toBe('ready');
-    const selected = access.repositories.find((item: { fullName: string }) => item.fullName === repo);
+    expect(access.repositories.length).toBeLessThanOrEqual(100);
+    expect(typeof access.more).toBe('boolean');
+    const nextPage = (page: number) => `/api/github/repositories/${page}?account=${owner.githubAccountId}`;
+    expect((await app.request(nextPage(0), { headers })).status).toBe(400);
+    expect((await app.request(nextPage(2), { headers: guest.headers })).status).toBe(403);
+    const available = [...access.repositories];
+    let more = access.more;
+    for (let page = 2; more; page++) {
+      const response = await app.request(nextPage(page), { headers });
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toContain('no-store');
+      const batch = await response.json();
+      expect(batch.repositories.length).toBeLessThanOrEqual(100);
+      expect(typeof batch.more).toBe('boolean');
+      available.push(...batch.repositories);
+      more = batch.more;
+    }
+    const selected = available.find(item => item.fullName === repo);
     expect(selected).toBeDefined();
     const existing = await db.select({ id: projects.id }).from(projects)
       .where(and(eq(projects.userId, owner.userId), eq(projects.repositoryId, selected.id)));

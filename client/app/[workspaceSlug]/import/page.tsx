@@ -42,7 +42,7 @@ async function GitHubSource({ workspace, account }: { workspace: string; account
       return access.selection ? <RepositoryPanel path={path} selection={access.selection}>{content}</RepositoryPanel> : <section className="workspace-panel">{content}</section>;
     }
     case "ready":
-      return <RepositoryPicker key={access.selection.activeId} selection={access.selection} repositories={access.repositories} workspace={workspace} />;
+      return <RepositoryPicker key={access.selection.activeId} selection={access.selection} initial={access} workspace={workspace} />;
   }
 }
 

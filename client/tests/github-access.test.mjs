@@ -25,6 +25,12 @@ for (const query of ["", "?account=42"]) {
   });
 }
 
+test("additional repository pages require a session through Next.js", async () => {
+  const response = await fetch(new URL("/api/github/repositories/2?account=42", origin));
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get("cache-control"), /no-store/);
+});
+
 for (const [action, status] of [["link-social", 401], ["sign-in/social", 403]]) {
   test(`GitHub ${action} cannot start a signed-out connection`, async () => {
     const response = await fetch(new URL(`/api/auth/${action}`, origin), {

@@ -39,26 +39,26 @@ async function githubAccount(id: string, accessToken: string | undefined): Promi
   }
 }
 
-async function accessibleRepositories(accessToken: string, selectedId: number | undefined) {
-  const repositories = new Map<number, Repository>();
-  let more = true;
-  for (let page = 1; more; page++) {
-    const response = await githubRequest(`/user/repos?sort=pushed&direction=desc&per_page=100&page=${page}`, accessToken);
-    for (const repo of repositoryPage.parse(await response.json())) {
-      if (selectedId !== undefined && repo.id !== selectedId) continue;
-      repositories.set(repo.id, { id: repo.id, fullName: repo.full_name, defaultBranch: repo.default_branch, private: repo.private });
-    }
-    if (selectedId !== undefined && repositories.size) break;
-    more = response.headers.get('link')?.includes('rel="next"') ?? false;
-  }
-  return [...repositories.values()];
+async function loadRepositories(token: string, page: number) {
+  const response = await githubRequest(`/user/repos?sort=pushed&direction=desc&per_page=100&page=${page}`, token);
+  const repositories = repositoryPage.parse(await response.json()).map(repo => ({
+    id: repo.id, fullName: repo.full_name, defaultBranch: repo.default_branch, private: repo.private,
+  }));
+  return { repositories, more: response.headers.get('link')?.includes('rel="next"') ?? false };
 }
 
-async function repositoryList(token: string | undefined) {
+async function findRepository(token: string, id: number): Promise<Repository | undefined> {
+  for (let page = 1; ; page++) {
+    const { repositories, more } = await loadRepositories(token, page);
+    const match = repositories.find(repo => repo.id === id);
+    if (match || !more) return match;
+  }
+}
+
+async function repositoryList(token: string | undefined, page: number) {
   if (!token) return { status: 'reconnect' } as const;
   try {
-    const repositories = await accessibleRepositories(token, undefined);
-    return { status: 'ready', repositories } as const;
+    return { status: 'ready', ...await loadRepositories(token, page) } as const;
   } catch (error) {
     if (error instanceof GitHubError && error.limited) return { status: 'rate_limited' } as const;
     if (error instanceof GitHubError && error.status === 401) return { status: 'reconnect' } as const;
@@ -85,7 +85,7 @@ async function repositoryAccess(headers: Headers, requestedId: string | undefine
   const { active, accounts, token } = selected;
   const [choices, listing] = await Promise.all([
     Promise.all(accounts.map(account => githubAccount(account.accountId, token))),
-    repositoryList(token),
+    repositoryList(token, 1),
   ]);
   return { ...listing, selection: { activeId: active.accountId, accounts: choices } };
 }
@@ -101,6 +101,20 @@ githubRoutes.use('*', async (c, next) => {
 githubRoutes.get('/repositories', async c => {
   const access = await repositoryAccess(c.req.raw.headers, c.req.query('account'));
   return c.json(access, access.status === 'account_missing' ? 404 : 200);
+});
+
+const continuation = z.object({
+  account: z.string().regex(/^\d{1,24}$/),
+  page: z.coerce.number().int().min(2).max(10000),
+});
+
+githubRoutes.get('/repositories/:page', async c => {
+  const params = continuation.safeParse({ account: c.req.query('account'), page: c.req.param('page') });
+  if (!params.success) return c.json({ error: 'Invalid repository page.' }, 400);
+  const selected = await selectAccount(c.req.raw.headers, params.data.account);
+  if (selected.status !== 'selected') return c.json({ status: selected.status }, 403);
+  const batch = await repositoryList(selected.token, params.data.page);
+  return c.json(batch);
 });
 
 const installationPage = z.object({
@@ -155,7 +169,7 @@ export async function resolveRepository(headers: Headers, accountId: string, rep
   if (!token) return { error: 'Reconnect your GitHub account.', status: 403 } as const;
 
   try {
-    const [repo] = await accessibleRepositories(token, repositoryId);
+    const repo = await findRepository(token, repositoryId);
     if (!repo) return { error: 'This repository is no longer available.', status: 404 } as const;
     const owner = repo.fullName.split('/')[0]!.toLowerCase();
     const installationId = await findInstallation(token, selected.slug, owner);
