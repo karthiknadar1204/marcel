@@ -60,7 +60,7 @@ export async function startBuild(id: string, stack: BuildStack, signal: AbortSig
     if (outcome !== 'prepared') return complete(id);
   }
   const job = await claimExecution(id, true);
-  if (!job) return;
+  if (!job) return notifyGitHub(id);
   if (Date.now() >= job.buildStartedAt.getTime() + timeout) {
     await finishExecution(job, { error: 'The build task could not start before the deadline.' });
     return complete(id);
@@ -88,6 +88,10 @@ export async function finishTask(task: string, stack: BuildStack, signal: AbortS
   const job = await taskBuild(task);
   if (!job) return;
   const { deploymentId: id, leaseToken } = job;
+  if (job.status === 'canceled') {
+    await removeTransfers(buildObjects(stack.Bucket, job));
+    return;
+  }
   if (job.status === 'publishing') return publishBuild(id, stack.Bucket, signal);
   if (job.status !== 'building' || !leaseToken || !job.startedAt) return;
   const cluster = stack.Cluster;

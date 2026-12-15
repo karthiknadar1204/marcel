@@ -3,7 +3,7 @@ import {
   DeleteAliasCommand, DeleteFunctionCommand, DeleteFunctionUrlConfigCommand, GetFunctionConfigurationCommand,
   GetFunctionUrlConfigCommand, LambdaClient, ResourceConflictException, ResourceNotFoundException,
   UpdateAliasCommand, UpdateFunctionCodeCommand, UpdateFunctionConfigurationCommand,
-  waitUntilFunctionActiveV2, waitUntilFunctionUpdatedV2,
+  waitUntilFunctionActive, waitUntilFunctionUpdated,
 } from '@aws-sdk/client-lambda';
 import { createHash } from 'node:crypto';
 import { awsConfig, stackOutputs } from './build-stack';
@@ -40,13 +40,13 @@ export async function publishRuntime(projectId: string, deploymentId: string, pk
     const result = await lambda.send(new CreateFunctionCommand({
       ...config, Architectures: ['arm64'], Code, Publish: true,
     }), options);
-    await waitUntilFunctionActiveV2({ ...wait, ...options }, { FunctionName });
+    await waitUntilFunctionActive({ ...wait, ...options }, { FunctionName });
     if (!result.Version || result.CodeSha256 !== pkg.sha256) throw new PublicationError('Runtime verification failed.');
     return result.Version;
   }
   if (current.Role !== Role) throw new PublicationError('Unexpected runtime role.');
   await lambda.send(new UpdateFunctionConfigurationCommand({ ...config, RevisionId: current.RevisionId }), options);
-  await waitUntilFunctionUpdatedV2({ ...wait, ...options }, { FunctionName });
+  await waitUntilFunctionUpdated({ ...wait, ...options }, { FunctionName });
   const updated = await lambda.send(new GetFunctionConfigurationCommand({ FunctionName }), options);
   if (updated.Environment?.Variables?.MARCEL_DEPLOYMENT !== deploymentId || !updated.RevisionId) {
     throw new PublicationError('Another deployment changed the runtime before publication.');
@@ -54,7 +54,7 @@ export async function publishRuntime(projectId: string, deploymentId: string, pk
   const result = await lambda.send(new UpdateFunctionCodeCommand({
     FunctionName, RevisionId: updated.RevisionId, ...Code, Publish: true,
   }), options);
-  await waitUntilFunctionUpdatedV2({ ...wait, ...options }, { FunctionName });
+  await waitUntilFunctionUpdated({ ...wait, ...options }, { FunctionName });
   if (!result.Version || result.CodeSha256 !== pkg.sha256) throw new PublicationError('Runtime verification failed.');
   return result.Version;
 }

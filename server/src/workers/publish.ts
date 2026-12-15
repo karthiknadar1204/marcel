@@ -88,7 +88,9 @@ export async function publish(job: Publication, bucket: string, signal: AbortSig
   }
   if (signal.aborted || !await finishPublication(job, reason, site)) return;
   if (reason) {
-    await removeRelease(job.deploymentId).catch(() => console.error('Release cleanup failed', job.deploymentId));
+    if (!process.env.MARCEL_HOSTING_STACK) {
+      await removeRelease(job.deploymentId).catch(() => console.error('Release cleanup failed', job.deploymentId));
+    }
     return 'failed';
   }
   console.info('Preview ready', previewUrl(site?.host ?? job.host));

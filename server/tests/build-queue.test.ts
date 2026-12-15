@@ -72,7 +72,7 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     expect(await history(claimed.deploymentId)).toEqual(['queued', 'preparing']);
     expect(await history(waiting)).toEqual(['queued']);
     await finishPreparation(claimed, { status: 'failed', reason: 'Missing source' });
-    expect(await reserveBuild(first === waiting ? second : first)).toBeNull();
+    expect(await reserveBuild(claimed.deploymentId)).toBeNull();
     expect((await reserveBuild(waiting))?.deploymentId).toBe(waiting);
   }, 30000);
 
