@@ -1,9 +1,10 @@
-import { IconArrowLeft, IconHistory } from "@tabler/icons-react";
+import { IconHistory } from "@tabler/icons-react";
 import Link from "next/link";
-import type { ProjectHistory, Release } from "@/types/projects";
+import type { Release } from "@/types/projects";
 import { getHistory } from "@/lib/api/projects";
 import { DeploymentTime, RecentDeployments } from "@/components/deployments/deployment-summary";
-import { ProductionPanel } from "@/components/deployments/production";
+import { ListTools } from "@/components/workspace/list-tools";
+import { pageLink } from "@/lib/list-query";
 import { ReleaseAction } from "@/components/deployments/release-action";
 
 const actions: Record<Release["action"], string> = {
@@ -13,26 +14,31 @@ const actions: Record<Release["action"], string> = {
   resume: "Resumed automatic updates",
 };
 
-type Props = { workspace: string; projectId: string; view: ProjectHistory["view"]; page: number };
+type Props = { workspace: string; projectId: string; query: string };
 
-export async function DeploymentHistory({ workspace, projectId, view, page }: Props) {
+export async function DeploymentHistory({ workspace, projectId, query }: Props) {
   const path = `/${workspace}/projects/${projectId}`;
   const list = path + "/deployments";
-  const pageUrl = (number: number) => `${list}?view=${view}&page=${number}`;
-  const result = await getHistory(projectId, view, page);
+  const params = new URLSearchParams(query);
+  const page = Number(params.get("page") ?? 1);
+  const pageUrl = (number: number) => pageLink(list, query, number);
+  const result = await getHistory(projectId, query);
   if (!result) return <p role="alert" className="repo-notice">Couldn’t load history. <a href={pageUrl(page)}>Try again</a></p>;
-  const { production } = result;
+  const { production, view } = result;
   const currentId = production.current?.id;
   return <>
-    <Link className="guide-link" href={path}><IconArrowLeft aria-hidden="true" />{result.project.name}</Link>
     <h1>Deployments</h1>
-    <ProductionPanel workspace={workspace} projectId={projectId} production={production} />
     <nav className="history-tabs" aria-label="Deployment history">
       <Link href={list} aria-current={view === "deployments" ? "page" : undefined}>All deployments</Link>
       <Link href={list + "?view=releases"} aria-current={view === "releases" ? "page" : undefined}>Production history</Link>
     </nav>
     {result.view === "deployments"
-      ? <RecentDeployments path={path} deployments={result.items} currentId={currentId} />
+      ? <>
+        <ListTools kind="deployments" query={query} />
+        {result.items.length === 0 && query ? <div className="workspace-panel clear-results">
+          <h2>No matching deployments</h2><Link href={list}>Show all deployments</Link>
+        </div> : <RecentDeployments path={path} deployments={result.items} currentId={currentId} />}
+      </>
       : result.items.length ? <ol className="workspace-panel release-list">
         {result.items.map((item, index) => <li key={item.revision}>
           <div className="release-entry">

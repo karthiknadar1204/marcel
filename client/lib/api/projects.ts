@@ -13,8 +13,11 @@ function projectPath(id: string): `/api/projects/${string}` {
   return `/api/projects/${validId(id)}`;
 }
 
-export const getProjects = cache(async (page: number): Promise<ProjectList | null> => {
-  const response = await sessionRequest("/api/projects", new URLSearchParams({ page: String(page) })).catch(() => undefined);
+export const getProjects = cache(async (query: string): Promise<ProjectList | null> => {
+  const params = new URLSearchParams(query);
+  params.delete("layout");
+  params.set("view", "cards");
+  const response = await sessionRequest("/api/projects", params).catch(() => undefined);
   if (response === null || response?.status === 401) redirect("/login");
   if (!response?.ok) return null;
   return response.json();
@@ -28,12 +31,18 @@ async function projectResource<T>(path: `/api/projects/${string}`, query?: URLSe
   return response.json();
 }
 
-export function getProject(id: string) {
+export const getProject = cache(async (id: string) => {
   return projectResource<Project>(projectPath(id));
+});
+
+export function getDomains(id: string) {
+  return projectResource<{ production: Project["production"]; branches: { branch: string; url: string; deploymentId: string }[] }>(
+    `${projectPath(id)}/domains`,
+  );
 }
 
-export function getHistory(id: string, view: ProjectHistory["view"], page: number) {
-  return projectResource<ProjectHistory>(`${projectPath(id)}/history`, new URLSearchParams({ view, page: String(page) }));
+export function getHistory(id: string, query: string) {
+  return projectResource<ProjectHistory>(`${projectPath(id)}/history`, new URLSearchParams(query));
 }
 
 export function changeRelease(id: string, input: ProductionAction) {

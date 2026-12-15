@@ -1,8 +1,13 @@
 import { IconChevronRight, IconGitBranch, IconHistory } from "@tabler/icons-react";
+import { cache } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { targetLabels, type DeploymentSummary } from "@/types/projects";
-import { getProjects } from "@/lib/api/projects";
+
+export function duration(ms: number) {
+  const seconds = Math.round(ms / 1000);
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
 
 export function DeploymentStatus({ status }: Pick<DeploymentSummary, "status">) {
   return <Badge variant="outline" className="deployment-status" data-status={status}>
@@ -10,49 +15,35 @@ export function DeploymentStatus({ status }: Pick<DeploymentSummary, "status">) 
   </Badge>;
 }
 
+const requestTime = cache(() => Date.now());
+
 export function DeploymentTime({ createdAt }: Pick<DeploymentSummary, "createdAt">) {
-  return <time dateTime={createdAt}>{new Date(createdAt).toLocaleString("en-GB", {
-    dateStyle: "medium", timeStyle: "medium", timeZone: "UTC",
-  })} UTC</time>;
-}
-
-function NoDeployments() {
-  return <div className="workspace-panel deployment-empty">
-    <IconHistory aria-hidden="true" /><h3>No deployments yet</h3>
-  </div>;
-}
-
-export async function WorkspaceDeployments({ workspace, page }: { workspace: string; page: number }) {
-  const result = await getProjects(page);
-  if (!result) return <p className="workspace-panel repo-notice">Couldn’t load deployments.</p>;
-  if (!result.deployments.length) return <NoDeployments />;
-  return <ul className="workspace-panel deployment-list">
-    {result.deployments.map(item => <li key={item.id}>
-      <Link href={`/${workspace}/projects/${item.projectId}/deployments/${item.id}`}>
-        <span className="deployment-source"><span>{item.projectName}</span>
-          <span>{targetLabels[item.environment]} · <DeploymentTime createdAt={item.createdAt} /></span>
-        </span>
-        <DeploymentStatus status={item.status} />
-      </Link>
-    </li>)}
-  </ul>;
+  const date = new Date(createdAt);
+  const minutes = Math.max(0, Math.floor((requestTime() - date.getTime()) / 60000));
+  const relative = minutes < 1 ? "Just now" : minutes < 60 ? `${minutes}m ago` :
+    minutes < 1440 ? `${Math.floor(minutes / 60)}h ago` : minutes < 10080 ? `${Math.floor(minutes / 1440)}d ago` :
+    date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return <time dateTime={createdAt} title={date.toUTCString()}>{relative}</time>;
 }
 
 type ListProps = { path: string; deployments: DeploymentSummary[]; currentId: string | undefined };
 
 export function RecentDeployments({ path, deployments, currentId }: ListProps) {
-  if (!deployments.length) return <NoDeployments />;
-
+  if (!deployments.length) return <div className="workspace-panel deployment-empty">
+    <IconHistory aria-hidden="true" /><h3>No deployments yet</h3>
+  </div>;
   return <ul className="workspace-panel deployment-list">
     {deployments.map(item => <li key={item.id}>
       <Link href={`${path}/deployments/${item.id}`}>
-        <span className="deployment-target"><strong>{targetLabels[item.environment]}</strong>
-          {item.id === currentId ? <span className="production-live">Live</span> : <DeploymentStatus status={item.status} />}
+        <span className="row-message" title={item.commitMessage}>{item.commitMessage || "Untitled commit"}</span>
+        <span className="row-status"><DeploymentStatus status={item.status} />
+          {item.buildDurationMs !== undefined && <small>{duration(item.buildDurationMs)}</small>}
         </span>
-        <span className="deployment-source">
-          <span><IconGitBranch aria-hidden="true" />{item.branch}</span>
-          <span><code>{item.commitSha.slice(0, 7)}</code> {item.commitMessage}</span>
+        <span className="row-environment" data-live={item.id === currentId}>
+          {targetLabels[item.environment]}{item.id === currentId && " · Live"}
         </span>
+        <code title={item.commitSha}>{item.commitSha.slice(0, 7)}</code>
+        <span className="row-branch" title={item.branch}><IconGitBranch />{item.branch}</span>
         <DeploymentTime createdAt={item.createdAt} />
         <IconChevronRight aria-hidden="true" />
       </Link>

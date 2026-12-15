@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
+
+const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 export const metadata: Metadata = {
   title: "Marcel | From commit to production",
@@ -13,7 +15,7 @@ export const viewport: Viewport = { themeColor: "#090909" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`dark ${geist.variable}`}>
+    <html lang="en" className={`dark ${geist.variable} ${mono.variable}`}>
       <body>{children}</body>
     </html>
   );

@@ -21,9 +21,9 @@ async function load<T>(url: string): Promise<T> {
   return data;
 }
 
-function usePages<T>(url: string) {
+function usePages<T>(url: string | null) {
   const { data, error, size, setSize, mutate, isValidating } = useSWRInfinite<Page<T>, Error>(
-    (index, previous) => previous && !previous.more ? null : `${url}&page=${index + 1}`,
+    (index, previous) => !url || (previous && !previous.more) ? null : `${url}&page=${index + 1}`,
     load<Page<T>>, options,
   );
   return {
@@ -36,6 +36,7 @@ function usePages<T>(url: string) {
 }
 
 type SourceInput = {
+  enabled: boolean;
   accountId: string;
   repositoryId: number;
   defaultBranch: string;
@@ -54,11 +55,11 @@ export function useSource(input: SourceInput) {
   }, [root]);
 
   const params = new URLSearchParams({ account: input.accountId, repository: String(input.repositoryId) });
-  const branches = usePages<string>(`/api/github/source/branches?${params}`);
+  const branches = usePages<string>(input.enabled ? `/api/github/source/branches?${params}` : null);
   params.set("branch", branch);
-  const commits = usePages<Commit>(`/api/github/source/commits?${params}`);
+  const commits = usePages<Commit>(input.enabled ? `/api/github/source/commits?${params}` : null);
   const commit = selected ?? commits.items[0];
-  const ready = commit && root && root === stableRoot;
+  const ready = input.enabled && commit && root && root === stableRoot;
   params.set("root", root);
   params.set("sha", commit?.sha ?? "");
   const detection = useSWR<SourceDetails, Error>(ready ? `/api/github/source/detect?${params}` : null, load<SourceDetails>, options);

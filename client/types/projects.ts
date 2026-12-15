@@ -1,15 +1,18 @@
 export type VariableTarget = "both" | "production" | "preview";
 export type Variable = { key: string; target: VariableTarget };
 export type ProjectSummary = { id: string; name: string; root: string; repository: string };
-export type WorkspaceDeployment = Pick<DeploymentSummary, "id" | "status" | "environment" | "createdAt"> & {
-  projectId: string;
-  projectName: string;
+export type ProjectCard = ProjectSummary & {
+  framework: string | null;
+  productionUrl: string | null;
+  currentId: string | null;
+  latestId: string | null;
+  latestStatus: DeploymentSummary["status"] | null;
+  environment: DeploymentEnvironment | null;
+  branch: string | null;
+  commitMessage: string | null;
+  createdAt: string | null;
 };
-export type ProjectList = {
-  projects: (ProjectSummary & { latestStatus: DeploymentSummary["status"] | null })[];
-  hasMore: boolean;
-  deployments: WorkspaceDeployment[];
-};
+export type ProjectList = { projects: ProjectCard[]; hasMore: boolean };
 export type ProjectSource = { repositoryId: number; githubAccountId: string };
 export type Revision = { branch: string; sha: string };
 export type Commit = { sha: string; message: string; author: string | null; date: string | null };
@@ -29,6 +32,7 @@ export type DeploymentRequest = {
   projectUpdatedAt: string;
 };
 export type DeploymentSummary = {
+  buildDurationMs?: number;
   id: string;
   status: "queued" | "preparing" | "building" | "publishing" | "ready" | "failed" | "canceled";
   environment: DeploymentEnvironment;
@@ -39,7 +43,7 @@ export type DeploymentSummary = {
 };
 export type Production = {
   url: string;
-  current: Pick<DeploymentSummary, "id" | "commitSha" | "commitMessage" | "branch"> | null;
+  current: Pick<DeploymentSummary, "id" | "commitSha" | "commitMessage" | "branch" | "createdAt"> | null;
   pendingId: string | null;
   autoAssign: boolean;
   revision: number;

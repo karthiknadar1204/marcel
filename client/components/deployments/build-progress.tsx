@@ -1,5 +1,6 @@
 "use client";
 
+import { IconChevronRight, IconTerminal2 } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Spinner } from "@/components/ui/spinner";
@@ -45,13 +46,12 @@ export function PendingBuild(props: Progress) {
   return <><Spinner aria-hidden="true" />{disconnected ? "Reconnecting…" : "Pending production build"} · {props.deploymentId.slice(0, 8)}</>;
 }
 
-export function BuildLogs(props: Progress & { active: boolean; initial: string }) {
+export function BuildLogs(props: Progress & { active: boolean; initial: string; expanded: boolean }) {
   const { log, disconnected } = useDeploymentStream(props, props.active);
   const output = props.active && log.length >= props.initial.length ? log : props.initial;
-  if (!output && !props.active) return null;
-  return <section aria-label="Build logs">
-    <h2 className="section-name">Build logs</h2>
+  return <details className="workspace-panel build-section" open={props.expanded}>
+    <summary><IconChevronRight /><IconTerminal2 />Build logs</summary>
     {props.active && disconnected && <p role="status">Reconnecting to the build…</p>}
-    <pre className="workspace-panel build-log" tabIndex={0} role="log">{output || "Waiting for build output…"}</pre>
-  </section>;
+    <pre className="build-log" tabIndex={0} role="log">{output || (props.active ? "Waiting for build output…" : "No build output recorded.")}</pre>
+  </details>;
 }

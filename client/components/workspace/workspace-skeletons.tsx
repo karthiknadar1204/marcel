@@ -31,53 +31,58 @@ export function ProjectSetupSkeleton() {
   </div></LoadingRegion>;
 }
 
-export function ProjectListSkeleton({ section }: { section: "projects" | "deployments" }) {
-  return <LoadingRegion label={`Loading ${section}`}>
-    {section === "projects" && <div className="projects-title"><h2 className="section-name">Projects</h2></div>}
-    <div className="workspace-panel sk-project"><Skeleton className="sk-icon" /><div className="sk-stack"><Skeleton className="sk-name" /><Skeleton className="sk-branch" /></div></div>
+export function ProjectListSkeleton() {
+  return <LoadingRegion label="Loading projects">
+    <div className="project-grid">{[0, 1, 2].map(i => <div key={i} className="workspace-panel sk-project">
+      <Skeleton className="sk-icon" /><div className="sk-stack"><Skeleton className="sk-name" /><Skeleton className="sk-branch" /></div>
+      <Skeleton className="col-span-2 h-3 w-4/5" />
+    </div>)}</div>
   </LoadingRegion>;
 }
 
-function FactsSkeleton() {
-  return <div className="workspace-panel project-facts">{[0, 1, 2, 3, 4].map(row =>
-    <div key={row}><Skeleton className="sk-label" /><Skeleton className="sk-name" /></div>)}</div>;
+function ReleaseSkeleton() {
+  return <div className="workspace-panel release-panel">
+    <header><Skeleton className="sk-name" /><Skeleton className="sk-action" /></header>
+    <div className="release-body">
+      <Skeleton className="aspect-[8/5] w-full" />
+      <div className="grid gap-4">
+        <Skeleton className="sk-name" /><Skeleton className="sk-branch" />
+        <Skeleton className="sk-label" /><Skeleton className="h-3 w-3/4" />
+      </div>
+    </div>
+  </div>;
 }
 
-function ProductionSkeleton() {
-  return <div className="workspace-panel production-panel">
-    <Skeleton className="sk-label" /><Skeleton className="sk-name" /><Skeleton className="sk-branch" />
-    <div className="production-controls"><Skeleton className="sk-name" /><Skeleton className="sk-button" /></div>
+function RowSkeletons() {
+  return <div className="workspace-panel divide-y">
+    {[0, 1, 2, 3, 4].map(row => <div key={row} className="flex h-[54px] items-center justify-between gap-4 px-4">
+      <Skeleton className="h-3 w-1/3" /><Skeleton className="sk-label" />
+      <Skeleton className="sk-branch" /><Skeleton className="sk-label" />
+    </div>)}
   </div>;
 }
 
 export function HistorySkeleton() {
   return <LoadingRegion label="Loading deployment history">
-    <div className="guide-link"><Skeleton className="sk-name" /></div>
     <h1>Deployments</h1>
-    <ProductionSkeleton />
-    <div className="history-tabs"><Skeleton className="sk-name" /></div>
-    <FactsSkeleton />
+    <div className="history-tabs py-4"><Skeleton className="sk-name" /></div>
+    <Skeleton className="sk-input" /><RowSkeletons />
   </LoadingRegion>;
 }
 
 export function ProjectOverviewSkeleton() {
-  return <LoadingRegion label="Loading project"><div className="project-heading"><Skeleton className="sk-title" /></div>
-    <ProductionSkeleton />
-    <h2 className="section-name">Recent deployments</h2><div className="workspace-panel deployment-empty"><Skeleton className="sk-icon" /><Skeleton className="sk-name" /></div>
-    <h2 className="section-name">Project settings</h2><FactsSkeleton />
+  return <LoadingRegion label="Loading project">
+    <div className="project-heading"><Skeleton className="sk-name" /><Skeleton className="sk-action" /></div>
+    <ReleaseSkeleton />
+    <div className="production-line"><Skeleton className="sk-name" /></div>
+    <RowSkeletons />
   </LoadingRegion>;
 }
 
 export function DeploymentSkeleton() {
   return <LoadingRegion label="Loading deployment">
     <div className="guide-link"><Skeleton className="sk-name" /></div>
-    <div className="project-heading"><h1>Deployment details</h1><Skeleton className="sk-label" /></div>
-    <ProductionSkeleton />
-    <FactsSkeleton />
-    <h2 className="section-name">Build settings</h2><FactsSkeleton />
+    <ReleaseSkeleton />
+    <Skeleton className="mb-3 h-14 w-full" /><Skeleton className="h-14 w-full" />
   </LoadingRegion>;
-}
-
-export function ConnectionSkeleton() {
-  return <div className="connection-state" role="status"><span className="sr-only">Checking connection</span><Skeleton aria-hidden="true" className="sk-connection" /></div>;
 }

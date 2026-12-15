@@ -1,31 +1,66 @@
-import { IconArrowUpRight, IconFolder, IconPlus } from "@tabler/icons-react";
+import { IconBrandGithub, IconGitCommit, IconGitBranch, IconWorld } from "@tabler/icons-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { buttonVariants } from "@/components/ui/button";
 import { getProjects } from "@/lib/api/projects";
-import { DeploymentStatus } from "@/components/deployments/deployment-summary";
+import { pageLink } from "@/lib/list-query";
+import { targetLabels, type ProjectCard } from "@/types/projects";
+import { DeploymentStatus, DeploymentTime } from "@/components/deployments/deployment-summary";
+import { ProjectIcon } from "./project-icon";
+import { ProjectMenu } from "./project-menu";
 
-export async function WorkspaceProjects({ workspace, page, children }: { workspace: string; page: number; children: ReactNode }) {
-  const result = await getProjects(page);
-  if (!result) return <div className="workspace-panel repo-notice" role="alert">Couldn’t load projects. <a href={`/${workspace}`} className="guide-link">Try again</a></div>;
-  if (!result.projects.length && page === 1) return children;
-  return <>
-    <div className="projects-title"><h2 className="section-name">Projects</h2>
-      <Link className={buttonVariants({ variant: "outline" })} href={`/${workspace}/import`}><IconPlus aria-hidden="true" />Import project</Link>
+function Card({ project, path }: { project: ProjectCard; path: string }) {
+  const { name, repository, productionUrl, latestId, latestStatus, createdAt, environment } = project;
+  return <li className="workspace-panel project-tile">
+    <div className="tile-heading">
+      <ProjectIcon framework={project.framework} />
+      <div className="min-w-0">
+        <h2><Link href={path} title={name}>{name}</Link></h2>
+        {productionUrl
+          ? <a className="tile-domain" target="_blank" rel="noreferrer" href={productionUrl}>{new URL(productionUrl).host}</a>
+          : <span className="tile-domain">No production deployment</span>}
+      </div>
     </div>
-    <ul className="workspace-panel project-list">
-      {result.projects.map(project => <li key={project.id}><Link href={`/${workspace}/projects/${project.id}`}>
-        <span className="provider-symbol"><IconFolder aria-hidden="true" /></span>
-        <div><strong>{project.name}</strong><small>{project.repository} · {project.root}</small></div>
-        {project.latestStatus
-          ? <DeploymentStatus status={project.latestStatus} />
-          : <span className="project-label">Imported</span>}
-        <IconArrowUpRight aria-hidden="true" />
-      </Link></li>)}
+    <div className="tile-tools">
+      {latestStatus && <DeploymentStatus status={latestStatus} />}
+      <ProjectMenu path={path} name={name} repository={repository} />
+    </div>
+    <div className="tile-activity">
+      {latestId && environment ? <Link className="tile-line" href={`${path}/deployments/${latestId}`}
+        title={`${targetLabels[environment]} · ${project.branch} · ${project.commitMessage}`}>
+        <IconGitCommit /><span>{project.commitMessage || project.branch}</span>
+      </Link> : <span className="tile-line"><IconGitBranch />Ready for first deployment</span>}
+      <div className="tile-line tile-repo">
+        <IconBrandGithub /><a href={`https://github.com/${repository}`} target="_blank" rel="noreferrer">{repository}</a>
+        {createdAt && <><span aria-hidden="true">·</span><DeploymentTime createdAt={createdAt} /></>}
+      </div>
+    </div>
+  </li>;
+}
+
+export async function WorkspaceProjects({ workspace, query }: { workspace: string; query: string }) {
+  const result = await getProjects(query);
+  const params = new URLSearchParams(query);
+  const page = Number(params.get("page") ?? 1);
+  const path = `/${workspace}`;
+  if (!result) return <div className="workspace-panel repo-notice" role="alert">Couldn’t load projects. <a href={pageLink(path, query, page)} className="guide-link">Try again</a></div>;
+  if (!result.projects.length && (page > 1 || params.has("q") || params.has("status"))) {
+    return <div className="workspace-panel clear-results"><h2>No matching projects</h2><Link href={path}>Show all projects</Link></div>;
+  }
+  if (!result.projects.length) return <section className="first-project workspace-panel">
+    <div className="pipeline-diagram" aria-hidden="true">
+      <span className="diagram-node"><IconGitBranch /></span><span className="diagram-trace" />
+      <span className="diagram-node diagram-core"><span className="marcel-mark" /></span>
+      <span className="diagram-trace" /><span className="diagram-node"><IconWorld /></span>
+    </div>
+    <div className="first-project-copy"><h3>Deploy your first project</h3>
+      <p><Link className="underline" href={path + "/import"}>Import a GitHub repository</Link> to get started.</p></div>
+  </section>;
+  return <>
+    <ul className="project-grid" data-layout={params.get("layout")}>
+      {result.projects.map(project => <Card key={project.id} project={project} path={`${path}/projects/${project.id}`} />)}
     </ul>
     {(page > 1 || result.hasMore) && <nav className="project-pagination" aria-label="Project pages">
-      {page > 1 && <Link className="guide-link" href={`/${workspace}?page=${result.projects.length ? page - 1 : 1}`}>Previous</Link>}
-      {result.hasMore && <Link className="guide-link" href={`/${workspace}?page=${page + 1}`}>Next</Link>}
+      {page > 1 && <Link className="guide-link" href={pageLink(path, query, page - 1)}>Previous</Link>}
+      {result.hasMore && <Link className="guide-link" href={pageLink(path, query, page + 1)}>Next</Link>}
     </nav>}
   </>;
 }
