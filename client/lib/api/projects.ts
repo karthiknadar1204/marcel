@@ -46,6 +46,12 @@ export function getDeployment(projectId: string, deploymentId: string) {
   return projectResource<Deployment>(`${projectPath(projectId)}/deployments/${validId(deploymentId)}`);
 }
 
+export function stopDeployment(id: string, deploymentId: string) {
+  return sessionRequest(`${projectPath(id)}/deployments/${validId(deploymentId)}/cancel`, undefined, {
+    method: "POST", body: "{}",
+  }).catch(() => undefined);
+}
+
 export function createDeployment(id: string, input: DeploymentRequest) {
   return sessionRequest(`${projectPath(id)}/deployments`, undefined, {
     method: "POST", body: JSON.stringify(input),

@@ -7,6 +7,7 @@ import { PutParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { build as bundle } from 'esbuild';
 import { zipSync } from 'fflate';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { pipeline } from '../infra/pipeline';
 import { awsConfig, loadBuildStack, stackOutputs } from '../src/integrations/aws/build-stack';
@@ -24,8 +25,12 @@ async function packageWorker() {
   const result = await bundle({
     entryPoints: ['src/workers/cloud.ts'], platform: 'node', target: 'node22', format: 'esm',
     bundle: true, write: false, legalComments: 'none',
-    banner: { js: "import {createRequire} from 'node:module';const require = createRequire(import.meta.url);" },
+    banner: { js: "import {createRequire as pipelineRequire} from 'node:module';const require = pipelineRequire(import.meta.url);" },
   });
+  const check = spawnSync('node', ['--input-type=module'], {
+    input: result.outputFiles[0].contents, env: { PATH: process.env.PATH, MARCEL_BUILD: '{}', MARCEL_TASK_PREFIX: 'arn:' },
+  });
+  if (check.status !== 0) throw new Error(check.stderr.toString().slice(0, 600));
   return zipSync({
     'src/workers/cloud.mjs': result.outputFiles[0].contents,
     'infra/static.mjs': await readFile('infra/static.mjs'),
@@ -82,5 +87,6 @@ async function configure() {
 
 await configure().catch(error => {
   console.error('Pipeline configuration failed', error.name, error.$metadata?.requestId);
+  if (error.message?.startsWith('file:')) console.error(error.message);
   process.exitCode = 1;
 });

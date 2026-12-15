@@ -5,6 +5,7 @@ import { targetLabels } from "@/types/projects";
 import { getDeployment } from "@/lib/api/projects";
 import { DeploymentStatus, DeploymentTime } from "@/components/deployments/deployment-summary";
 import { Spinner } from "@/components/ui/spinner";
+import { CancelBuild } from "@/components/deployments/cancel-build";
 import { BuildLogs } from "@/components/deployments/build-progress";
 import { ProductionPanel } from "@/components/deployments/production";
 
@@ -20,6 +21,8 @@ export async function DeploymentDetails({ path, workspace, projectId, deployment
     <div className="project-heading deployment-heading">
       <h1>Deployment details</h1>
       <DeploymentStatus status={status} />
+      {["queued", "preparing", "building"].includes(status) &&
+        <CancelBuild workspace={workspace} projectId={projectId} deploymentId={deploymentId} />}
       {previewUrl && <a className={buttonVariants({ className: "visit-preview" })} href={previewUrl} target="_blank" rel="noreferrer">
         Visit preview <IconArrowUpRight aria-hidden="true" />
       </a>}

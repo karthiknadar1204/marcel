@@ -4,6 +4,7 @@ import { testUtils } from 'better-auth/plugins';
 import { auth } from '../src/config/auth';
 import { eq, sql } from 'drizzle-orm';
 import app from '../src/app';
+import { cancelBuild } from '../src/services/cancel-build';
 import { reserveBuild } from '../src/repositories/orchestration';
 import { claimBuildJob, finishPreparation, renewBuildLease } from '../src/repositories/build-queue';
 import { claimExecution, finishExecution, recordTask } from '../src/repositories/build-execution';
@@ -73,6 +74,26 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     await finishPreparation(claimed, { status: 'failed', reason: 'Missing source' });
     expect(await reserveBuild(first === waiting ? second : first)).toBeNull();
     expect((await reserveBuild(waiting))?.deploymentId).toBe(waiting);
+  }, 30000);
+
+  test('only the owner can cancel and a canceled job cannot resume or publish', async () => {
+    const id = await enqueue();
+    const path = '/api/projects/' + projectId + '/deployments/' + id + '/cancel';
+    const request = { method: 'POST', body: '{}' };
+    expect((await app.request(path, request)).status).toBe(401);
+    await expect(cancelBuild(crypto.randomUUID(), projectId, id)).rejects.toThrow('Deployment not found');
+    const lease = (await reserveBuild(id))!;
+    const { test: helpers } = await betterAuth({ ...auth.options, plugins: [testUtils()] }).$context;
+    const { headers } = await helpers.login({ userId });
+    headers.set('content-type', 'application/json');
+    for (let i = 0; i < 2; i++) expect((await app.request(path, { ...request, headers })).status).toBe(200);
+    expect(await finishPreparation(lease, { status: 'prepared', files: 1 })).toBe(false);
+    expect(await claimExecution(id)).toBeNull();
+    expect(await claimPublication(id)).toBeNull();
+    expect(await history(id)).toEqual(['queued', 'preparing', 'canceled']);
+    const queued = await enqueue();
+    await cancelBuild(userId, projectId, queued);
+    expect(await reserveBuild(queued)).toBeNull();
   }, 30000);
 
   test('streams only to the owner and resumes after the last event without a gap', async () => {
