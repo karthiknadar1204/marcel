@@ -19,9 +19,9 @@
     var ig = new URLSearchParams(loc.search).get('ml_ignore');
     if (ig === 'true') localStorage.setItem('ml_ignore', '1');
     if (ig === 'false') localStorage.removeItem('ml_ignore');
-  } catch (e) {}
+  } catch {}
   var ignored = false;
-  try { ignored = localStorage.getItem('ml_ignore') === '1'; } catch (e) {}
+  try { ignored = localStorage.getItem('ml_ignore') === '1'; } catch {}
   var local = /^(localhost|127\.|0\.0\.0\.0|\[::1\]|.*\.local$)/.test(loc.hostname) || loc.protocol === 'file:';
   if (!siteId || ignored || nav.webdriver || (local && !allowLocal)) {
     w.minilytics = noop;
@@ -77,7 +77,7 @@
       u.searchParams.forEach(function (_, k) { if (PRIVATE_PARAM.test(k)) drop.push(k); });
       for (var i = 0; i < drop.length; i++) u.searchParams.delete(drop[i]);
       return u.toString();
-    } catch (e) { return href; }
+    } catch { return href; }
   }
   function send(type, extra, beacon) {
     var id = ids();
@@ -85,12 +85,12 @@
     for (var k in extra) if (extra[k] !== undefined) body[k] = extra[k];
     var json = JSON.stringify(body);
     if (beacon && nav.sendBeacon) {
-      try { if (nav.sendBeacon(endpoint, new Blob([json], { type: 'text/plain' }))) return; } catch (e) {}
+      try { if (nav.sendBeacon(endpoint, new Blob([json], { type: 'text/plain' }))) return; } catch {}
     }
     try {
       fetch(endpoint, { method: 'POST', body: json, keepalive: true, credentials: 'omit', headers: { 'Content-Type': 'text/plain' } })
         .then(remember).catch(noop);
-    } catch (e) {}
+    } catch {}
   }
 
   function remember(res) {
@@ -170,7 +170,7 @@
       } else return;
       var next = u.toString();
       if (a.href !== next) a.href = next;
-    } catch (e) {}
+    } catch {}
   }
   function tagCheckoutLinks() {
     var links = d.querySelectorAll('a[href*="dodopayments.com"], a[href*="buy.stripe.com"], a[href*="polar.sh"]');
@@ -213,7 +213,7 @@
         if (/^https?:$/.test(u.protocol) && u.hostname !== loc.hostname && !(domain && u.hostname.slice(-domain.length) === domain)) {
           send('outbound', { n: u.origin + u.pathname }, true);
         }
-      } catch (err) {}
+      } catch {}
     }
   }
   d.addEventListener('click', onClick, true);

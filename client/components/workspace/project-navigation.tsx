@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  IconArrowLeft, IconCube, IconLayoutDashboard, IconListDetails,
+  IconArrowLeft, IconChartLine, IconCube, IconLayoutDashboard, IconListDetails,
   IconMenu2, IconSettings, IconEye, IconScan, IconVariable, IconWorld,
 } from "@tabler/icons-react";
 import Link from "next/link";
@@ -17,6 +17,7 @@ const sections = [
   { slug: "/logs", name: "Logs", icon: IconListDetails },
   { slug: "/traces", name: "Traces", icon: IconScan },
   { slug: "/observability", name: "Observability", icon: IconEye },
+  { slug: "/analytics", name: "Analytics", icon: IconChartLine },
   { slug: "/domains", name: "Domains", icon: IconWorld },
   { slug: "/environment", name: "Environment variables", icon: IconVariable },
   { slug: "/settings", name: "Settings", icon: IconSettings },

@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { expect, test } from 'bun:test';
 import { betterAuth } from 'better-auth';
 import { testUtils } from 'better-auth/plugins';
@@ -57,9 +58,49 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
     expect((await get('funnels/'+funnel.id+'/stats'))[1].visitors).toBe(1);
     await request(path+'/notes','POST',{text:'Release',date:new Date().toISOString().slice(0,10)});
     const secret = crypto.randomUUID();
-    const saved = await request(path,'PATCH',{stripe_webhook_secret:secret});
+    const standard = 'whsec_'+btoa(secret);
+    const saved = await request(path,'PATCH',{stripe_webhook_secret:secret, dodo_webhook_secret:standard,
+      polar_webhook_secret:standard, razorpay_webhook_secret:secret});
     expect(saved.stripe_webhook_secret).toBe('••••••••');
     expect((await app.request('/api/webhooks/stripe/'+site.id,{method:'POST',body:'{}'})).ok).toBeFalse();
+    const metadata = {ml_site_id:site.id,ml_visitor_id:event.vid,ml_session_id:event.sid};
+    const signed = async (provider:string, payload:unknown) => {
+      const body = JSON.stringify(payload);
+      const ts = String(Math.floor(Date.now()/1000));
+      const id = crypto.randomUUID();
+      const hmac = createHmac('sha256',secret);
+      const signature:Record<string,string> = {};
+      if (provider === 'stripe') signature['stripe-signature'] = `t=${ts},v1=${hmac.update(ts+'.'+body).digest('hex')}`;
+      else if (provider === 'razorpay') signature['x-razorpay-signature'] = hmac.update(body).digest('hex');
+      else {
+        signature['webhook-id'] = id;
+        signature['webhook-timestamp'] = ts;
+        signature['webhook-signature'] = 'v1,'+hmac.update([id,ts,body].join('.')).digest('base64');
+      }
+      await request(`/api/webhooks/${provider}/${site.id}`,'POST',payload,signature);
+    };
+    const timestamp = new Date().toISOString();
+    await signed('dodo',{type:'payment.succeeded',data:{payment_id:'payment1',total_amount:500,currency:'USD',metadata}});
+    await signed('stripe',{type:'checkout.session.completed',data:{object:{id:'payment2',payment_status:'paid',amount_total:500,currency:'usd',metadata}}});
+    const order = {id:crypto.randomUUID(),paid:true,created_at:timestamp,net_amount:500,currency:'usd',metadata};
+    await signed('polar',{type:'order.paid',timestamp,data:order});
+    const payment = {id:'pay_1234567890',amount:500,currency:'USD',notes:metadata};
+    await signed('razorpay',{event:'payment.captured',payload:{payment:{entity:payment}}});
+    expect((await get('overview')).current).toMatchObject({payments:5,revenue:4000});
+    expect(Object.keys((await request(path,'GET')).verified).sort()).toEqual(['dodo','polar','razorpay','stripe']);
+    await signed('polar',{type:'order.refunded',timestamp,data:{...order,refunded_amount:100}});
+    await signed('dodo',{type:'refund.succeeded',data:{payment_id:'payment1',refund_id:'refund1',amount:100,currency:'USD'}});
+    await signed('razorpay',{event:'refund.processed',payload:{refund:{entity:{id:'rfnd_12345678',payment_id:payment.id,amount:100,currency:'USD'}}}});
+    expect((await get('overview')).current.revenue).toBe(3700);
+    await request('/api/v1/bots','POST',{url:event.u,user_agent:'Googlebot/2.1'},server);
+    await pageview({...event,ck:1,w:preview.id});
+    const grant = await request(path+'/tokens','POST',{name:'Test'});
+    const rpc = {id:1,jsonrpc:'2.0',method:'tools/call',params:{name:'list_sites',arguments:{}}};
+    const tools = await request('/mcp','POST',rpc,{authorization:'Bearer '+grant.token,'content-type':'application/json'});
+    expect(JSON.stringify(tools.result).includes(site.id)).toBeTrue();
+    expect(JSON.stringify(tools.result).includes(preview.id)).toBeFalse();
+    await request(path+'/tokens/'+grant.id,'DELETE');
+    expect((await app.request('/mcp',{method:'POST',headers:{authorization:'Bearer '+grant.token},body:JSON.stringify(rpc)})).status).toBe(401);
     const {share_token} = await request(path+'/share','POST',{enabled:true});
     const link = '/api/share/'+share_token;
     for (const part of ['/site','/overview','/realtime']) {
