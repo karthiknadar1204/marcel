@@ -3,7 +3,7 @@ import { leaseExpiry, ownsJob, type BuildLease } from './build-queue';
 import { db } from '../config/db';
 import { buildJobs, deploymentEvents, deployments, projects } from '../models';
 import { previewHost } from '../config/preview';
-import { assignPublished, clearPending } from '../services/production';
+import { assignPublished, clearPending } from './production';
 
 export function claimPublication(id: string | null) {
   return db.transaction(async tx => {

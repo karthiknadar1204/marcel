@@ -1,6 +1,7 @@
-import { HTTPException } from 'hono/http-exception';
+import { ServiceError } from '../errors/service-error';
 import { z } from 'zod';
-import { GitHubSource, sha, type Revision } from './github-source';
+import { sha, type Revision } from '../validators/source';
+import type { GitHubSource } from './github-source';
 
 const manifest = z.object({
   dependencies: z.record(z.string(), z.unknown()).optional(),
@@ -39,7 +40,7 @@ function packageManager(folders: Folder[]) {
     const declared = pkg?.packageManager?.split('@')[0];
     if (declared && Object.hasOwn(managers, declared)) return declared as Manager;
     const found = (Object.keys(managers) as Manager[]).filter(name => managers[name].some(file => files.has(file)));
-    if (found.length > 1) throw new HTTPException(422, { message: 'Multiple lockfiles found. Set packageManager in package.json.' });
+    if (found.length > 1) throw new ServiceError(422, 'Multiple lockfiles found. Set packageManager in package.json.');
     if (found.length) return found[0];
   }
   return folders[0]?.pkg ? 'npm' : null;
@@ -76,14 +77,14 @@ async function folder(source: GitHubSource, tree: Tree): Promise<Folder> {
   const files = new Set(entries.map(item => item.path));
   const pkg = entries.find(item => item.path === 'package.json');
   if (!pkg) return { files };
-  if (!pkg.size || pkg.size > 1024 * 1024) throw new HTTPException(422, { message: 'package.json is empty or exceeds 1 MB.' });
+  if (!pkg.size || pkg.size > 1024 * 1024) throw new ServiceError(422, 'package.json is empty or exceeds 1 MB.');
   const response = await source.request(`/git/blobs/${pkg.sha}`);
   const blob = z.object({ content: z.string(), encoding: z.literal('base64') }).parse(await response.json());
   try {
     const data = JSON.parse(Buffer.from(blob.content, 'base64').toString('utf8').replace(/^\uFEFF/, ''));
     return { files, pkg: manifest.parse(data) };
   } catch {
-    throw new HTTPException(422, { message: 'Marcel could not parse package.json. Check its JSON and fields.' });
+    throw new ServiceError(422, 'Marcel could not parse package.json. Check its JSON and fields.');
   }
 }
 
@@ -91,16 +92,16 @@ export async function inspectSource(source: GitHubSource, root: string, selected
   const { tree, ...commit } = await source.commit(selected.branch, selected.sha);
   let treeId = tree;
   const segments = root === './' ? [] : root.split('/');
-  if (segments.length > 16) throw new HTTPException(422, { message: 'Select a directory within 16 levels of the root.' });
+  if (segments.length > 16) throw new ServiceError(422, 'Select a directory within 16 levels of the root.');
   const trees: Tree[] = [];
   for (const segment of [...segments, null]) {
     const response = await source.request(`/git/trees/${treeId}`);
     const data = treeData.parse(await response.json());
-    if (data.truncated) throw new HTTPException(422, { message: 'The directory is too large to inspect.' });
+    if (data.truncated) throw new ServiceError(422, 'The directory is too large to inspect.');
     trees.unshift(data.tree);
     if (!segment) break;
     const child = data.tree.find(entry => entry.type === 'tree' && entry.path === segment);
-    if (!child) throw new HTTPException(422, { message: 'Root directory not found in this commit.' });
+    if (!child) throw new ServiceError(422, 'Root directory not found in this commit.');
     treeId = child.sha;
   }
   const build = detectBuild(await Promise.all(trees.map(items => folder(source, items))));

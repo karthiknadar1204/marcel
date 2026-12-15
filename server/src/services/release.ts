@@ -1,30 +1,19 @@
-import { and, eq } from 'drizzle-orm';
-import { HTTPException } from 'hono/http-exception';
-import { z } from 'zod';
 import { db } from '../config/db';
-import { buildJobs, deployments, productionReleases, projects } from '../models';
-import { enqueueBuild } from './deployment';
-import { lockRoute, scheduleProduction, switchProduction } from './production';
-
-const revision = z.int().nonnegative();
-export const releaseRequest = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('promote'), deploymentId: z.uuid(), revision, requestId: z.uuid() }),
-  z.strictObject({ action: z.literal('rollback'), deploymentId: z.uuid(), revision }),
-  z.strictObject({ action: z.literal('resume'), revision }),
-]);
+import { ServiceError } from '../errors/service-error';
+import { enqueueBuild, findRequest, releaseTarget } from '../repositories/deployment';
+import { lockRoute, previouslyLive, scheduleProduction, switchProduction } from '../repositories/production';
+import { lockProject } from '../repositories/project';
+import type { ReleaseRequest } from '../validators/deployment';
 
 function conflict(message: string): never {
-  throw new HTTPException(409, { message });
+  throw new ServiceError(409, message);
 }
 
-export function changeRelease(userId: string, projectId: string, input: z.infer<typeof releaseRequest>) {
+export function changeRelease(userId: string, projectId: string, input: ReleaseRequest) {
   return db.transaction(async tx => {
-    const [project] = await tx.select({ id: projects.id, name: projects.name }).from(projects)
-      .where(and(eq(projects.id, projectId), eq(projects.userId, userId))).for('update');
-    if (!project) throw new HTTPException(404, { message: 'Project not found.' });
+    const project = await lockProject(tx, userId, projectId);
     if (input.action === 'promote') {
-      const [existing] = await tx.select({ id: deployments.id, promotedFromId: deployments.promotedFromId })
-        .from(deployments).where(and(eq(deployments.projectId, projectId), eq(deployments.requestId, input.requestId)));
+      const existing = await findRequest(tx, projectId, input.requestId);
       if (existing) {
         if (existing.promotedFromId !== input.deploymentId) conflict('That request was used for another deployment.');
         return { id: existing.id, queued: true };
@@ -38,17 +27,14 @@ export function changeRelease(userId: string, projectId: string, input: z.infer<
       return { id: route.currentId, queued: false };
     }
 
-    const [result] = await tx.select({ target: deployments, artifact: buildJobs.artifact })
-      .from(deployments).leftJoin(buildJobs, eq(buildJobs.deploymentId, deployments.id))
-      .where(and(eq(deployments.projectId, projectId), eq(deployments.id, input.deploymentId)));
-    if (!result) throw new HTTPException(404, { message: 'Deployment not found.' });
+    const result = await releaseTarget(tx, projectId, input.deploymentId);
+    if (!result) throw new ServiceError(404, 'Deployment not found.');
     const { target } = result;
     if (target.status !== 'ready' || !target.previewHost || !result.artifact) conflict('Choose a ready deployment.');
     if (target.id === route.currentId) conflict('This deployment is already live.');
 
     if (input.action === 'rollback') {
-      const [prior] = await tx.select({ id: productionReleases.deploymentId }).from(productionReleases)
-        .where(and(eq(productionReleases.projectId, projectId), eq(productionReleases.deploymentId, target.id))).limit(1);
+      const prior = await previouslyLive(tx, projectId, target.id);
       if (!prior || target.environment !== 'production') conflict('Choose a deployment that previously served production.');
     } else if (target.environment === 'preview') {
       const build = await enqueueBuild(tx, {

@@ -1,6 +1,5 @@
-import { symmetricEncrypt } from 'better-auth/crypto';
 import { z } from 'zod';
-import { revision } from '../services/github-source';
+import { revision } from './source';
 import { variableTarget } from '../models';
 
 export const directory = z.string().trim().min(1).max(1024)
@@ -39,11 +38,5 @@ export const projectImport = projectSettings.extend({
   repositoryId: z.int().positive(),
 }).refine(input => input.variables.every(row => row.value !== undefined));
 
-export async function encryptVariables(rows: z.infer<typeof variables>) {
-  const key = process.env.PROJECT_ENCRYPTION_KEY;
-  if (rows.length && (!key || key.length < 32)) throw new Error('Project encryption key missing');
-  return Promise.all(rows.map(async row => ({
-    key: row.key, target: row.target,
-    encryptedValue: row.value === undefined ? undefined : await symmetricEncrypt({ key: key!, data: row.value }),
-  })));
-}
+export type ProjectImport = z.infer<typeof projectImport>;
+export type ProjectSettings = z.infer<typeof projectSettings>;

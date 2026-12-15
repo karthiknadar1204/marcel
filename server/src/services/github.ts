@@ -1,8 +1,8 @@
-import { Hono } from 'hono';
 import { z } from 'zod';
-import { auth, githubApp } from './config/auth';
-import type { GitHubAccount, Repository, RepositoryAccess } from './types/github';
-import { GitHubError, githubRequest, repositoryData } from './integrations/github/client';
+import { ServiceError } from '../errors/service-error';
+import { auth, githubApp } from '../config/auth';
+import type { GitHubAccount, Repository, RepositoryAccess } from '../types/github';
+import { GitHubError, githubRequest, repositoryData } from '../integrations/github/client';
 
 const repositoryPage = z.array(repositoryData);
 
@@ -34,7 +34,7 @@ async function findRepository(token: string, id: number): Promise<Repository | u
   }
 }
 
-async function repositoryList(token: string | undefined, page: number) {
+export async function repositoryList(token: string | undefined, page: number) {
   if (!token) return { status: 'reconnect' } as const;
   try {
     return { status: 'ready', ...await loadRepositories(token, page) } as const;
@@ -58,7 +58,7 @@ export async function selectAccount(headers: Headers, requestedId: string | unde
   return { status: 'selected', token: tokens?.accessToken, active, accounts, slug: githubApp.slug } as const;
 }
 
-async function repositoryAccess(headers: Headers, requestedId: string | undefined): Promise<RepositoryAccess> {
+export async function repositoryAccess(headers: Headers, requestedId: string | undefined): Promise<RepositoryAccess> {
   const selected = await selectAccount(headers, requestedId);
   if (selected.status !== 'selected') return selected;
   const { active, accounts, token } = selected;
@@ -69,33 +69,6 @@ async function repositoryAccess(headers: Headers, requestedId: string | undefine
   return { ...listing, selection: { activeId: active.accountId, accounts: choices } };
 }
 
-export const githubRoutes = new Hono();
-
-githubRoutes.use('*', async (c, next) => {
-  c.header('Cache-Control', 'private, no-store');
-  if (!await auth.api.getSession({ headers: c.req.raw.headers })) return c.json({ error: 'Sign in required' }, 401);
-  await next();
-});
-
-githubRoutes.get('/repositories', async c => {
-  const access = await repositoryAccess(c.req.raw.headers, c.req.query('account'));
-  return c.json(access, access.status === 'account_missing' ? 404 : 200);
-});
-
-const continuation = z.object({
-  account: z.string().regex(/^\d{1,24}$/),
-  page: z.coerce.number().int().min(2).max(10000),
-});
-
-githubRoutes.get('/repositories/:page', async c => {
-  const params = continuation.safeParse({ account: c.req.query('account'), page: c.req.param('page') });
-  if (!params.success) return c.json({ error: 'Invalid repository page.' }, 400);
-  const selected = await selectAccount(c.req.raw.headers, params.data.account);
-  if (selected.status !== 'selected') return c.json({ status: selected.status }, 403);
-  const batch = await repositoryList(selected.token, params.data.page);
-  return c.json(batch);
-});
-
 const installationPage = z.object({
   installations: z.array(z.object({
     id: z.int().positive(), account: profile.nullable(), app_slug: z.string(),
@@ -103,7 +76,7 @@ const installationPage = z.object({
   })),
 });
 
-async function findInstallation(token: string, slug: string, owner: string | undefined) {
+export async function findInstallation(token: string, slug: string, owner: string | undefined) {
   for (let page = 1; ; page++) {
     const response = await githubRequest(`/user/installations?per_page=100&page=${page}`, token);
     const { installations } = installationPage.parse(await response.json());
@@ -117,21 +90,6 @@ async function findInstallation(token: string, slug: string, owner: string | und
   }
 }
 
-githubRoutes.get('/installation', async c => {
-  const selected = await selectAccount(c.req.raw.headers, c.req.query('account'));
-  if (selected.status !== 'selected') return c.json({ status: selected.status }, 404);
-  const { token, active, slug } = selected;
-  if (!token) return c.json({ status: 'reconnect' }, 403);
-  try {
-    const installation = await findInstallation(token, slug, undefined);
-    return c.json({ accountId: active.accountId, slug, installed: installation !== null });
-  } catch (error) {
-    if (error instanceof GitHubError && error.limited) return c.json({ status: 'rate_limited' }, 429);
-    if (error instanceof GitHubError && error.status === 401) return c.json({ status: 'reconnect' }, 403);
-    return c.json({ status: 'unavailable' }, 502);
-  }
-});
-
 async function verifyInstallation(token: string, installationId: number, repositoryId: number) {
   for (let page = 1; ; page++) {
     const result = await githubRequest(`/user/installations/${installationId}/repositories?per_page=100&page=${page}`, token);
@@ -143,23 +101,24 @@ async function verifyInstallation(token: string, installationId: number, reposit
 
 export async function resolveRepository(headers: Headers, accountId: string, repositoryId: number) {
   const selected = await selectAccount(headers, accountId);
-  if (selected.status !== 'selected') return { error: 'Choose a connected GitHub account.', status: 403 } as const;
+  if (selected.status !== 'selected') throw new ServiceError(403, 'Choose a connected GitHub account.');
   const { token } = selected;
-  if (!token) return { error: 'Reconnect your GitHub account.', status: 403 } as const;
+  if (!token) throw new ServiceError(403, 'Reconnect your GitHub account.');
 
   try {
     const repo = await findRepository(token, repositoryId);
-    if (!repo) return { error: 'This repository is no longer available.', status: 404 } as const;
+    if (!repo) throw new ServiceError(404, 'This repository is no longer available.');
     const owner = repo.fullName.split('/')[0]!.toLowerCase();
     const installationId = await findInstallation(token, selected.slug, owner);
     const githubInstallationId = installationId && await verifyInstallation(token, installationId, repo.id);
     if (repo.private && !githubInstallationId) {
-      return { error: 'Grant Marcel access to this private repository on GitHub.', status: 403 } as const;
+      throw new ServiceError(403, 'Grant Marcel access to this private repository on GitHub.');
     }
     return { repo, githubInstallationId, token };
   } catch (error) {
-    if (error instanceof GitHubError && error.limited) return { error: 'GitHub rate limit reached. Try again later.', status: 429 } as const;
-    if (error instanceof GitHubError && error.status === 401) return { error: 'Reconnect your GitHub account.', status: 403 } as const;
-    return { error: 'Could not verify repository access with GitHub. Try again.', status: 502 } as const;
+    if (error instanceof ServiceError) throw error;
+    if (error instanceof GitHubError && error.limited) throw new ServiceError(429, 'GitHub rate limit reached. Try again later.');
+    if (error instanceof GitHubError && error.status === 401) throw new ServiceError(403, 'Reconnect your GitHub account.');
+    throw new ServiceError(502, 'Could not verify repository access with GitHub. Try again.');
   }
 }

@@ -1,9 +1,8 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { db } from '../config/db';
+import { db, type Transaction } from '../config/db';
 import { deployments, productionReleases, productionRoutes, projects, user } from '../models';
 import { previewUrl, productionHost } from '../config/preview';
 
-export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Route = typeof productionRoutes.$inferSelect;
 type Project = Pick<typeof projects.$inferSelect, 'id' | 'name'>;
 type Action = typeof productionReleases.$inferInsert['action'];
@@ -71,4 +70,11 @@ export function releaseHistory(projectId: string, offset: number, limit: number)
     .leftJoin(user, eq(user.id, productionReleases.actorId))
     .where(eq(productionReleases.projectId, projectId))
     .orderBy(desc(productionReleases.revision)).limit(limit).offset(offset);
+}
+
+
+export async function previouslyLive(tx: Transaction, projectId: string, deploymentId: string) {
+  const [prior] = await tx.select({ id: productionReleases.deploymentId }).from(productionReleases)
+    .where(and(eq(productionReleases.projectId, projectId), eq(productionReleases.deploymentId, deploymentId))).limit(1);
+  return !!prior;
 }

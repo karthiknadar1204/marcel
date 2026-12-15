@@ -1,16 +1,9 @@
-import { HTTPException } from 'hono/http-exception';
+import { ServiceError } from '../errors/service-error';
 import { z } from 'zod';
 import { githubApp } from '../config/auth';
-import { selectAccount } from '../github';
-import { downloadArchive, GitHubError, githubRequest, installationToken, repositoryData, sha } from '../integrations/github/client';
-
-export { sha };
-export const branchName = z.string().min(1).max(255).refine(name =>
-  !name.startsWith('/') && !name.endsWith('/') && !name.includes('..') && !name.includes('//') &&
-  !name.startsWith('.') && !name.includes('/.') && !/[\s\x00-\x1f~^:?*\[\\]/.test(name)
-);
-export const revision = z.strictObject({ branch: branchName, sha });
-export type Revision = z.infer<typeof revision>;
+import { selectAccount } from './github';
+import { downloadArchive, GitHubError, githubRequest, installationToken, repositoryData } from '../integrations/github/client';
+import { sha } from '../validators/source';
 
 const branchData = z.object({ name: z.string(), commit: z.object({ sha }) });
 const commitData = z.object({
@@ -29,24 +22,22 @@ function summary(item: z.infer<typeof commitData>) {
 }
 
 export function sourceError(error: unknown) {
-  if (error instanceof HTTPException) return error;
+  if (error instanceof ServiceError) return error;
   if (error instanceof GitHubError) {
-    if (error.limited) return new HTTPException(429, { message: 'GitHub rate limit reached. Try again later.' });
-    if (error.status === 401) return new HTTPException(403, { message: 'Reconnect your GitHub account.' });
-    if (error.status === 409) return new HTTPException(409, { message: 'This repository has no commits yet.' });
-    if ([403, 404].includes(error.status)) return new HTTPException(403, {
-      message: 'Source unavailable. Check the branch and Marcel’s read access on GitHub.',
-    });
+    if (error.limited) return new ServiceError(429, 'GitHub rate limit reached. Try again later.');
+    if (error.status === 401) return new ServiceError(403, 'Reconnect your GitHub account.');
+    if (error.status === 409) return new ServiceError(409, 'This repository has no commits yet.');
+    if ([403, 404].includes(error.status)) return new ServiceError(403, 'Source unavailable. Check the branch and Marcel’s read access on GitHub.');
   }
-  return new HTTPException(502, { message: 'Could not load source from GitHub. Try again.' });
+  return new ServiceError(502, 'Could not load source from GitHub. Try again.');
 }
 
 export async function linkedSource(headers: Headers, accountId: string, id: number) {
   const selected = await selectAccount(headers, accountId);
-  if (selected.status !== 'selected' || !selected.token) throw new HTTPException(403, { message: 'Reconnect this GitHub account.' });
+  if (selected.status !== 'selected' || !selected.token) throw new ServiceError(403, 'Reconnect this GitHub account.');
   const response = await githubRequest(`/repositories/${id}`, selected.token);
   const repo = repositoryData.parse(await response.json());
-  if (repo.id !== id) throw new HTTPException(404, { message: 'Repository not found.' });
+  if (repo.id !== id) throw new ServiceError(404, 'Repository not found.');
   return new GitHubSource(repo.full_name, selected.token);
 }
 
@@ -68,7 +59,7 @@ export class GitHubSource {
   private async head(branch: string) {
     const response = await this.request(`/branches/${encodeURIComponent(branch)}`);
     const data = branchData.parse(await response.json());
-    if (data.name !== branch) throw new HTTPException(409, { message: 'Choose an existing branch.' });
+    if (data.name !== branch) throw new ServiceError(409, 'Choose an existing branch.');
     return data.commit.sha;
   }
 
@@ -85,11 +76,11 @@ export class GitHubSource {
     if (id !== head) {
       const compare = await this.request(`/compare/${id}...${head}?per_page=1`);
       const { status } = z.object({ status: z.string() }).parse(await compare.json());
-      if (status !== 'ahead') throw new HTTPException(409, { message: 'Choose a commit that belongs to this branch.' });
+      if (status !== 'ahead') throw new ServiceError(409, 'Choose a commit that belongs to this branch.');
     }
     const response = await this.request(`/commits/${id}?per_page=1`);
     const item = commitData.parse(await response.json());
-    if (item.sha !== id) throw new HTTPException(409, { message: 'GitHub returned a different commit.' });
+    if (item.sha !== id) throw new ServiceError(409, 'GitHub returned a different commit.');
     return { ...summary(item), tree: item.commit.tree.sha };
   }
 
@@ -100,7 +91,7 @@ export class GitHubSource {
 
 export async function installationSource(fullName: string, repositoryId: number, installationId: number) {
   if (!githubApp || !process.env.GITHUB_APP_PRIVATE_KEY_PATH) {
-    throw new HTTPException(503, { message: 'GitHub App signing is not configured.' });
+    throw new ServiceError(503, 'GitHub App signing is not configured.');
   }
   return new GitHubSource(fullName, await installationToken(repositoryId, installationId));
 }

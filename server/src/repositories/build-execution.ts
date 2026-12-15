@@ -1,7 +1,7 @@
 import { and, eq, lte, or, sql } from 'drizzle-orm';
 import { leaseExpiry, ownsJob, type BuildLease } from './build-queue';
 import { db } from '../config/db';
-import { clearPending } from '../services/production';
+import { clearPending } from './production';
 import { buildJobs, deployments, deploymentEvents, projects, user, type BuildArtifact } from '../models';
 
 export const buildStartMessage = 'Starting isolated build.';
@@ -68,5 +68,13 @@ export function finishExecution(lease: BuildLease, result: { artifact: BuildArti
       deploymentId, status, message: reason ?? 'Build succeeded. Output staged for publishing.',
     });
     return true;
+  });
+}
+
+export async function recordBuildLog(lease: BuildLease, message: string) {
+  await db.transaction(async tx => {
+    const [job] = await tx.select({ deploymentId: buildJobs.deploymentId }).from(buildJobs)
+      .where(ownsJob(lease)).for('update');
+    if (job) await tx.insert(deploymentEvents).values({ ...job, status: 'building', message });
   });
 }

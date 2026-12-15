@@ -2,8 +2,7 @@ import { createAppAuth } from '@octokit/auth-app';
 import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
-
-export const sha = z.string().regex(/^[a-f0-9]{40}$/);
+import { sha } from '../../validators/source';
 
 export class GitHubError extends Error {
   constructor(readonly status: number, readonly limited: boolean) {

@@ -1,0 +1,94 @@
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { db, type Transaction } from '../config/db';
+import { deployments, projects, projectVariables } from '../models';
+import { ServiceError } from '../errors/service-error';
+import { latestForProject } from './deployment';
+
+const owned = (userId: string, id: string) => and(eq(projects.userId, userId), eq(projects.id, id));
+const variableFields = { key: projectVariables.key, target: projectVariables.target };
+
+type ProjectRow = typeof projects.$inferInsert;
+type VariableRow = Omit<typeof projectVariables.$inferInsert, 'projectId'>;
+type VariableUpdate = Pick<VariableRow, 'key' | 'target'> & { encryptedValue: string | undefined };
+type ProjectUpdate = Pick<ProjectRow, 'name' | 'root' | 'repository' | 'branch' | 'private' | 'source' | 'githubInstallationId'>;
+
+export async function lockProject(tx: Transaction, userId: string, id: string) {
+  const [project] = await tx.select().from(projects).where(owned(userId, id)).for('update');
+  if (!project) throw new ServiceError(404, 'Project not found.');
+  return project;
+}
+
+export function listOwnedProjects(userId: string, limit: number, offset: number) {
+  const latest = latestForProject(1);
+  return db.select({
+    id: projects.id, name: projects.name, repository: projects.repository, root: projects.root,
+    latestStatus: latest.status,
+  }).from(projects).leftJoinLateral(latest, sql`true`).where(eq(projects.userId, userId))
+    .orderBy(desc(projects.updatedAt), projects.id).limit(limit).offset(offset);
+}
+
+export async function findProject(userId: string, id: string) {
+  const [project] = await db.select({
+    id: projects.id, name: projects.name, root: projects.root, githubAccountId: projects.githubAccountId,
+    repositoryId: projects.repositoryId, repository: projects.repository, branch: projects.branch, private: projects.private,
+    source: projects.source, updatedAt: projects.updatedAt,
+  }).from(projects).where(owned(userId, id));
+  return project;
+}
+
+export async function findProjectName(userId: string, id: string) {
+  const [project] = await db.select({ id: projects.id, name: projects.name }).from(projects).where(owned(userId, id));
+  return project;
+}
+
+export function listVariables(projectId: string) {
+  return db.select(variableFields).from(projectVariables)
+    .where(eq(projectVariables.projectId, projectId)).orderBy(projectVariables.key, projectVariables.target);
+}
+
+export function insertProject(project: ProjectRow, values: VariableRow[]) {
+  const { userId, repositoryId, root } = project;
+  return db.transaction(async tx => {
+    const [created] = await tx.insert(projects).values(project).onConflictDoNothing().returning({ id: projects.id });
+    if (!created) {
+      const [existing] = await tx.select({ id: projects.id }).from(projects).where(and(
+        eq(projects.userId, userId), eq(projects.repositoryId, repositoryId), eq(projects.root, root),
+      ));
+      return existing ? { id: existing.id, created: false } : null;
+    }
+    if (values.length) await tx.insert(projectVariables).values(values.map(row => ({
+      ...row, projectId: created.id,
+    })));
+    return { id: created.id, created: true };
+  });
+}
+
+export function saveProject(userId: string, id: string, changes: ProjectUpdate, values: VariableUpdate[]) {
+  return db.transaction(async tx => {
+    const [project] = await tx.update(projects).set({ ...changes, updatedAt: new Date() })
+      .where(owned(userId, id)).returning({ id: projects.id });
+    if (!project) return null;
+    const previous = await tx.delete(projectVariables).where(eq(projectVariables.projectId, id))
+      .returning({ ...variableFields, encryptedValue: projectVariables.encryptedValue });
+    const saved = new Map(previous.map(row => [`${row.key}:${row.target}`, row.encryptedValue]));
+    const next = values.map(row => {
+      const encryptedValue = row.encryptedValue ?? saved.get(`${row.key}:${row.target}`);
+      if (!encryptedValue) throw new ServiceError(409, 'A saved variable has changed. Reload the project and try again.');
+      return { ...row, projectId: id, encryptedValue };
+    });
+    if (next.length) await tx.insert(projectVariables).values(next);
+    return project;
+  });
+}
+
+export function removeProject(userId: string, id: string) {
+  return db.transaction(async tx => {
+    const [project] = await tx.select({ id: projects.id }).from(projects)
+      .where(owned(userId, id)).for('update');
+    if (!project) return null;
+    const published = await tx.select({ id: deployments.id }).from(deployments)
+      .where(and(eq(deployments.projectId, id), isNotNull(deployments.previewHost)));
+    await tx.delete(projects).where(eq(projects.id, id));
+    return published;
+  });
+}

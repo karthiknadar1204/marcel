@@ -1,8 +1,6 @@
 import { GetObjectCommand } from '@aws-sdk/client-s3';
-import { and, eq } from 'drizzle-orm';
 import type { MiddlewareHandler } from 'hono';
-import { previewDb } from '../config/db';
-import { buildJobs, deployments, productionRoutes } from '../models';
+import { findRelease } from '../repositories/preview';
 import { previewBucket, releasePrefix, storage } from '../integrations/aws/storage';
 import { previewOrigin } from '../config/preview';
 import { assetType } from '../services/release-files';
@@ -26,14 +24,7 @@ export const servePreview: MiddlewareHandler = async (c, next) => {
   const type = assetType(path);
   if (!type) return c.notFound();
   try {
-    const [release] = production
-      ? await previewDb.select({ id: deployments.id, status: deployments.status }).from(productionRoutes)
-        .innerJoin(deployments, eq(productionRoutes.currentId, deployments.id))
-        .where(and(eq(productionRoutes.host, url.host), eq(deployments.environment, 'production')))
-      : await previewDb.select({
-        id: deployments.id, status: deployments.status, token: buildJobs.leaseToken,
-      }).from(deployments).innerJoin(buildJobs, eq(buildJobs.deploymentId, deployments.id))
-        .where(eq(deployments.previewHost, url.host));
+    const release = await findRelease(url.host, production);
     if (!release) return c.notFound();
     const probing = 'token' in release && release.status === 'publishing' && path === 'index.html' &&
       release.token && release.token === c.req.header('X-Marcel-Probe');

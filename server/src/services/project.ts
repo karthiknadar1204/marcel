@@ -1,0 +1,114 @@
+import { symmetricEncrypt } from 'better-auth/crypto';
+import { rm } from 'node:fs/promises';
+import { removeRelease } from '../integrations/aws/storage';
+import {
+  findProject, findProjectName, insertProject, listOwnedProjects, listVariables, removeProject, saveProject,
+} from '../repositories/project';
+import type { ProjectImport, ProjectSettings } from '../validators/project';
+import type { Revision } from '../validators/source';
+import { recentDeployments, workspaceDeployments } from '../repositories/deployment';
+import { ServiceError } from '../errors/service-error';
+import { inspectSource } from './framework';
+import { resolveRepository } from './github';
+import { GitHubSource, installationSource, sourceError } from './github-source';
+import { productionState, releaseHistory } from '../repositories/production';
+import { projectSourceDirectory } from './source-files';
+
+export async function listProjects(userId: string, page: number) {
+  const size = 25;
+  const [items, deployments] = await Promise.all([
+    listOwnedProjects(userId, size + 1, (page - 1) * size),
+    workspaceDeployments(userId),
+  ]);
+  return { projects: items.slice(0, size), hasMore: items.length > size, deployments };
+}
+
+async function ownedProject(userId: string, id: string) {
+  const project = await findProject(userId, id);
+  if (!project) throw new ServiceError(404, 'Project not found.');
+  return project;
+}
+
+export async function getProject(userId: string, id: string) {
+  const project = await ownedProject(userId, id);
+  const [variables, deployments, production] = await Promise.all([
+    listVariables(id),
+    recentDeployments(id, 5, 0),
+    productionState(project),
+  ]);
+  return { ...project, variables, deployments, production };
+}
+
+export async function getHistory(userId: string, id: string, view: 'deployments' | 'releases', page: number) {
+  const project = await findProjectName(userId, id);
+  if (!project) throw new ServiceError(404, 'Project not found.');
+  const limit = 20;
+  const offset = (page - 1) * limit;
+  const [production, rows] = await Promise.all([
+    productionState(project),
+    view === 'releases' ? releaseHistory(project.id, offset, limit + 1) : recentDeployments(project.id, limit + 1, offset),
+  ]);
+  return { project, production, view, items: rows.slice(0, limit), hasMore: rows.length > limit };
+}
+
+async function projectSource(headers: Headers, accountId: string, repoId: number, root: string, revision: Revision) {
+  const access = await resolveRepository(headers, accountId, repoId);
+  const { repo, githubInstallationId, token } = access;
+  const source = await inspectSource(new GitHubSource(repo.fullName, token), root, revision).catch(error => {
+    throw sourceError(error);
+  });
+  return { source, githubInstallationId, repository: repo.fullName, branch: repo.defaultBranch, private: repo.private };
+}
+
+export async function projectArchive(userId: string, id: string, headers: Headers) {
+  const project = await ownedProject(userId, id);
+  if (!project.source) throw new ServiceError(409, 'Select a commit from Edit setup first.');
+  const access = await resolveRepository(headers, project.githubAccountId, project.repositoryId);
+  try {
+    const { repo, githubInstallationId, token } = access;
+    const source = githubInstallationId && process.env.GITHUB_APP_PRIVATE_KEY_PATH
+      ? await installationSource(repo.fullName, repo.id, githubInstallationId)
+      : new GitHubSource(repo.fullName, token);
+    const archive = await source.archive(project.source.sha);
+    return { archive, sha: project.source.sha };
+  } catch (error) {
+    throw sourceError(error);
+  }
+}
+
+async function encryptVariables(rows: ProjectSettings['variables']) {
+  const key = process.env.PROJECT_ENCRYPTION_KEY;
+  if (rows.length && (!key || key.length < 32)) throw new Error('Project encryption key missing');
+  return Promise.all(rows.map(async row => ({
+    key: row.key, target: row.target,
+    encryptedValue: row.value === undefined ? undefined : await symmetricEncrypt({ key: key!, data: row.value }),
+  })));
+}
+
+export async function importProject(userId: string, headers: Headers, input: ProjectImport) {
+  const { name, root, githubAccountId, repositoryId, variables, revision } = input;
+  const source = await projectSource(headers, githubAccountId, repositoryId, root, revision);
+  const values = await encryptVariables(variables);
+  return insertProject(
+    { userId, name, root, githubAccountId, repositoryId, ...source },
+    values.map(row => ({ ...row, encryptedValue: row.encryptedValue! })),
+  );
+}
+
+export async function editProject(userId: string, id: string, headers: Headers, input: ProjectSettings) {
+  const { name, root, variables, revision } = input;
+  const current = await ownedProject(userId, id);
+  const source = await projectSource(headers, current.githubAccountId, current.repositoryId, root, revision);
+  return saveProject(userId, id, { name, root, ...source }, await encryptVariables(variables));
+}
+
+export async function deleteProject(userId: string, id: string) {
+  const releases = await removeProject(userId, id);
+  if (!releases) throw new ServiceError(404, 'Project not found.');
+  for (const release of releases) {
+    await removeRelease(release.id).catch(() => console.error('Release cleanup failed', release.id));
+  }
+  await rm(projectSourceDirectory(id), { recursive: true, force: true }).catch(() => {
+    console.error('Could not remove project source files', id);
+  });
+}

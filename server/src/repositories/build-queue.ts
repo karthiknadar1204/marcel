@@ -1,6 +1,6 @@
 import { and, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import { db } from '../config/db';
-import { clearPending } from '../services/production';
+import { clearPending } from './production';
 import { buildJobs, deploymentEvents, deployments } from '../models';
 
 export const leaseSeconds = 60;

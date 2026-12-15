@@ -14,3 +14,5 @@ if (process.execArgv.includes('--hot')) neonConfig.coalesceWrites = false;
 
 export const db = drizzle(databaseUrl);
 export const previewDb = httpDrizzle(databaseUrl);
+
+export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
