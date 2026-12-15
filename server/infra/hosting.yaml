@@ -14,7 +14,7 @@ Resources:
     Type: AWS::SQS::Queue
     Properties:
       SqsManagedSseEnabled: true
-      VisibilityTimeout: 120
+      VisibilityTimeout: 660
       RedrivePolicy:
         deadLetterTargetArn: !GetAtt Failed.Arn
         maxReceiveCount: 5

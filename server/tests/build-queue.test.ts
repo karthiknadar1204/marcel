@@ -4,6 +4,7 @@ import { testUtils } from 'better-auth/plugins';
 import { auth } from '../src/config/auth';
 import { eq, sql } from 'drizzle-orm';
 import app from '../src/app';
+import { reserveBuild } from '../src/repositories/orchestration';
 import { claimBuildJob, finishPreparation, renewBuildLease } from '../src/repositories/build-queue';
 import { claimExecution, finishExecution, recordTask } from '../src/repositories/build-execution';
 import { db } from '../src/config/db';
@@ -58,6 +59,21 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
       .where(eq(deploymentEvents.deploymentId, id)).orderBy(deploymentEvents.sequence);
     return events.map(event => event.status);
   }
+
+  test('duplicate queue deliveries and competing jobs reserve one workspace slot', async () => {
+    const first = await enqueue();
+    const second = await enqueue();
+    const attempts = await Promise.all([reserveBuild(first), reserveBuild(first), reserveBuild(second)]);
+    const claims = attempts.filter(job => job !== null);
+    expect(claims).toHaveLength(1);
+    const claimed = claims[0]!;
+    const waiting = claimed.deploymentId === first ? second : first;
+    expect(await history(claimed.deploymentId)).toEqual(['queued', 'preparing']);
+    expect(await history(waiting)).toEqual(['queued']);
+    await finishPreparation(claimed, { status: 'failed', reason: 'Missing source' });
+    expect(await reserveBuild(first === waiting ? second : first)).toBeNull();
+    expect((await reserveBuild(waiting))?.deploymentId).toBe(waiting);
+  }, 30000);
 
   test('streams only to the owner and resumes after the last event without a gap', async () => {
     const id = await enqueue();

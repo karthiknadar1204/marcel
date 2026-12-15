@@ -1,3 +1,4 @@
+import { buildMessages } from './deployment';
 import { recordEvent } from './deployment-events';
 import { and, eq, lte, or, sql } from 'drizzle-orm';
 import { leaseExpiry, ownsJob, type BuildLease } from './build-queue';
@@ -7,10 +8,11 @@ import { buildJobs, deployments, projects, user, type BuildArtifact } from '../m
 
 export const buildStartMessage = 'Starting isolated build.';
 
-export function claimExecution(id: string | null) {
+export function claimExecution(id: string | null, launchOnly?: boolean) {
   return db.transaction(async tx => {
     const [job] = await tx.select({
       deploymentId: deployments.id, projectId: deployments.projectId,
+      repositoryId: deployments.repositoryId, githubInstallationId: deployments.githubInstallationId, commitSha: deployments.commitSha,
       root: deployments.root, installCommand: deployments.installCommand, buildCommand: deployments.buildCommand,
       outputDirectory: deployments.outputDirectory, attempts: buildJobs.attempts, variables: buildJobs.variables,
       taskArn: buildJobs.taskArn, buildStartedAt: buildJobs.buildStartedAt,
@@ -18,7 +20,7 @@ export function claimExecution(id: string | null) {
       .innerJoin(deployments, eq(deployments.id, buildJobs.deploymentId))
       .innerJoin(projects, eq(projects.id, deployments.projectId))
       .innerJoin(user, eq(user.id, projects.userId))
-      .where(and(id ? eq(deployments.id, id) : undefined, or(
+      .where(and(id ? eq(deployments.id, id) : undefined, launchOnly ? sql`${buildJobs.taskArn} is null` : undefined, or(
         and(eq(buildJobs.status, 'running'), eq(deployments.status, 'building'), lte(buildJobs.leaseExpiresAt, sql`now()`)),
         and(eq(buildJobs.status, 'prepared'), eq(deployments.status, 'preparing'), sql`not exists (
           select 1 from deployments active join projects owner on active.project_id = owner.id
@@ -42,8 +44,8 @@ export function claimExecution(id: string | null) {
 
 export type Execution = NonNullable<Awaited<ReturnType<typeof claimExecution>>>;
 
-export async function recordTask(lease: BuildLease, taskArn: string) {
-  const rows = await db.update(buildJobs).set({ taskArn, updatedAt: sql`now()` })
+export async function recordTask(lease: BuildLease, taskArn: string, deadline?: Date) {
+  const rows = await db.update(buildJobs).set({ taskArn, leaseExpiresAt: deadline, updatedAt: sql`now()` })
     .where(ownsJob(lease)).returning({ id: buildJobs.deploymentId });
   return rows.length === 1;
 }
@@ -73,10 +75,14 @@ export function finishExecution(lease: BuildLease, result: { artifact: BuildArti
   });
 }
 
-export async function recordBuildLog(lease: BuildLease, message: string) {
+export async function recordBuildLog(lease: BuildLease, output: string) {
   await db.transaction(async tx => {
     const [job] = await tx.select({ deploymentId: buildJobs.deploymentId }).from(buildJobs)
       .where(ownsJob(lease)).for('update');
-    if (job) await recordEvent(tx, { ...job, status: 'building', message });
+    if (!job) return;
+    const saved = await buildMessages(job.deploymentId, tx);
+    if (!output.startsWith(saved + '\n')) return;
+    const message = output.slice(saved.length + 1);
+    if (message) await recordEvent(tx, { ...job, status: 'building', message });
   });
 }

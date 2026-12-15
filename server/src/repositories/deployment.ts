@@ -54,8 +54,8 @@ export function workspaceDeployments(userId: string) {
     .orderBy(desc(recent.createdAt), desc(recent.id)).limit(limit);
 }
 
-export async function buildMessages(deploymentId: string) {
-  const events = await db.select({ message: deploymentEvents.message }).from(deploymentEvents)
+export async function buildMessages(deploymentId: string, tx?: Transaction) {
+  const events = await (tx ?? db).select({ message: deploymentEvents.message }).from(deploymentEvents)
     .where(and(eq(deploymentEvents.deploymentId, deploymentId), eq(deploymentEvents.status, 'building')))
     .orderBy(deploymentEvents.sequence);
   return events.map(event => event.message).join('\n');

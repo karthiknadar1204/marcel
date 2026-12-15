@@ -8,7 +8,7 @@ import { buildObjects, removeTransfers, stageBuild, stagedArtifact } from '../in
 import { awsConfig, type BuildStack } from '../integrations/aws/build-stack';
 import { projectSourceDirectory, removeCheckout } from '../services/source-files';
 
-const ecs = new ECSClient(awsConfig);
+export const ecs = new ECSClient(awsConfig);
 export const timeout = 15 * 60_000;
 const errors: Record<number, string> = {
   10: 'The builder could not open the source archive.',

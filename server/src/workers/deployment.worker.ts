@@ -110,5 +110,5 @@ try {
   process.exitCode = 1;
 } finally {
   await db.$client.end();
-  if (process.argv.includes('--once')) process.exit(process.exitCode ?? 0);
+  process.exit(process.exitCode ?? 0);
 }

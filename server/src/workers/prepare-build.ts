@@ -1,9 +1,22 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { rm } from 'node:fs/promises';
 import { finishPreparation, type ClaimedBuild } from '../repositories/build-queue';
 import { downloadArchive, GitHubError, githubRequest, installationToken, repositoryData } from '../integrations/github/client';
 import { prepareSource, removeAbandonedAttempts, SourceError } from '../services/source-files';
 
-async function download(job: ClaimedBuild, signal: AbortSignal) {
+export async function download(job: ClaimedBuild, signal: AbortSignal) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await requestArchive(job, signal);
+    } catch (error) {
+      const permanent = error instanceof SourceError || (error instanceof GitHubError && error.status < 500 && !error.limited);
+      if (signal.aborted || permanent || attempt >= 2) throw error;
+      await sleep(1000 * 2 ** attempt, undefined, { signal });
+    }
+  }
+}
+
+async function requestArchive(job: ClaimedBuild, signal: AbortSignal) {
   const { repositoryId, githubInstallationId, commitSha } = job;
   const token = githubInstallationId
     ? await installationToken(repositoryId, githubInstallationId).catch(() => {

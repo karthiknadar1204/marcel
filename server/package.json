@@ -3,6 +3,7 @@
   "scripts": {
     "dev": "bun run --hot src/index.ts",
     "worker": "bun run src/workers/deployment.worker.ts",
+    "configure-pipeline": "bun run scripts/configure-pipeline.ts",
     "configure-hosting": "bun run scripts/configure-hosting.ts",
     "configure-webhook": "bun run scripts/configure-webhook.ts",
     "push-builder": "bun run scripts/push-builder.ts"
