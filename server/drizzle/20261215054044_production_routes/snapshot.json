@@ -1,0 +1,844 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "196cad46-f9fd-4444-a5a8-79e444cd9832",
+  "prevIds": [
+    "89209941-32b0-44d9-b8c7-3d689aa81e7a"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "release_action"
+      ],
+      "writes": [
+        "s|enum|public.release_action",
+        "n|enum|public.release_action",
+        "e|enum|public.release_action",
+        "n|type|public.release_action"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "production_releases"
+      ],
+      "writes": [
+        "s|tbl|public.production_releases",
+        "n|tbl|public.production_releases",
+        "e|tbl|public.production_releases",
+        "n|rel|public.production_releases",
+        "n|type|public.production_releases",
+        "n|rel|public.production_releases_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.release_action"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "production_routes"
+      ],
+      "writes": [
+        "s|tbl|public.production_routes",
+        "n|tbl|public.production_routes",
+        "e|tbl|public.production_routes",
+        "n|rel|public.production_routes",
+        "n|type|public.production_routes",
+        "n|rel|public.production_routes_pkey",
+        "n|rel|public.production_routes_host_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "deployments",
+        "promoted_from_id"
+      ],
+      "writes": [
+        "s|col|public.deployments.promoted_from_id",
+        "n|col|public.deployments.promoted_from_id",
+        "e|col|public.deployments.promoted_from_id"
+      ],
+      "reads": [
+        "n|tbl|public.deployments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "deployments"
+      ],
+      "writes": [
+        "s|uq|public.deployments.deployments_project_identity",
+        "n|uq|public.deployments.deployments_project_identity",
+        "e|uq|public.deployments.deployments_project_identity",
+        "n|con|public.deployments.deployments_project_identity",
+        "n|rel|public.deployments_project_identity"
+      ],
+      "reads": [
+        "n|tbl|public.deployments",
+        "n|sch|public",
+        "n|col|public.deployments.project_id",
+        "n|col|public.deployments.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "production_releases",
+        "production_releases_deployment"
+      ],
+      "writes": [
+        "s|idx|public.production_releases_deployment",
+        "n|idx|public.production_releases_deployment",
+        "e|idx|public.production_releases_deployment",
+        "n|rel|public.production_releases_deployment"
+      ],
+      "reads": [
+        "n|tbl|public.production_releases",
+        "n|sch|public",
+        "n|col|public.production_releases.deployment_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "deployments"
+      ],
+      "writes": [
+        "s|fk|public.deployments.deployments_OSW0vPPTpVE5_fkey",
+        "n|fk|public.deployments.deployments_OSW0vPPTpVE5_fkey",
+        "e|fk|public.deployments.deployments_OSW0vPPTpVE5_fkey",
+        "n|con|public.deployments.deployments_OSW0vPPTpVE5_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.deployments",
+        "n|sch|public",
+        "n|tbl|public.deployments",
+        "n|sch|public",
+        "n|col|public.deployments.project_id",
+        "n|col|public.deployments.promoted_from_id",
+        "n|col|public.deployments.project_id",
+        "n|col|public.deployments.id",
+        "e|uniqueness|public.deployments.id.project_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "production_releases"
+      ],
+      "writes": [
+        "s|fk|public.production_releases.production_releases_project_id_projects_id_fkey",
+        "n|fk|public.production_releases.production_releases_project_id_projects_id_fkey",
+        "e|fk|public.production_releases.production_releases_project_id_projects_id_fkey",
+        "n|con|public.production_releases.production_releases_project_id_projects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.production_releases",
+        "n|sch|public",
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "n|col|public.production_releases.project_id",
+        "n|col|public.projects.id",
+        "e|uniqueness|public.projects.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "production_releases"
+      ],
+      "writes": [
+        "s|fk|public.production_releases.production_releases_actor_id_users_id_fkey",
+        "n|fk|public.production_releases.production_releases_actor_id_users_id_fkey",
+        "e|fk|public.production_releases.production_releases_actor_id_users_id_fkey",
+        "n|con|public.production_releases.production_releases_actor_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.production_releases",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.production_releases.actor_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "production_releases"
+      ],
+      "writes": [
+        "s|fk|public.production_releases.production_releases_IxgOMgkFybvh_fkey",
+        "n|fk|public.production_releases.production_releases_IxgOMgkFybvh_fkey",
+        "e|fk|public.production_releases.production_releases_IxgOMgkFybvh_fkey",
+        "n|con|public.production_releases.production_releases_IxgOMgkFybvh_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.production_releases",
+        "n|sch|public",
+        "n|tbl|public.deployments",
+        "n|sch|public",
+        "n|col|public.production_releases.project_id",
+        "n|col|public.production_releases.deployment_id",
+        "n|col|public.deployments.project_id",
+        "n|col|public.deployments.id",
+        "e|uniqueness|public.deployments.id.project_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "production_releases"
+      ],
+      "writes": [
+        "s|fk|public.production_releases.production_releases_oDiwxXTEuGkD_fkey",
+        "n|fk|public.production_releases.production_releases_oDiwxXTEuGkD_fkey",
+        "e|fk|public.production_releases.production_releases_oDiwxXTEuGkD_fkey",
+        "n|con|public.production_releases.production_releases_oDiwxXTEuGkD_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.production_releases",
+        "n|sch|public",
+        "n|tbl|public.deployments",
+        "n|sch|public",
+        "n|col|public.production_releases.project_id",
+        "n|col|public.production_releases.previous_id",
+        "n|col|public.deployments.project_id",
+        "n|col|public.deployments.id",
+        "e|uniqueness|public.deployments.id.project_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "production_routes"
+      ],
+      "writes": [
+        "s|fk|public.production_routes.production_routes_project_id_projects_id_fkey",
+        "n|fk|public.production_routes.production_routes_project_id_projects_id_fkey",
+        "e|fk|public.production_routes.production_routes_project_id_projects_id_fkey",
+        "n|con|public.production_routes.production_routes_project_id_projects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.production_routes",
+        "n|sch|public",
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "n|col|public.production_routes.project_id",
+        "n|col|public.projects.id",
+        "e|uniqueness|public.projects.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "production_routes"
+      ],
+      "writes": [
+        "s|fk|public.production_routes.production_routes_7Ycc8nNfFgen_fkey",
+        "n|fk|public.production_routes.production_routes_7Ycc8nNfFgen_fkey",
+        "e|fk|public.production_routes.production_routes_7Ycc8nNfFgen_fkey",
+        "n|con|public.production_routes.production_routes_7Ycc8nNfFgen_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.production_routes",
+        "n|sch|public",
+        "n|tbl|public.deployments",
+        "n|sch|public",
+        "n|col|public.production_routes.project_id",
+        "n|col|public.production_routes.current_id",
+        "n|col|public.deployments.project_id",
+        "n|col|public.deployments.id",
+        "e|uniqueness|public.deployments.id.project_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "production_routes"
+      ],
+      "writes": [
+        "s|fk|public.production_routes.production_routes_uOPsvrwtl5Q9_fkey",
+        "n|fk|public.production_routes.production_routes_uOPsvrwtl5Q9_fkey",
+        "e|fk|public.production_routes.production_routes_uOPsvrwtl5Q9_fkey",
+        "n|con|public.production_routes.production_routes_uOPsvrwtl5Q9_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.production_routes",
+        "n|sch|public",
+        "n|tbl|public.deployments",
+        "n|sch|public",
+        "n|col|public.production_routes.project_id",
+        "n|col|public.production_routes.pending_id",
+        "n|col|public.deployments.project_id",
+        "n|col|public.deployments.id",
+        "e|uniqueness|public.deployments.id.project_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "production_releases",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "production_routes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "release_action",
+        "values": [
+          "deploy",
+          "promote",
+          "rollback",
+          "resume"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployments",
+        "name": "promoted_from_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_releases",
+        "name": "project_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_releases",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_releases",
+        "name": "action",
+        "type": "release_action",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_releases",
+        "name": "actor_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_releases",
+        "name": "previous_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_releases",
+        "name": "deployment_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_releases",
+        "name": "auto_assign",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_releases",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_routes",
+        "name": "project_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_routes",
+        "name": "host",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_routes",
+        "name": "current_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_routes",
+        "name": "pending_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_routes",
+        "name": "auto_assign",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_routes",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_releases",
+        "name": "production_releases_deployment",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "deployment_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployments",
+        "name": "deployments_OSW0vPPTpVE5_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id",
+          "promoted_from_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "deployments",
+        "columnsTo": [
+          "project_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_releases",
+        "name": "production_releases_project_id_projects_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "projects",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_releases",
+        "name": "production_releases_actor_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "actor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_releases",
+        "name": "production_releases_IxgOMgkFybvh_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id",
+          "deployment_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "deployments",
+        "columnsTo": [
+          "project_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_releases",
+        "name": "production_releases_oDiwxXTEuGkD_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id",
+          "previous_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "deployments",
+        "columnsTo": [
+          "project_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_routes",
+        "name": "production_routes_project_id_projects_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "projects",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_routes",
+        "name": "production_routes_7Ycc8nNfFgen_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id",
+          "current_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "deployments",
+        "columnsTo": [
+          "project_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_routes",
+        "name": "production_routes_uOPsvrwtl5Q9_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id",
+          "pending_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "deployments",
+        "columnsTo": [
+          "project_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_releases",
+        "name": "production_releases_pkey",
+        "columns": [
+          "project_id",
+          "revision"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_routes",
+        "name": "production_routes_pkey",
+        "columns": [
+          "project_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployments",
+        "name": "deployments_project_identity",
+        "nameExplicit": true,
+        "columns": [
+          "project_id",
+          "id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "production_routes",
+        "name": "production_routes_host_key",
+        "nameExplicit": false,
+        "columns": [
+          "host"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

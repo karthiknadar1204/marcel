@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  bigint, boolean, check, index, integer, jsonb, pgEnum, pgSequence, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
+  bigint, boolean, check, foreignKey, index, integer, jsonb, pgEnum, pgSequence, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 import type { ProjectRevision } from '../framework';
 
@@ -97,6 +97,7 @@ export const deployments = pgTable('deployments', {
   id: uuid('id').primaryKey().defaultRandom(),
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
   requestId: uuid('request_id'),
+  promotedFromId: uuid('promoted_from_id'),
   environment: deploymentEnvironment('environment').notNull(),
   trigger: deploymentTrigger('trigger').notNull(),
   status: deploymentStatus('status').notNull().default('queued'),
@@ -131,11 +132,43 @@ export const deployments = pgTable('deployments', {
     ${table.status} in ('failed', 'canceled') or (${table.status} = 'queued') = (${table.startedAt} is null)
   `),
   uniqueIndex('deployments_project_request').on(table.projectId, table.requestId).where(sql`${table.requestId} is not null`),
+  unique('deployments_project_identity').on(table.projectId, table.id),
+  foreignKey({ columns: [table.projectId, table.promotedFromId], foreignColumns: [table.projectId, table.id] }),
   uniqueIndex('deployments_preview_host').on(table.previewHost).where(sql`${table.previewHost} is not null`),
   index('deployments_publishing').on(table.createdAt, table.id).where(sql`${table.status} = 'publishing'`),
   index('deployments_project_created_at').on(table.projectId, table.createdAt, table.id),
   index('deployments_project_environment_created_at').on(table.projectId, table.environment, table.createdAt, table.id),
   index('deployments_project_commit').on(table.projectId, table.commitSha),
+]);
+
+export const productionRoutes = pgTable('production_routes', {
+  projectId: uuid('project_id').primaryKey().references(() => projects.id, { onDelete: 'cascade' }),
+  host: text('host').notNull().unique(),
+  currentId: uuid('current_id'),
+  pendingId: uuid('pending_id'),
+  autoAssign: boolean('auto_assign').notNull().default(true),
+  revision: integer('revision').notNull().default(0),
+}, table => [
+  foreignKey({ columns: [table.projectId, table.currentId], foreignColumns: [deployments.projectId, deployments.id] }),
+  foreignKey({ columns: [table.projectId, table.pendingId], foreignColumns: [deployments.projectId, deployments.id] }),
+]);
+
+export const releaseAction = pgEnum('release_action', ['deploy', 'promote', 'rollback', 'resume']);
+
+export const productionReleases = pgTable('production_releases', {
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  revision: integer('revision').notNull(),
+  action: releaseAction('action').notNull(),
+  actorId: text('actor_id').notNull().references(() => user.id),
+  previousId: uuid('previous_id'),
+  deploymentId: uuid('deployment_id').notNull(),
+  autoAssign: boolean('auto_assign').notNull(),
+  createdAt: createdAt(),
+}, table => [
+  primaryKey({ columns: [table.projectId, table.revision] }),
+  foreignKey({ columns: [table.projectId, table.deploymentId], foreignColumns: [deployments.projectId, deployments.id] }),
+  foreignKey({ columns: [table.projectId, table.previousId], foreignColumns: [deployments.projectId, deployments.id] }),
+  index('production_releases_deployment').on(table.deploymentId),
 ]);
 
 export const deploymentEvents = pgTable('deployment_events', {
