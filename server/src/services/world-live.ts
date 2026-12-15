@@ -1,5 +1,4 @@
-import { websocket } from '@hono/bun';
-import type { WSContext, WSEvents } from 'hono/ws';
+import type { Server, ServerWebSocket, WebSocketHandler } from 'bun';
 import { worldMessage, type PlayerPose, type PlayerProfile, type WorldMessage } from '../validators/world';
 
 interface Player {
@@ -8,108 +7,101 @@ interface Player {
   pose: PlayerPose;
 }
 
-interface Peer {
+interface Client {
   id: string;
-  socket: WSContext;
   district: number;
   player: Player | null;
+  limits: ReturnType<typeof messageLimits>;
 }
 
-const peers = new Map<string, Peer>();
+type Peer = ServerWebSocket<Client>;
+export type WorldServer = Server<Client>;
+
+const peers = new Set<Peer>();
 const capacity = 64;
 
-export const worldSocket = {
-  ...websocket,
-  maxPayloadLength: 64 * 1024,
-  backpressureLimit: 4 * 1024 * 1024,
-  closeOnBackpressureLimit: true,
-  idleTimeout: 60,
-};
+function messageLimits() {
+  return { expires: performance.now() + 1000, messages: 0, chats: 0, joins: 0, transfers: 0 };
+}
+
+export function upgrade(server: WorldServer, request: Request, district: number) {
+  return server.upgrade(request, {
+    data: { id: crypto.randomUUID(), district, player: null, limits: messageLimits() },
+  });
+}
 
 function announce(peer: Peer, message: WorldMessage | { type: 'leave' }) {
-  const data = JSON.stringify({ ...message, id: peer.id });
-  for (const other of peers.values()) {
-    if (other !== peer && other.district === peer.district) other.socket.send(data);
+  const data = JSON.stringify({ ...message, id: peer.data.id });
+  for (const other of peers) {
+    if (other !== peer && other.data.district === peer.data.district) other.sendText(data);
   }
 }
 
 export function refreshStudios() {
-  for (const peer of peers.values()) peer.socket.send('{"type":"refresh"}');
+  for (const peer of peers) peer.sendText('{"type":"refresh"}');
 }
 
 function enter(peer: Peer, district: number) {
   const players: Player[] = [];
   let occupants = 0;
-  for (const other of peers.values()) {
-    if (other === peer || other.district !== district) continue;
+  for (const other of peers) {
+    if (other === peer || other.data.district !== district) continue;
     occupants++;
-    if (other.player) players.push(other.player);
+    if (other.data.player) players.push(other.data.player);
   }
-  if (occupants >= capacity || (!peers.has(peer.id) && peers.size >= 512)) {
-    peer.socket.close(1013, 'District full');
+  if (occupants >= capacity || (!peers.has(peer) && peers.size >= 512)) {
+    peer.close(1013, 'District full');
     return false;
   }
-  if (peer.player) announce(peer, { type: 'leave' });
-  peer.district = district;
-  peers.set(peer.id, peer);
-  peer.socket.send(JSON.stringify({ type: 'welcome', id: peer.id, players }));
+  if (peer.data.player) announce(peer, { type: 'leave' });
+  peer.data.district = district;
+  peers.add(peer);
+  peer.sendText(JSON.stringify({ type: 'welcome', id: peer.data.id, players }));
   return true;
 }
 
 function receive(peer: Peer, message: WorldMessage) {
-  if (message.type === 'ping') return peer.socket.send('{"type":"pong"}');
+  const client = peer.data;
+  if (message.type === 'ping') return peer.sendText('{"type":"pong"}');
   if (message.type === 'chat') {
-    if (peer.player) announce(peer, message);
+    if (client.player && ++client.limits.chats <= 3) announce(peer, message);
     return;
   }
+  if (message.type === 'join' && ++client.limits.joins > 3) return;
   const { pose } = message;
-  const profile = message.type === 'join' ? message.profile : peer.player?.profile;
+  const profile = message.type === 'join' ? message.profile : client.player?.profile;
   if (!profile) return;
-  const crossing = pose.district !== peer.district;
-  if (crossing && !enter(peer, pose.district)) return;
-  peer.player = { id: peer.id, profile, pose };
+  const crossing = pose.district !== client.district;
+  if (crossing && (++client.limits.transfers > 2 || !enter(peer, pose.district))) return;
+  client.player = { id: client.id, profile, pose };
   announce(peer, crossing ? { type: 'join', profile, pose } : message);
 }
 
-export function liveEvents(district: number): WSEvents {
-  const id = crypto.randomUUID();
-  let nextSecond = 0;
-  let messages = 0;
-  let chats = 0;
-  let joins = 0;
-  let transfers = 0;
-  return {
-    onOpen(_, socket) {
-      enter({ id, socket, district, player: null }, district);
-    },
-    onMessage({ data }, socket) {
-      const peer = peers.get(id);
-      if (!peer) return;
-      const now = performance.now();
-      if (now >= nextSecond) {
-        nextSecond = now + 1000;
-        messages = chats = joins = transfers = 0;
-      }
-      if (++messages > 48) return socket.close(1008, 'Too many messages');
-      if (typeof data !== 'string') return socket.close(1003, 'Expected JSON');
-      let raw: unknown;
-      try {
-        raw = JSON.parse(data);
-      } catch {
-        return socket.close(1007, 'Invalid JSON');
-      }
-      const parsed = worldMessage.safeParse(raw);
-      if (!parsed.success) return socket.close(1008, 'Invalid message');
-      const message = parsed.data;
-      if (message.type === 'chat' && ++chats > 3) return;
-      if (message.type === 'join' && ++joins > 3) return;
-      if ('pose' in message && message.pose.district !== peer.district && ++transfers > 2) return;
-      receive(peer, message);
-    },
-    onClose() {
-      const peer = peers.get(id);
-      peers.delete(id);
-      if (peer?.player) announce(peer, { type: 'leave' });
-    },
-  };
-}
+export const worldSocket = {
+  maxPayloadLength: 64 * 1024,
+  backpressureLimit: 4 * 1024 * 1024,
+  closeOnBackpressureLimit: true,
+  idleTimeout: 60,
+  open(peer) {
+    enter(peer, peer.data.district);
+  },
+  message(peer, data) {
+    if (!peers.has(peer)) return;
+    if (performance.now() >= peer.data.limits.expires) peer.data.limits = messageLimits();
+    if (++peer.data.limits.messages > 48) return peer.close(1008, 'Too many messages');
+    if (typeof data !== 'string') return peer.close(1003, 'Expected JSON');
+    let raw: unknown;
+    try {
+      raw = JSON.parse(data);
+    } catch {
+      return peer.close(1007, 'Invalid JSON');
+    }
+    const parsed = worldMessage.safeParse(raw);
+    if (!parsed.success) return peer.close(1008, 'Invalid message');
+    receive(peer, parsed.data);
+  },
+  close(peer) {
+    peers.delete(peer);
+    if (peer.data.player) announce(peer, { type: 'leave' });
+  },
+} satisfies WebSocketHandler<Client>;

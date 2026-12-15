@@ -1,11 +1,13 @@
-import { getConnInfo } from '@hono/bun';
 import type { ErrorHandler, MiddlewareHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { ServiceError } from '../errors/service-error';
 import { slug } from '../validators/world';
+import type { WorldServer } from '../services/world-live';
 import type { SessionEnv } from './session';
 
-export function limitRequests(limit: number): MiddlewareHandler<SessionEnv> {
+export type WorldEnv = SessionEnv & { Bindings: WorldServer };
+
+export function limitRequests(limit: number): MiddlewareHandler<WorldEnv> {
   const requests = new Map<string, number>();
   let reset = 0;
   return async (c, next) => {
@@ -14,7 +16,7 @@ export function limitRequests(limit: number): MiddlewareHandler<SessionEnv> {
       requests.clear();
       reset = now + 60_000;
     }
-    const key = c.get('userId') || (c.env ? getConnInfo(c).remote.address : null) || 'local';
+    const key = c.get('userId') || c.env?.requestIP?.(c.req.raw)?.address || 'local';
     const count = (requests.get(key) ?? 0) + 1;
     if (count > limit) return c.json({ error: 'Too many requests. Try again in a minute.' }, 429);
     requests.set(key, count);
@@ -22,14 +24,14 @@ export function limitRequests(limit: number): MiddlewareHandler<SessionEnv> {
   };
 }
 
-export const worldRequest: MiddlewareHandler<SessionEnv> = async (c, next) => {
+export const worldRequest: MiddlewareHandler<WorldEnv> = async (c, next) => {
   c.header('Cache-Control', 'private, no-store');
   const value = c.req.param('slug');
   if (value && !slug.safeParse(value).success) return c.json({ error: 'Studio not found.' }, 404);
   await next();
 };
 
-export const worldError: ErrorHandler<SessionEnv> = (error, c) => {
+export const worldError: ErrorHandler<WorldEnv> = (error, c) => {
   if (error instanceof ServiceError || error instanceof HTTPException) return c.json({ error: error.message }, error.status);
   const cause = error.cause;
   if (cause instanceof Error && 'code' in cause && cause.code === '23503') {

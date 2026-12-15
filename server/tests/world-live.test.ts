@@ -89,3 +89,41 @@ test('invalid movement and oversized frames close the offending connection', asy
     server.stop(true);
   }
 });
+
+test('a busy district delivers every player movement without rebroadcasting to the sender', async () => {
+  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: app.fetch, websocket: worldSocket });
+  const base = 'ws://127.0.0.1:' + server.port + '/api/world/live';
+  const players = Array.from({ length: 32 }, () => openPlayer(base, 9));
+  const playerPose = { ...pose, district: 9 };
+  try {
+    const welcomes = await Promise.all(players.map(player => player.next()));
+    players.forEach((player, i) => player.send({ type: 'join', profile: { ...profile, name: 'Guest ' + i }, pose: playerPose }));
+    const peers = await Promise.all(players.map(async (player, index) => {
+      const joined = new Set<string>();
+      for (let i = 0; i < players.length - 1; i++) {
+        const message = await player.next();
+        if (message.type === 'join') joined.add(message.id);
+      }
+      expect(joined).toEqual(new Set(welcomes.filter((_, i) => i !== index).map(peer => peer.id)));
+      return joined;
+    }));
+    const steps = 10;
+    for (let i = 0; i < steps; i++) {
+      for (const player of players) player.send({ type: 'move', pose: { ...playerPose, x: i } });
+    }
+    await Promise.all(players.map(async (player, index) => {
+      const expected = new Map([...peers[index]].map(id => [id, 0]));
+      for (let i = 0; i < steps * (players.length - 1); i++) {
+        const message = await player.next();
+        if (message.type !== 'move' || expected.get(message.id) !== message.pose.x) {
+          throw new Error('Lost, duplicate or out-of-order movement');
+        }
+        expected.set(message.id, message.pose.x + 1);
+      }
+      expect([...expected.values()].every(total => total === steps)).toBeTrue();
+    }));
+  } finally {
+    for (const player of players) player.socket.close();
+    server.stop(true);
+  }
+}, 15000);
