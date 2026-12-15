@@ -41,9 +41,20 @@ async function monitor(job: Execution, stack: BuildStack, task: string, signal: 
   const sync = followLogs(job, stack.LogGroup, task);
   const deadline = job.buildStartedAt.getTime() + timeout;
   let previous;
+  let failures = 0;
   while (true) {
     signal.throwIfAborted();
-    const response = await ecs.send(new DescribeTasksCommand({ cluster, tasks: [task] }), { abortSignal: signal });
+    const response = await ecs.send(new DescribeTasksCommand({ cluster, tasks: [task] }), { abortSignal: signal })
+      .catch(error => {
+        if (signal.aborted || ++failures >= 3) throw error;
+        console.warn('Retrying task status', job.deploymentId, error?.name ?? 'unknown');
+        return null;
+      });
+    if (!response) {
+      await sleep(4000, undefined, { signal });
+      continue;
+    }
+    failures = 0;
     const current = response.tasks?.[0];
     if (current && current.startedBy !== job.deploymentId) return 'The task did not match this deployment.';
     if (current?.lastStatus !== previous) {

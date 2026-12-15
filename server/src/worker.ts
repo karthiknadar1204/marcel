@@ -17,8 +17,9 @@ process.on('SIGTERM', () => shutdown.abort());
 
 function reportError(error: unknown) {
   const cause = error instanceof Error ? error.cause ?? error : error;
-  const code = cause instanceof Error && 'code' in cause ? cause.code : 'unknown';
-  console.error('Deployment worker error', cause instanceof Error ? cause.name : 'unknown', code);
+  const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : 'unknown';
+  const kind = cause instanceof Error ? cause.name : cause?.constructor?.name;
+  console.error('Deployment worker error', kind, code);
 }
 
 async function processNext(stack: BuildStack | null, recover: boolean, signal: AbortSignal) {

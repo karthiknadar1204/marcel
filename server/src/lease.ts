@@ -3,10 +3,18 @@ import { leaseSeconds, renewBuildLease, type BuildLease } from './build-queue';
 
 async function heartbeat(job: BuildLease, controller: AbortController) {
   const { signal } = controller;
+  let failures = 0;
   try {
     while (!signal.aborted) {
-      await sleep(leaseSeconds * 1000 / 3, undefined, { signal });
-      if (!await renewBuildLease(job)) controller.abort();
+      await sleep(failures ? 2000 : leaseSeconds * 1000 / 3, undefined, { signal });
+      const renewed = await renewBuildLease(job).catch(error => {
+        if (++failures >= 3) throw error;
+        console.warn('Retrying lease renewal', job.deploymentId);
+        return null;
+      });
+      if (renewed === null) continue;
+      failures = 0;
+      if (!renewed) controller.abort();
     }
   } catch (error) {
     if (signal.aborted) return;
