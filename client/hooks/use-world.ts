@@ -186,9 +186,17 @@ export function useWorld(world: World | null, target: string, origin: string) {
           setProgress((p) => ({ ...p, collected: [...new Set([...p.collected, i])] }));
           toast(souvenirs[i].name + " star collected");
         },
-        finish(time) {
+        land(name, score) {
+          if (score > 0) {
+            sound.collect();
+            setProgress((p) => ({ ...p, stuntBest: Math.max(p.stuntBest ?? 0, score) }));
+          }
+          toast(score ? name + " · +" + score + " pts" : name);
+        },
+        finish(time, flight) {
           sound.collect();
-          setProgress((p) => ({ ...p, best: Math.min(p.best || Infinity, time) }));
+          const key = flight ? "flightBest" : "best";
+          setProgress((p) => ({ ...p, [key]: Math.min(p[key] || Infinity, time) }));
           toast("Circuit complete · " + displayTime(time));
         },
       });

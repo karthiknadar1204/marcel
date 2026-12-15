@@ -44,7 +44,9 @@ function resident(scene: Scene, route: Route) {
   const length = path.getLength();
   const point = new Vector2(),
     ahead = new Vector2();
-  const horizon = { walk: 36, skate: 41, car: 66, boat: 92, glide: 110 }[mode];
+  const horizon = { walk: 36, skate: 41, car: 66, boat: 92, glide: 110, plane: 110, helicopter: 110, surf: 70 }[
+    mode
+  ];
   const direction = Math.sign(speed);
   let phase = start;
   let waveUntil = -10;

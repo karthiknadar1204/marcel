@@ -1,3 +1,6 @@
+import { projectPins } from "./project-pins";
+import { recreation } from "./recreation";
+import { runwayStart } from "./geography";
 import { createCrowd } from "./crowd";
 import * as T from "three";
 import { createActor } from "./actors";
@@ -20,7 +23,7 @@ export type Hud = {
   heading: number;
   fps: number;
   first: boolean;
-  race: { elapsed: number; index: number } | null;
+  race: { elapsed: number; index: number; flight: boolean } | null;
 };
 export const initialHud: Hud = { pose: spawn, heading: spawn.yaw, fps: 0, first: false, race: null };
 type Events = {
@@ -28,7 +31,8 @@ type Events = {
   hud: (state: Hud) => void;
   pick: (slot: number) => void;
   collect: (id: number) => void;
-  finish: (time: number) => void;
+  finish: (time: number, flight: boolean) => void;
+  land: (name: string, score: number) => void;
   lost: () => void;
 };
 export type Game = ReturnType<typeof createGame>;
@@ -44,6 +48,9 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
   const sky = atmosphere(scene);
   const camera = new ChaseCamera();
   const city = createCity(scene, inDistrict(studios, initial.pose.district));
+  const pins = projectPins(scene);
+  pins.assign(inDistrict(studios, initial.pose.district));
+  const activities = recreation(scene);
   const room = studioRoom();
   const crowd = createCrowd(scene);
   const actor = createActor(initial.profile);
@@ -63,8 +70,13 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
       new T.Vector2((2 * (x - rect.left)) / rect.width - 1, 1 - (2 * (y - rect.top)) / rect.height),
       camera.lens,
     );
+    const pin = pins.pick(ray);
+    if (pin !== undefined) {
+      events.pick(pin);
+      return;
+    }
     const point = new T.Vector3();
-    let min = motion.pose.mode === "glide" ? 150 : 55,
+    let min = ["glide", "plane", "helicopter"].includes(motion.pose.mode) ? 150 : 55,
       id = -1;
     for (const [i, box] of boxes.entries()) {
       if (!ray.ray.intersectBox(box, point)) continue;
@@ -85,16 +97,20 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     const old = motion.pose.district;
     const studio = target.room ? studios.find((s) => !isPreview(s) && s.slug === target.room) : undefined;
     motion.room = room.prepare(studio);
+    camera.first = false;
+    actor.setFirstPerson(false);
     if (studio) {
-      camera.first = false;
-      actor.setFirstPerson(false);
       room.attach(actor.root, players.root);
       motion.teleport({ ...target, mode: "walk", district: Math.floor(studio.slot / lots.length) });
     } else {
       scene.add(actor.root, players.root);
       motion.teleport(target.room ? spawn : target);
     }
-    if (old !== motion.pose.district) city.setStudios(inDistrict(studios, motion.pose.district));
+    if (old !== motion.pose.district) {
+      const local = inDistrict(studios, motion.pose.district);
+      city.setStudios(local);
+      pins.assign(local);
+    }
     race = null;
     controls.pitch = 0.37;
     controls.zoom = 1;
@@ -132,16 +148,21 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     elapsed += dt;
     accumulator += dt;
     while (accumulator >= step) {
-      motion.step(controls.input(), step, controls.orbiting, camera.first);
+      if (!controls.paused) motion.step(controls.input(), step, controls.orbiting, camera.first);
       accumulator -= step;
     }
     const p = motion.pose;
     if (race && !controls.paused) {
       race.tick(p, dt);
       if (race.finished) {
-        events.finish(race.elapsed);
+        events.finish(race.elapsed, race.flight);
         race = null;
       }
+    }
+    const landing = motion.stunts.landed;
+    if (landing) {
+      events.land(landing.name, landing.score);
+      motion.stunts.landed = null;
     }
     actor.update(p, elapsed, dt);
     players.update(elapsed, dt, p);
@@ -158,7 +179,9 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
       sky.update(camera.lens.position, elapsed);
       crowd.update(elapsed, dt, actor.root.position);
       city.update(elapsed, dt, actor.root.position);
-      items.update(elapsed, collected, race?.index ?? -1);
+      pins.update(p, elapsed);
+      activities.update(motion.time, p.x, p.z);
+      items.update(elapsed, collected, race);
       renderer.render(scene, camera.lens);
     }
     events.move(p, now);
@@ -187,6 +210,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
         !prev ||
         p.x !== prev.x ||
         p.z !== prev.z ||
+        Math.abs(p.y - prev.y) > 0.05 ||
         p.mode !== prev.mode ||
         p.yaw !== prev.yaw ||
         p.room !== prev.room ||
@@ -203,7 +227,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
           heading: motion.heading,
           fps,
           first: camera.first,
-          race: race && { elapsed: race.elapsed, index: race.index },
+          race: race && { elapsed: race.elapsed, index: race.index, flight: race.flight },
         };
         events.hud(lastHud);
       }
@@ -237,7 +261,9 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     },
     setStudios(next: Studio[]) {
       studios = next;
-      city.setStudios(inDistrict(next, motion.pose.district));
+      const local = inDistrict(next, motion.pose.district);
+      city.setStudios(local);
+      pins.assign(local);
       if (!motion.room) return;
       const studio = studios.find((s) => s.slug === motion.pose.room);
       if (!studio) {
@@ -266,15 +292,22 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
       }
       race = null;
       motion.change(mode);
+      if (mode === "walk") {
+        camera.first = false;
+        actor.setFirstPerson(false);
+        controls.zoom = 1;
+        controls.pitch = 0.37;
+      }
+      controls.clear();
       camera.reset = true;
     },
     act(emote: Pose["emote"]) {
       race = null;
       motion.act(emote);
     },
-    startRace() {
-      this.go({ ...startingLine, district: motion.pose.district });
-      race = new TimeTrial();
+    startRace(flight = false) {
+      this.go({ ...(flight ? runwayStart : startingLine), district: motion.pose.district });
+      race = new TimeTrial(flight);
     },
     stopRace() {
       race = null;
@@ -294,6 +327,8 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
       crowd.dispose();
       players.dispose();
       items.dispose();
+      pins.dispose();
+      activities.dispose();
       city.dispose();
       room.dispose();
       sky.dispose();

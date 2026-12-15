@@ -39,7 +39,9 @@ function peer(player: Player) {
     },
     update(t: number, dt: number, local: Pose) {
       actor.root.visible =
-        target.district === local.district && target.room === local.room && distance(target, local) < 54;
+        target.district === local.district &&
+        target.room === local.room &&
+        distance(target, local) < (local.y > 10 || target.y > 10 ? 125 : 54);
       if (!actor.root.visible) return;
       const blend = distance(pose, target) > 5 ? 1 : ease(16, dt);
       pose.x += (target.x - pose.x) * blend;
@@ -47,6 +49,9 @@ function peer(player: Player) {
       pose.y += (target.y - pose.y) * blend;
       pose.yaw += wrap(target.yaw - pose.yaw) * blend;
       pose.speed = target.speed;
+      pose.pitch = (pose.pitch ?? 0) + wrap((target.pitch ?? 0) - (pose.pitch ?? 0)) * blend;
+      pose.roll = (pose.roll ?? 0) + wrap((target.roll ?? 0) - (pose.roll ?? 0)) * blend;
+      tag.position.y = ["glide", "plane", "helicopter"].includes(target.mode) ? 3.8 : 2.35;
       pose.mode = target.mode;
       pose.emote = target.emote;
       actor.update(pose, t, dt);

@@ -49,7 +49,7 @@ test("cars stay on land, boats stay at sea, disembarking returns to shore", () =
   assert.ok(motion.pose.z > -69 && motion.pose.z < -67);
   motion.change("boat");
   move(motion, walk, 11);
-  assert.ok(motion.pose.x <= 103 && motion.pose.x > 102 && motion.pose.z >= 72);
+  assert.ok(motion.pose.x <= 112 && motion.pose.x > 111 && motion.pose.z >= 72);
   motion.change("walk");
   assert.equal(motion.pose.z, 65);
   assert.equal(motion.pose.y, 0);

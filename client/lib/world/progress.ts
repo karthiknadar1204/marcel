@@ -19,6 +19,8 @@ export const progressSchema = z.object({
   draft: studioSchema.nullable(),
   collected: z.array(z.number()),
   best: z.number(),
+  flightBest: z.number().optional(),
+  stuntBest: z.number().optional(),
   fish: z.number(),
   night: z.boolean(),
   muted: z.boolean(),
@@ -76,6 +78,8 @@ export function restore(
     saved: me && (me.savedAt || me.saved.length) ? me.saved : (saved?.saved ?? []),
     collected: saved?.collected ?? [],
     best: saved?.best ?? 0,
+    stuntBest: saved?.stuntBest ?? 0,
+    flightBest: saved?.flightBest ?? 0,
     fish: saved?.fish ?? 0,
     night: saved?.night ?? false,
     muted: saved?.muted ?? true,
@@ -91,8 +95,14 @@ export function saveRemote(userId: string, initial: Progress) {
   let synced = 0;
   let sending = 0;
   return async (next: Progress, cloud: boolean, final: boolean) => {
-    const { profile, pose, saved, collected, best, fish, night, muted, tutorial } = next;
-    const update = { userId, profile, pose, saved, progress: { collected, best, fish, night, muted, tutorial } };
+    const { profile, pose, saved, collected, best, stuntBest, flightBest, fish, night, muted, tutorial } = next;
+    const update = {
+      userId,
+      profile,
+      pose,
+      saved,
+      progress: { collected, best, stuntBest, flightBest, fish, night, muted, tutorial },
+    };
     const encoded = JSON.stringify(update);
     if (encoded !== last) {
       stamp = Math.max(stamp + 1, Date.now());
@@ -124,5 +134,9 @@ export function saveRemote(userId: string, initial: Progress) {
 }
 
 export function restingPose(pose: Pose): Pose {
-  return { ...pose, speed: 0, y: pose.mode === "glide" ? pose.y : pose.mode === "boat" ? -0.18 : 0 };
+  const airborne = ["glide", "plane", "helicopter"].includes(pose.mode);
+  const saved = { ...pose, speed: 0, y: airborne ? pose.y : pose.mode === "boat" ? -0.18 : 0 };
+  delete saved.pitch;
+  delete saved.roll;
+  return saved;
 }

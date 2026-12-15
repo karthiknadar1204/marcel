@@ -3,12 +3,21 @@ import {
   IconArrowBigUp,
   IconCar,
   IconPlaneTilt,
+  IconPlane,
+  IconHelicopter,
+  IconSwimming,
+  IconArrowBigDown,
+  IconPlayerPause,
   IconRun,
   IconSkateboard,
   IconSpeedboat,
   IconWalk,
 } from "@tabler/icons-react";
 import type { WorldState } from "@/hooks/use-world";
+import { boardingPoint, isAircraft, stuntStart } from "@/lib/world/geography";
+import { nearSlot } from "@/lib/world/engine";
+import { landmarks, lots } from "@/lib/world/layout";
+import { isPreview } from "@/lib/world/directory";
 import type { Pose } from "@/lib/world/types";
 
 export const rides = [
@@ -17,19 +26,86 @@ export const rides = [
   { mode: "car", label: "Drive", icon: IconCar },
   { mode: "boat", label: "Boat", icon: IconSpeedboat },
   { mode: "glide", label: "Glide", icon: IconPlaneTilt },
+  { mode: "plane", label: "Plane", icon: IconPlane },
+  { mode: "helicopter", label: "Helicopter", icon: IconHelicopter },
+  { mode: "surf", label: "Surf", icon: IconSwimming },
 ] as const;
 
+export const exits = {
+  walk: "",
+  car: "Exit car",
+  skate: "Get off",
+  glide: "Land",
+  boat: "Go ashore",
+  surf: "Go ashore",
+  plane: "Exit plane",
+  helicopter: "Exit helicopter",
+};
 export function ride(w: WorldState, mode: Pose["mode"]) {
-  w.runtime()?.ride(mode);
+  const game = w.runtime();
+  if (!game) return;
+  game.ride(mode);
+  w.patch({ pose: { ...game.motion.pose }, tutorial: false });
   w.close();
-  if (mode === "glide")
-    w.toast(
-      matchMedia("(pointer: coarse)").matches
-        ? "Push forward to fly. Tap the speed to land."
-        : "W to fly · A and D to steer · 1 to land",
-    );
-  if (mode === "car") w.toast("Steer with A and D. Space brakes.");
-  if (mode === "boat") w.toast("Choose Walk to return to the harbour.");
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const instructions = {
+    walk: "",
+    car: touch ? "Use the stick to drive. Tap ↑ to jump." : "W to drive · Space to hop · B to brake",
+    glide: touch ? "Push forward to fly" : "W to fly · A and D to steer",
+    plane: touch
+      ? "Hold forward down the runway for takeoff"
+      : "Hold W for takeoff · A and D to bank · Q / C for altitude",
+    helicopter: touch ? "Hold ↑ to lift off. Use the stick to fly." : "Q to lift off · C to descend · WASD to fly",
+    skate: touch ? "Tap ↑ again in the air to flip" : "Space to jump · Space again to flip",
+    boat: "Choose Go ashore to return to the harbour",
+    surf: touch ? "Ride the waves and tap ↑ twice for a flip" : "W to surf · A and D to carve · Space to jump",
+  };
+  w.toast(instructions[mode]);
+}
+export function launchStunts(w: WorldState, mode: "skate" | "car") {
+  w.go({ ...stuntStart, mode, district: w.hud.pose.district });
+  w.toast(
+    matchMedia("(pointer: coarse)").matches
+      ? "Ride up the ramp and tap ↑ in midair"
+      : "Ride up the ramp · Space in the air to flip · A or D to roll",
+  );
+}
+export function interact(w: WorldState) {
+  const pose = w.runtime()?.motion.pose ?? w.hud.pose;
+  if (pose.mode !== "walk") {
+    ride(w, "walk");
+    return;
+  }
+  if (pose.room) {
+    const studio = w.studios.find((s) => s.slug === pose.room);
+    if (studio) w.openStudio(studio);
+    return;
+  }
+  const slot = nearSlot(pose);
+  if (slot !== undefined) {
+    const studio = w.studios.find((s) => s.slot === slot + pose.district * lots.length);
+    if (studio) {
+      if (isPreview(studio)) w.openStudio(studio);
+      else w.enter(studio);
+      return;
+    }
+  }
+  const place = landmarks.find((l) => Math.abs(pose.x - l.x) < 5 && Math.abs(pose.z - l.z - l.dir * 6.6) < 3.3);
+  if (place) {
+    w.setPanel((["games", "chat", "menu", "avatar"] as const)[place.slot - 32]);
+    return;
+  }
+  const boarding = boardingPoint(pose);
+  if (boarding === "airport") {
+    w.setPanel("rides");
+    return;
+  }
+  if (boarding === "stunts") {
+    launchStunts(w, "skate");
+    return;
+  }
+  if (boarding) ride(w, boarding);
+  else w.setPanel("gestures");
 }
 
 export function useShortcuts(w: WorldState) {
@@ -43,6 +119,7 @@ export function useShortcuts(w: WorldState) {
         e.preventDefault();
         void w.snapshot();
         break;
+      case "Slash":
       case "KeyM":
         e.preventDefault();
         w.setPanel("map");
@@ -60,6 +137,10 @@ export function useShortcuts(w: WorldState) {
         w.setPanel("rides");
         break;
       case "KeyE":
+        e.preventDefault();
+        interact(w);
+        break;
+      case "KeyT":
         w.setPanel("gestures");
         break;
       case "Escape":
@@ -75,6 +156,9 @@ export function useShortcuts(w: WorldState) {
       case "Digit3":
       case "Digit4":
       case "Digit5":
+      case "Digit6":
+      case "Digit7":
+      case "Digit8":
         ride(w, rides[Number(e.code.slice(-1)) - 1].mode);
         break;
     }
@@ -87,6 +171,7 @@ export function useShortcuts(w: WorldState) {
 }
 
 export function Touch({ w }: { w: WorldState }) {
+  const flying = isAircraft(w.hud.pose.mode);
   const knob = useRef<HTMLSpanElement>(null);
   function move(e: PointerEvent<HTMLButtonElement>) {
     const controls = w.runtime()?.controls;
@@ -130,9 +215,47 @@ export function Touch({ w }: { w: WorldState }) {
       >
         <IconRun />
       </button>
-      <button aria-label="Jump" onPointerDown={() => w.runtime()?.controls.hop()}>
-        <IconArrowBigUp />
-      </button>
+      {flying ? (
+        ([1, -1] as const).map((dir) => (
+          <button
+            key={dir}
+            aria-label={dir === 1 ? "Climb" : "Descend"}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const c = w.runtime()?.controls;
+              if (c) c.lift = dir;
+            }}
+            onLostPointerCapture={() => {
+              const c = w.runtime()?.controls;
+              if (c) c.lift = 0;
+            }}
+          >
+            {dir === 1 ? <IconArrowBigUp /> : <IconArrowBigDown />}
+          </button>
+        ))
+      ) : (
+        <>
+          {w.hud.pose.mode === "car" && (
+            <button
+              aria-label="Brake"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                const c = w.runtime()?.controls;
+                if (c) c.braking = true;
+              }}
+              onLostPointerCapture={() => {
+                const c = w.runtime()?.controls;
+                if (c) c.braking = false;
+              }}
+            >
+              <IconPlayerPause />
+            </button>
+          )}
+          <button aria-label="Jump" onPointerDown={() => w.runtime()?.controls.hop()}>
+            <IconArrowBigUp />
+          </button>
+        </>
+      )}
     </div>
   );
 }

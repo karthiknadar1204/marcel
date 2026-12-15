@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  IconArrowUpRight,
+  IconArrowRight,
   IconCamera,
   IconCar,
   IconCheck,
@@ -18,14 +20,15 @@ import {
 } from "@tabler/icons-react";
 import Link from "next/link";
 import { useWorld, type WorldState } from "@/hooks/use-world";
-import { circuit, displayTime, locationName, souvenirs } from "@/lib/world/activities";
+import { circuit, skyCircuit, displayTime, locationName, souvenirs } from "@/lib/world/activities";
 import { nearSlot } from "@/lib/world/engine";
 import { isPreview, record, updateStudio } from "@/lib/world/directory";
 import { landmarks, lots } from "@/lib/world/layout";
 import { defaultFurniture } from "@/lib/world/interior/furniture";
 import { Furnish } from "./furnish";
 import type { Studio, World } from "@/lib/world/types";
-import { Touch, useShortcuts, rides } from "./controls";
+import { boardingPoint, isAircraft } from "@/lib/world/geography";
+import { Touch, useShortcuts, rides, exits, ride as switchRide, interact } from "./controls";
 import { MapArt, StudioIcon } from "./map";
 import { Panels } from "./panels";
 
@@ -53,7 +56,7 @@ function Decorator({ w, studio }: { w: WorldState; studio: Studio }) {
 
 function Proximity({ w }: { w: WorldState }) {
   const { pose } = w.hud;
-  const slot = pose.mode === "glide" ? undefined : nearSlot(pose);
+  const slot = isAircraft(pose.mode) || pose.mode === "glide" ? undefined : nearSlot(pose);
   const studio = pose.room
     ? w.studios.find((s) => s.slug === pose.room)
     : slot === undefined
@@ -70,8 +73,10 @@ function Proximity({ w }: { w: WorldState }) {
     seen.current = studio.slug;
     void record(studio, w.visitor, "visit").catch(() => {});
   }, [studio, w.visitor]);
-  if (w.panel || pose.mode === "glide") return null;
-  if (pose.room && studio)
+  if (w.panel || pose.mode === "glide" || isAircraft(pose.mode)) return null;
+  if (pose.room && studio) {
+    const studios = w.studios.filter((s) => !isPreview(s));
+    const next = studios[(studios.indexOf(studio) + 1) % studios.length];
     return (
       <section className="mw-near mw-glass mw-indoor">
         <button className="mw-row" onClick={() => w.openStudio(studio)}>
@@ -82,8 +87,29 @@ function Proximity({ w }: { w: WorldState }) {
           </span>
           <IconChevronRight />
         </button>
+        <a
+          className="mw-primary"
+          aria-label="Visit site"
+          href={studio.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => void record(studio, w.visitor, "click").catch(() => {})}
+        >
+          <span>Visit site</span>
+          <IconArrowUpRight size={16} />
+        </a>
+        {next && next !== studio && (
+          <button
+            className="mw-icon"
+            aria-label="Next project"
+            title={"Next project · " + next.name}
+            onClick={() => w.enter(next)}
+          >
+            <IconArrowRight />
+          </button>
+        )}
         {studio.mine && (
-          <button className="mw-primary" onClick={() => w.setPanel("furnish")}>
+          <button className="mw-secondary" onClick={() => w.setPanel("furnish")}>
             Decorate
           </button>
         )}
@@ -92,6 +118,7 @@ function Proximity({ w }: { w: WorldState }) {
         </button>
       </section>
     );
+  }
   if (studio && studio.slug !== dismissed)
     return (
       <section className="mw-near mw-glass">
@@ -135,13 +162,51 @@ function Proximity({ w }: { w: WorldState }) {
       </section>
     );
   }
+  const site = boardingPoint(pose);
+  if (site === "airport" && pose.mode === "walk") {
+    return (
+      <section className="mw-near mw-glass mw-airport">
+        <button className="mw-row" onClick={() => interact(w)}>
+          <span>
+            Marcel Airport<small>Choose a ride</small>
+          </span>
+        </button>
+        <button className="mw-primary" onClick={() => switchRide(w, "plane")}>
+          Fly plane
+        </button>
+        <button className="mw-secondary" onClick={() => switchRide(w, "helicopter")}>
+          Helicopter
+        </button>
+      </section>
+    );
+  }
+  if (site && site !== "airport" && pose.mode === "walk") {
+    const [name, action] = {
+      plane: ["Runway", "Fly plane"],
+      helicopter: ["Helipad", "Fly helicopter"],
+      stunts: ["Stunt park", "Skate ramps"],
+      surf: ["Surf beach", "Go surfing"],
+    }[site];
+    return (
+      <section className="mw-near mw-glass">
+        <button className="mw-row" onClick={() => interact(w)}>
+          <span>
+            {name}
+            <small>{action}</small>
+          </span>
+          <kbd>E</kbd>
+          <IconChevronRight />
+        </button>
+      </section>
+    );
+  }
   if (!w.progress.tutorial || pose.mode !== "walk") return null;
   return (
     <div className="mw-tutorial mw-glass">
       <span className="mw-desktop">
-        <kbd>W A S D</kbd> Move · Drag to look · Scroll to zoom
+        <kbd>W A S D</kbd> Move · Drag to look · Click a pin to explore a project
       </span>
-      <span className="mw-mobile">Move with the stick · Drag to look</span>
+      <span className="mw-mobile">Tap a pin to explore a project</span>
       <button className="mw-icon" aria-label="Dismiss controls" onClick={() => w.patch({ tutorial: false })}>
         <IconX />
       </button>
@@ -152,12 +217,13 @@ function Proximity({ w }: { w: WorldState }) {
 function Activity({ w }: { w: WorldState }) {
   const { pose, race, heading } = w.hud;
   if (!race) return null;
-  const next = circuit[race.index];
+  const gates = race.flight ? skyCircuit : circuit;
+  const next = gates[race.index];
   const direction = heading - Math.atan2(next.x - pose.x, next.z - pose.z);
   return (
     <div className="mw-race mw-glass">
       <span style={{ transform: "rotate(" + direction + "rad)" }}>↑</span>
-      <strong>{displayTime(race.elapsed)}</strong> Gate {race.index + 1} / {circuit.length}
+      <strong>{displayTime(race.elapsed)}</strong> Gate {race.index + 1} / {gates.length}
       <button className="mw-icon" aria-label="End race" onClick={() => w.runtime()?.stopRace()}>
         <IconX />
       </button>
@@ -183,7 +249,7 @@ export default function Experience({
   const Vehicle = pose.mode === "walk" ? IconCar : (ride?.icon ?? IconCar);
   const chat = w.messages.at(-1);
   return (
-    <main className="mw" data-racing={!!w.hud.race} aria-label="Marcel World">
+    <main className="mw" data-riding={pose.mode !== "walk"} data-racing={!!w.hud.race} aria-label="Marcel World">
       <canvas
         className="mw-scene"
         ref={canvas}
@@ -231,22 +297,24 @@ export default function Experience({
             </div>
             <nav className="mw-cluster" aria-label="World navigation">
               <button
-                className="mw-icon mw-glass"
-                title="Search projects (M)"
-                aria-label="Search projects"
+                className="mw-explore mw-glass"
+                title="Explore projects (M)"
+                aria-label="Explore projects"
                 onClick={() => w.setPanel("map")}
               >
-                <IconSearch />
+                <IconSearch size={17} />
+                <span>Explore projects</span>
               </button>
               <button
                 className="mw-primary"
+                aria-label="Add project"
                 onClick={() => {
                   w.setSelected("");
                   w.setPanel("design");
                 }}
               >
                 <IconPlus size={18} />
-                Add project
+                <span>Add project</span>
               </button>
               <button
                 className="mw-icon mw-glass"
@@ -295,19 +363,21 @@ export default function Experience({
               <IconMessageCircle />
               <span>Chat</span>
             </button>
-            <button onClick={() => w.setPanel("gestures")} aria-label="Emotes" title="Emotes (E)">
+            <button onClick={() => w.setPanel("gestures")} aria-label="Emotes" title="Emotes (T)">
               <IconDots />
             </button>
           </div>
           <div className="mw-side">
             {pose.mode !== "walk" && (
-              <button
-                className="mw-speed mw-glass"
-                onClick={() => w.runtime()?.ride("walk")}
-                title="Return to walking"
-              >
-                {Math.round(Math.abs(pose.speed) * 3.6)} km/h <IconX size={16} />
-              </button>
+              <div className="mw-vehicle mw-glass">
+                <span className="mw-speed">
+                  {Math.round(Math.abs(pose.speed) * 3.6)} km/h{" "}
+                  {isAircraft(pose.mode) && " · " + Math.round(pose.y) + " m"}
+                </span>
+                <button className="mw-exit" aria-label={exits[pose.mode]} onClick={() => switchRide(w, "walk")}>
+                  {exits[pose.mode]} <kbd>E</kbd>
+                </button>
+              </div>
             )}
             {!inside && (
               <button

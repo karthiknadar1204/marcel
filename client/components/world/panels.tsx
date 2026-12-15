@@ -9,7 +9,7 @@ import { StudioForm, StudioDetails } from "./studio";
 import { Fishing } from "./fishing";
 import { AvatarEditor } from "./avatar";
 import { Directory } from "./map";
-import { ride, rides } from "./controls";
+import { ride, rides, launchStunts } from "./controls";
 
 const titles = {
   map: "World map",
@@ -99,14 +99,20 @@ function ControlsPanel({ w }: { w: WorldState }) {
           "Shift",
           "Run or boost",
           "Space",
-          "Jump or brake",
+          "Jump · press again in air to flip",
+          "B / E",
+          "Brake / exit ride or interact",
+          "Q / C",
+          "Climb / descend",
           "Drag / scroll",
           "Look around or zoom",
           "1  2  3  4  5",
           "Walk, skate, drive, boat, glide",
           "M / F",
           "Map or camera",
-          "Enter / E",
+          "6  7  8",
+          "Plane, helicopter, surf",
+          "Enter / T",
           "Chat or emotes",
           "Esc",
           "Menu or close",
@@ -218,6 +224,55 @@ function Panel({ w }: { w: WorldState }) {
         <>
           <button
             className="mw-row"
+            onClick={() => w.go({ ...spawn, x: 136, z: 31, district: w.hud.pose.district })}
+          >
+            <span>
+              Marcel Airport<small>Visit the terminal, runway and helipad</small>
+            </span>
+            <IconChevronRight />
+          </button>
+          <button
+            className="mw-row"
+            onClick={() => {
+              w.runtime()?.startRace(true);
+              w.close();
+            }}
+          >
+            <span>
+              Air circuit
+              <small>
+                {p.flightBest
+                  ? "Best flight · " + displayTime(p.flightBest)
+                  : "Hold forward to take off and fly through 9 rings"}
+              </small>
+            </span>
+            <IconChevronRight />
+          </button>
+          <button className="mw-row" onClick={() => launchStunts(w, "skate")}>
+            <span>
+              Stunt park
+              <small>
+                {p.stuntBest
+                  ? "Best trick · " + p.stuntBest + " pts"
+                  : "Skate up a ramp and jump in the air to flip"}
+              </small>
+            </span>
+            <IconChevronRight />
+          </button>
+          <button className="mw-row" onClick={() => launchStunts(w, "car")}>
+            <span>
+              Car jumps<small>Drive the ramps and roll in midair</small>
+            </span>
+            <IconChevronRight />
+          </button>
+          <button className="mw-row" onClick={() => ride(w, "surf")}>
+            <span>
+              Surf beach<small>Carve through waves and jump off the crest</small>
+            </span>
+            <IconChevronRight />
+          </button>
+          <button
+            className="mw-row"
             onClick={() => {
               w.runtime()?.startRace();
               w.close();
@@ -266,7 +321,7 @@ function Panel({ w }: { w: WorldState }) {
               <kbd>{i + 1}</kbd>
             </button>
           ))}
-          <p>Boats launch at the harbour. Choose Walk to go ashore or land your glider.</p>
+          <p>Choose a ride to start. Press E or tap the exit button to return to walking.</p>
         </>
       );
     case "gestures":

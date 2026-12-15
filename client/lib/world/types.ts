@@ -19,12 +19,14 @@ export const profileSchema = z.object({
 
 export const poseSchema = z.object({
   room: z.string().max(80).optional(),
-  x: z.number().min(-105).max(105),
-  y: z.number().min(-1).max(42),
+  x: z.number().min(-105).max(250),
+  y: z.number().min(-1).max(72),
   z: z.number().min(-105).max(105),
   yaw: z.number(),
-  speed: z.number().min(-10).max(30),
-  mode: z.enum(["walk", "car", "skate", "boat", "glide"]),
+  pitch: z.number().min(-7).max(7).optional(),
+  roll: z.number().min(-7).max(7).optional(),
+  speed: z.number().min(-10).max(48),
+  mode: z.enum(["walk", "car", "skate", "boat", "glide", "plane", "helicopter", "surf"]),
   emote: z.enum(["", "dance", "wave", "sit", "cheer"]),
   district: z.int().min(0).max(99),
 });
@@ -70,6 +72,8 @@ export const worldSchema = z.object({
         .object({
           collected: z.array(z.number()),
           best: z.number(),
+          flightBest: z.number().optional(),
+          stuntBest: z.number().optional(),
           fish: z.number(),
           night: z.boolean(),
           muted: z.boolean(),

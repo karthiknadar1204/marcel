@@ -11,6 +11,8 @@ export class Controls {
   pitch = 0.37;
   zoom = 1;
   boost = false;
+  lift = 0;
+  braking = false;
   paused = false;
 
   constructor(
@@ -30,7 +32,7 @@ export class Controls {
           (e.target instanceof HTMLElement && e.target.closest("input,select,textarea,[contenteditable]"))
         )
           return;
-        if (!/^(Key[WASDB]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right))$/.test(e.code)) return;
+        if (!/^(Key[WASDBQC]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right))$/.test(e.code)) return;
         if (e.code === "Space" && e.target instanceof HTMLButtonElement) return;
         e.preventDefault();
         this.keys.add(e.code);
@@ -116,7 +118,8 @@ export class Controls {
   clear() {
     this.keys.clear();
     this.axis = { x: 0, y: 0 };
-    this.jump = this.boost = false;
+    this.lift = 0;
+    this.jump = this.boost = this.braking = false;
     this.pointer = null;
     this.pinch = null;
   }
@@ -143,7 +146,8 @@ export class Controls {
       forward: clamp(this.axis.y + key("KeyW", "ArrowUp") - key("KeyS", "ArrowDown"), -1, 1),
       right: clamp(this.axis.x + key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft"), -1, 1),
       boost: this.boost || !!key("ShiftLeft", "ShiftRight"),
-      brake: this.keys.has("Space") || this.keys.has("KeyB"),
+      brake: this.braking || this.keys.has("KeyB"),
+      lift: clamp(this.lift + Number(this.keys.has("KeyQ")) - Number(this.keys.has("KeyC")), -1, 1),
       jump,
     };
   }

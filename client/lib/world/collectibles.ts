@@ -1,5 +1,5 @@
 import * as T from "three";
-import { circuit, souvenirs } from "./activities";
+import { type TimeTrial, souvenirs } from "./activities";
 
 export function markers(scene: T.Scene) {
   const group = new T.Group();
@@ -32,18 +32,21 @@ export function markers(scene: T.Scene) {
   gate.visible = false;
   group.add(gate);
   return {
-    update(time: number, collected: number[], checkpoint: number) {
+    update(time: number, collected: number[], race: TimeTrial | null) {
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
         item.visible = !collected.includes(i);
         item.rotation.y = time * 1.45 + i;
         item.position.y = 1.42 + Math.sin(2 * time + i) * 0.14;
       }
-      gate.visible = checkpoint >= 0;
-      if (gate.visible) {
+      gate.visible = !!race;
+      if (race) {
+        const circuit = race.course,
+          checkpoint = race.index;
+        gate.scale.setScalar(race.flight ? 4 : 1);
         const pt = circuit[checkpoint],
           prev = circuit[(checkpoint + circuit.length - 1) % circuit.length];
-        gate.position.set(pt.x, 1.45, pt.z);
+        gate.position.set(pt.x, race.flight ? 32 : 1.45, pt.z);
         gate.rotation.y = Math.atan2(pt.x - prev.x, pt.z - prev.z);
       }
     },

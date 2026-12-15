@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Vector3 } from "three";
+import { isAircraft } from "./geography";
 import { buildings } from "./layout";
 import { clamp, ease, isVehicle } from "./motion";
 import type { Motion } from "./motion";
@@ -17,16 +18,16 @@ export class ChaseCamera {
   follow(motion: Motion, controls: Controls, dt: number) {
     const p = motion.pose;
     const fast = isVehicle(p.mode);
-    const flying = p.mode === "glide";
+    const flying = p.mode === "glide" || isAircraft(p.mode);
     const eye = this.first;
     const response = this.reset ? 1 : ease(14, dt);
     this.zoom += (controls.zoom - this.zoom) * response;
-    this.pitch += (controls.pitch + (flying ? 0.24 : 0) - this.pitch) * response;
+    this.pitch += (controls.pitch + (flying ? 0.24 * Math.min(1, p.y / 29) : 0) - this.pitch) * response;
     this.focusY += (p.y - this.focusY) * (eye ? 1 : response);
     const pitch = eye ? this.pitch - 0.33 : clamp(this.pitch + Math.max(0, this.zoom - 1) * 0.24, 0.03, 1.33);
     const x = Math.sin(motion.heading),
       z = Math.cos(motion.heading);
-    const distance = eye ? 0 : (flying ? 11 : fast ? 8.6 : 6.55) * this.zoom;
+    const distance = eye ? 0 : (flying ? 12 : fast ? 8.6 : 6.55) * this.zoom;
     const flat = distance * Math.cos(pitch);
     this.pivot.set(p.x, this.focusY + (eye ? 1.62 : 1.15), p.z);
     this.desired.set(-x * flat, Math.sin(pitch) * distance, -z * flat).add(this.pivot);
@@ -36,7 +37,12 @@ export class ChaseCamera {
         const t = i / 12;
         const cx = p.x - x * flat * t,
           cz = p.z - z * flat * t;
-        if (buildings.some((b) => Math.abs(cx - b.x) < b.w / 2 + 0.4 && Math.abs(cz - b.z) < b.d / 2 + 0.4)) {
+        if (
+          motion.obstacles.some(
+            (b) => b.w > 6 && b.d > 4 && Math.abs(cx - b.x) < b.w / 2 + 0.3 && Math.abs(cz - b.z) < b.d / 2 + 0.3,
+          ) ||
+          buildings.some((b) => Math.abs(cx - b.x) < b.w / 2 + 0.4 && Math.abs(cz - b.z) < b.d / 2 + 0.4)
+        ) {
           safe = Math.max(0.15, (i - 1) / 12);
           break;
         }
