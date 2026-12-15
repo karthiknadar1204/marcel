@@ -1,8 +1,9 @@
-import { Group } from "three"
+import { Group, type Vector3 } from "three"
 import { defaultFurniture } from "../interior/furniture"
 import { objects } from "../interior/objects"
 import type { Studio } from "../types"
-import { lots, landmarks, type Lot } from "../layout"
+import { lots, landmarks, neighbourhoods, type Lot } from "../layout"
+import { plotsPerArea } from "../weekly"
 import { Ground } from "./ground"
 import { Batch, Shapes } from "./shapes"
 import { accents } from "./signs"
@@ -45,7 +46,7 @@ function interior(b: Batch, color: string) {
 }
 
 function canopy(b: Batch, slot: number, color: string) {
-  const striped = slot % 3 === 1 || slot === 33
+  const striped = slot % 3 === 1 || slot === landmarks[1].slot
   if (striped) {
     for (let i = -8; i <= 8; i++) {
       const fabric = i % 2 === 0 ? color : pearl
@@ -134,7 +135,7 @@ function roof(b: Batch, slot: number, top: number) {
 }
 
 function landmark(b: Batch, slot: number, top: number) {
-  if (slot === 32) {
+  if (slot === landmarks[0].slot) {
     for (let i = 0; i < 5; i++) {
       b.box(0, top + 0.15 + i * 0.36, 0, 9.75 - i * 1.3, 0.48, 8 - i, i % 2 ? "#ce73dc" : "#323d76")
     }
@@ -145,7 +146,7 @@ function landmark(b: Batch, slot: number, top: number) {
       }),
     )
   }
-  if (slot === 33) {
+  if (slot === landmarks[1].slot) {
     b.column(0, top + 0.62, 1.4, 4.61, 0.18, "#da7d5a")
     b.shape("taper", 0, top + 1.67, 1.4, 3.3, 1.94, 3.3, pearl, 0, Math.PI)
     b.column(0, top + 2.65, 1.4, 2.9, 0.08, "#603a2a")
@@ -164,12 +165,12 @@ function landmark(b: Batch, slot: number, top: number) {
       )
     }
   }
-  if (slot === 34) {
+  if (slot === landmarks[2].slot) {
     b.shape("post", 0, top + 1.71, 2, 4.82, 0.29, 4.82, "#252034", 0, 0, Math.PI / 2)
     b.shape("post", 0, top + 1.71, 2, 1.91, 0.37, 1.91, "#ff756c", 0, 0, Math.PI / 2)
     b.shape("post", 0, top + 1.71, 2, 0.33, 0.42, 0.33, pearl, 0, 0, Math.PI / 2)
   }
-  if (slot === 35) {
+  if (slot === landmarks[3].slot) {
     for (let i = 0; i < 5; i++) {
       b.box((i - 2) * 1.68, top + 0.9, 0, 1.72, 0.16, 9.38, "#81bdbb", 0, 0.71)
       b.box((i - 2) * 1.68 + 0.66, top + 0.86, 0, 0.1, 1.32, 9.38, pearl)
@@ -181,20 +182,15 @@ function studio(b: Batch, lot: Lot) {
   const { slot, x, z, dir } = lot
   b.place(x, 0, z, dir === 1 ? 0 : Math.PI)
   store(b, slot)
-  const count = slot < 32 ? [1, 1, 2, 0, 1, 2, 0, 1, 1, 2, 1, 0, 2, 1, 1, 2][slot % 16] : 0
+  const count = slot < lots.length ? [1, 1, 2, 0, 1, 2, 0, 1, 1, 2, 1, 0, 2, 1, 1, 2][slot % 16] : 0
   for (let i = 0; i < count; i++) windowsAt(b, slot, 6.14 + 2.95 * i, i)
   const top = count * 2.95 + 4.7
-  if (slot >= 32) landmark(b, slot, top)
+  if (slot >= lots.length) landmark(b, slot, top)
   else roof(b, slot, top)
 }
 
-function openStudio(group: Group, shapes: Shapes, project: Studio) {
-  const lot = lots[project.slot]
-  const shell = new Group()
-  shell.position.set(lot.x, 0.09, lot.z)
-  shell.rotation.y = lot.dir === 1 ? 0 : Math.PI
-  shell.scale.setScalar(0.818)
-  group.add(shell)
+function openStudio(street: Batch, lot: Lot, project: Studio) {
+  street.place(lot.x, 0.09, lot.z, lot.dir === 1 ? 0 : Math.PI)
   const b = new Batch()
   const tint = project.color
   b.box(0, -0.1, 0, 12.5, 0.2, 10.62, copper)
@@ -223,27 +219,39 @@ function openStudio(group: Group, shapes: Shapes, project: Studio) {
     if (item.kind === "rug") b.box(0, 0.018, 0, 4.5, 0.015, 3.7, tint)
     else objects[item.kind](b, tint)
   }
-  b.finish(shapes, shell)
+  street.append(b, 0.818)
 }
 
-function vacantStreet(parent: Group, row: Lot[]) {
+function shopfronts(parent: Group, row: Lot[]) {
   const root = new Group()
+  const x = row.reduce((n, l) => n + l.x, 0) / row.length
+  const z = row.reduce((n, l) => n + l.z, 0) / row.length
+  const radius = Math.max(...row.map(l => Math.hypot(l.x - x, l.z - z))) + 12
   parent.add(root)
   let previous = ""
   let shapes: Shapes | undefined
   return {
+    update(position: Vector3, far: number) {
+      root.visible = Math.abs(position.x - x) < radius + far && Math.abs(position.z - z) < radius + far
+    },
     refresh(occupied: ReadonlyMap<number, Studio>, visiting: number | undefined) {
-      const empty = row.filter(({ slot }) => slot !== visiting && !occupied.has(slot))
-      const key = empty.map(({ slot }) => slot).join(",")
+      const key = JSON.stringify(row.map(({slot}) => {
+        if (slot === visiting) return false
+        const s = occupied.get(slot)
+        return s ? [s.color, s.furniture] : null
+      }))
       if (key === previous) return
       previous = key
       root.clear()
       shapes?.dispose()
-      shapes = undefined
-      if (!empty.length) return
       shapes = new Shapes()
       const batch = new Batch()
-      for (const lot of empty) studio(batch, lot)
+      for (const lot of row) {
+        if (lot.slot === visiting) continue
+        const project = occupied.get(lot.slot)
+        if (project) openStudio(batch, lot, project)
+        else studio(batch, lot)
+      }
       batch.finish(shapes, root)
     },
     dispose() {
@@ -255,48 +263,28 @@ function vacantStreet(parent: Group, row: Lot[]) {
 
 export function buildStreets(parent: Group, shapes: Shapes, ground: Ground) {
   const permanent = new Batch()
-  for (const lot of [...lots, ...landmarks]) {
+  const rows = neighbourhoods.flatMap((area, i) => {
+    const plots = lots.slice(i * plotsPerArea, (i + 1) * plotsPerArea)
+    if (area.id === "creative") {
+      for (const lot of plots) ground.cast(lot.x, lot.z, 9.9, 10, 4.8)
+    }
+    return [1, -1].map(dir => shopfronts(parent, plots.filter(lot => lot.dir === dir)))
+  })
+  for (const lot of landmarks) {
     ground.cast(lot.x, lot.z, 9.9, 10, 4.8)
-    if (lot.slot >= 32) studio(permanent, lot)
+    studio(permanent, lot)
   }
   permanent.finish(shapes, parent)
-  const streets = [1, -1].map(dir => vacantStreet(parent, lots.filter(lot => lot.dir === dir)))
-  const rooms = new Map<number, { root: Group; shapes: Shapes; key: string }>()
-  function clear(slot: number) {
-    const room = rooms.get(slot)
-    if (!room) return
-    room.root.removeFromParent()
-    room.shapes.dispose()
-    rooms.delete(slot)
-  }
   return {
+    update(position: Vector3, radius: number) {
+      for (const row of rows) row.update(position, radius)
+    },
     refresh(projects: Studio[], visiting: number | undefined) {
       const byLot = new Map(projects.map((s) => [s.slot, s]))
-      for (const street of streets) street.refresh(byLot, visiting)
-      for (const lot of lots) {
-        const project = byLot.get(lot.slot)
-        if (!project) {
-          clear(lot.slot)
-          continue
-        }
-        const key = JSON.stringify([project.slug, project.color, project.furniture])
-        const current = rooms.get(lot.slot)
-        if (current?.key === key) {
-          current.root.visible = lot.slot !== visiting
-          continue
-        }
-        clear(lot.slot)
-        const root = new Group(),
-          forms = new Shapes()
-        openStudio(root, forms, project)
-        root.visible = lot.slot !== visiting
-        parent.add(root)
-        rooms.set(lot.slot, { root, shapes: forms, key })
-      }
+      for (const row of rows) row.refresh(byLot, visiting)
     },
     dispose() {
-      for (const street of streets) street.dispose()
-      for (const slot of rooms.keys()) clear(slot)
+      for (const row of rows) row.dispose()
     },
   }
 }

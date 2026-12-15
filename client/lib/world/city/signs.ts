@@ -12,7 +12,10 @@ import type { Studio } from "../types"
 const facades = [...lots, ...landmarks]
 const tileSize = 512
 const tileHeight = 224
-const atlasSize = 2048
+const columns = 8
+const atlasWidth = tileSize * columns
+const atlasHeight = tileHeight * Math.ceil(facades.length / columns)
+const scale = 0.625
 const signs = [
   ...lots.map((l) => "Open plot · " + String(l.slot + 1).padStart(2, "0")),
   ...landmarks.map((l) => l.name),
@@ -38,14 +41,14 @@ function paintTile(ctx: CanvasRenderingContext2D, slot: number, studio: Studio |
   const name = studio?.name ?? signs[slot]
   const color = studio?.color ?? accents[slot % accents.length]
   const highlight = contrast(color)
-  const initial = !studio && slot < 32 ? "+" : Array.from(name)[0]?.toUpperCase() || "+"
+  const initial = !studio && slot < lots.length ? "+" : Array.from(name)[0]?.toUpperCase() || "+"
   const domain = studio
     ? new URL(studio.url).hostname.replace(/^www\./, "")
-    : slot < 32
+    : slot < lots.length
       ? "Add project"
       : "Port Marcel"
-  const x = (slot % 4) * tileSize
-  const y = Math.floor(slot / 4) * tileHeight
+  const x = (slot % columns) * tileSize
+  const y = Math.floor(slot / columns) * tileHeight
 
   ctx.save()
   ctx.translate(x, y)
@@ -110,10 +113,10 @@ function atlasGeometry(occupied: Set<number>, visiting: number | undefined) {
         hi = cy + height / 2
       const i = positions.length / 3
       positions.push(mx - dx, lo, mz - dz, mx + dx, lo, mz + dz, mx + dx, hi, mz + dz, mx - dx, hi, mz - dz)
-      const u = ((slot % 4) * tileSize + sx) / atlasSize
-      const v = 1 - (Math.floor(slot / 4) * tileHeight + sy) / atlasSize
-      const end = u + sw / atlasSize,
-        bottom = v - sh / atlasSize
+      const u = ((slot % columns) * tileSize + sx) / atlasWidth
+      const v = 1 - (Math.floor(slot / columns) * tileHeight + sy) / atlasHeight
+      const end = u + sw / atlasWidth,
+        bottom = v - sh / atlasHeight
       uvs.push(u, bottom, end, bottom, end, v, u, v)
       indices.push(i, i + 1, i + 2, i + 2, i + 3, i)
     }
@@ -146,9 +149,11 @@ export class Signs {
 
   constructor() {
     const canvas = document.createElement("canvas")
-    canvas.width = canvas.height = atlasSize
+    canvas.width = atlasWidth * scale
+    canvas.height = atlasHeight * scale
     const ctx = canvas.getContext("2d", { alpha: false })
     if (!ctx) throw new Error("Unable to draw project signs")
+    ctx.scale(scale, scale)
     this.ctx = ctx
     this.texture = new CanvasTexture(canvas)
     this.texture.colorSpace = SRGBColorSpace
@@ -185,8 +190,8 @@ export class Signs {
       const scale = Math.max(252 / image.width, 137 / image.height)
       const sx = (image.width - 252 / scale) / 2
       const sy = (image.height - 137 / scale) / 2
-      const x = (slot % 4) * tileSize + 6
-      const y = Math.floor(slot / 4) * tileHeight + 80
+      const x = (slot % columns) * tileSize + 6
+      const y = Math.floor(slot / columns) * tileHeight + 80
       this.ctx.drawImage(image, sx, sy, 252 / scale, 137 / scale, x, y, 252, 137)
       this.texture.needsUpdate = true
     }

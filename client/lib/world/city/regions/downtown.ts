@@ -49,7 +49,7 @@ function highrise(site: Site, x: number, z: number, floors: number, model: numbe
 
 function clockTower(site: Site) {
   const { b } = site
-  b.place(-311, 0, -56, 0)
+  b.place(-311, 0, -71, 0)
   b.box(0, 14.4, 0, 16, 28.8, 16, "#b56e5d")
   for (let i = -2; i <= 2; i++) {
     b.box(i * 3, 14.4, 0, 0.54, 29, 16.37, cream)
@@ -72,7 +72,7 @@ function clockTower(site: Site) {
   b.column(0, 43.06, 0, 0.21, 3.26, honey)
   b.shape("glow", 0, 44.76, 0, 0.42, 0.4, 0.42, "#ffd284")
   b.place(0, 0, 0, 0)
-  site.block(-311, -56, 16.4, 16.4, 35)
+  site.block(-311, -71, 16.4, 16.4, 35)
 }
 
 function pocketPark(site: Site, x: number, z: number) {
@@ -97,11 +97,11 @@ export function skyline(site: Site) {
   const { b, signs } = site
   const rand = randomSequence(932)
   const xs = [-441, -397, -366, -311, -275, -213]
-  const zs = [-139, -85, -56, -8, 15, 56, 77, 123]
+  const zs = [-146, -71, 4, 56, 132]
   for (const x of xs) {
     for (const z of zs) {
-      if (x === -311 && z === -56) continue
-      if ((z === -8 || z === 56) && (x === -366 || x === -275)) {
+      if (x === -311 && z === -71) continue
+      if ((z === 4 || z === 56) && (x === -366 || x === -275)) {
         pocketPark(site, x, z)
         continue
       }
@@ -111,8 +111,8 @@ export function skyline(site: Site) {
     }
   }
   clockTower(site)
-  signs.board(b, -311, 9.31, -47.4, 0, 12.7, 1.96, "Grand Central", iron, cream)
-  signs.board(b, -319.56, 7.1, -56, -Math.PI / 2, 11.7, 1.86, "Grand Central", iron, cream)
+  signs.board(b, -311, 9.31, -62.4, 0, 12.7, 1.96, "Grand Central", iron, cream)
+  signs.board(b, -319.56, 7.1, -71, -Math.PI / 2, 11.7, 1.86, "Grand Central", iron, cream)
   for (const x of [-422, -336, -244]) {
     for (const s of [-1, 1]) {
       for (let z = -147; z < 145; z += 17) {

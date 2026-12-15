@@ -1,6 +1,6 @@
 import { regions, inside, destinations, bridges } from "./region";
 import { airport, helipad, runway, stuntPark, airportLand } from "./geography";
-import { distance, landmarks, spawn } from "./layout";
+import { distance, landmarks, neighbourhoodAt, neighbourhoods, spawn } from "./layout";
 import type { Point, Pose } from "./types";
 
 export const souvenirs = [
@@ -11,7 +11,7 @@ export const souvenirs = [
   { x: -54, z: -48, name: "Beacon" },
   { x: -49, z: 30, name: "West End" },
   { x: 38, z: 56, name: "Sunset" },
-  { x: 0, z: 63, name: "Harbour" },
+  { x: 0, z: 63, name: "Fishing Pier" },
   { x: -30, z: 80, name: "Lagoon" },
   ...destinations.map(({ x, z, yaw, name }) => ({
     x: x + Math.round(Math.sin(yaw) * 14),
@@ -54,7 +54,8 @@ export const places: (Point & { name: string; yaw?: number })[] = [
   { name: "Surf beach", x: 40, z: 61, yaw: 0 },
   { name: "Runway", ...runway, yaw: Math.PI },
   { name: "Helipad", ...helipad, yaw: -Math.PI / 2 },
-  ...destinations,
+  ...neighbourhoods,
+  ...destinations.filter((d) => d.name !== neighbourhoods[0].name),
   { name: "Fountain Square", x: 0, z: 9 },
   { name: "North Arcade", x: -10, z: -48.5 },
   { name: "Marcel Café", x: 10, z: -48.5 },
@@ -65,10 +66,13 @@ export const places: (Point & { name: string; yaw?: number })[] = [
   { name: "Vinyl Club", x: -10, z: 48.5 },
   { name: "Atelier", x: 10, z: 48.5 },
   { name: "Sunset Beach", x: 40, z: 57 },
-  { name: "Harbour", x: 0, z: 65 },
+  { name: "Fishing Pier", x: 0, z: 65 },
 ];
 
 export function locationName({ x, z }: Point) {
+  if (Math.abs(z) < 11 && Math.abs(x) < 19) return "Fountain Square";
+  const area = neighbourhoodAt(x, z);
+  if (area) return area.name;
   const region = regions.find((r) => inside(r, x, z, 0));
   if (region) return region.name;
   if (bridges.some((b) => inside(b, x, z, 0))) return "Coast Highway";
@@ -79,10 +83,10 @@ export function locationName({ x, z }: Point) {
   if (Math.max(Math.abs(x), Math.abs(z)) >= 70) return "Open water";
   const place = landmarks.find((l) => Math.abs(x - l.x) < 5.5 && Math.abs(z - l.z) < 10);
   if (place) return place.name;
-  if (z > 51) return x > 18 ? "Sunset Beach" : "Harbour";
+  if (z > 51) return x > 18 ? "Sunset Beach" : "Fishing Pier";
   if (z < -50) return x < -40 ? "Lighthouse" : x > 17 ? "Fairground" : "North Arcade";
   if (Math.abs(x) > 51) return x < 0 ? "West Gardens" : "East Park";
-  if (Math.abs(z) < 13 && Math.abs(x) < 19) return "Fountain Square";
+
   return z < 0 ? "North Studios" : "South Studios";
 }
 

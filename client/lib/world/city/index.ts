@@ -22,8 +22,9 @@ export function createCity(scene: Scene, studios: Studio[]) {
   const port = new Group()
   const airfield = new Group()
   root.add(port, airfield)
-  port.add(ground.mesh, signs.mesh)
-  const streets = buildStreets(port, shapes, ground)
+  port.add(ground.mesh)
+  root.add(signs.mesh)
+  const streets = buildStreets(root, shapes, ground)
   promenade(port, shapes, ground, obstacles)
   const coast = harbor(root, port, shapes, ground, obstacles)
   const fair = fairground(port, shapes, ground, obstacles)
@@ -41,6 +42,7 @@ export function createCity(scene: Scene, studios: Studio[]) {
       const radius = (scene.fog && "far" in scene.fog ? scene.fog.far : 240) + 28
       port.visible = Math.max(Math.abs(position.x), Math.abs(position.z)) < radius + 73
       airfield.visible = Math.abs(position.x - 146) < radius + 78 && Math.abs(position.z) < radius + 91
+      streets.update(position, radius)
       region.update(position, radius, elapsed)
       coast.update(elapsed)
       fair.update(elapsed)

@@ -101,7 +101,7 @@ function boardwalk(site: Site) {
     b.box(x, 0.047, 417, 1.42, 0.031, 7.19, i % 2 ? "#e0a974" : "#dca075")
   }
   for (let i = 0; i < 22; i++) {
-    const x = -178 + i * 16.66, z = 403 + rand() * 2.8
+    const x = -178 + i * 16.66, z = 408 + rand() * 2.8
     const shade = shades[i % 6]
     if (i % 2 === 0) site.palm(x - 5.84, 412, 6.4 + rand())
     b.column(x, 1.72, z, 0.14, 3.49, iron)
@@ -151,6 +151,7 @@ export function beachfront(site: Site) {
   }
   for (let i = 0; i < 7; i++) {
     const x = -116 + i * 31.63
+    if (x > -101 && x < 51) continue
     site.palm(x, 370, 7.16)
     planter(site.b, x, 370, true)
     site.block(x, 370, 4.63, 1.81, 0.7)

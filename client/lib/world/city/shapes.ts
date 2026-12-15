@@ -93,6 +93,19 @@ export class Batch {
     this.add("box", color)
   }
 
+  append(batch: Batch, scale: number) {
+    const transform = this.basis.clone().scale(new Vector3(scale, scale, scale))
+    for (const [form, instances] of batch.parts) {
+      const entries = this.parts.get(form) ?? []
+      for (const instance of instances) {
+        instance.matrix.premultiply(transform)
+        entries.push(instance)
+      }
+      this.parts.set(form, entries)
+    }
+    batch.parts.clear()
+  }
+
   finish(shapes: Shapes, parent: Group) {
     shapes.bake(parent, this.parts)
     this.parts.clear()
