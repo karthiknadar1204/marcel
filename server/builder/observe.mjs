@@ -61,9 +61,11 @@ export function observe(handle, tracer) {
       emit('MARCEL_START ' + JSON.stringify(record));
       return handle(event, (statusCode, headers, cookies) => {
         record.status = statusCode;
-        return awslambda.HttpResponseStream.from(stream, {
+        const output = awslambda.HttpResponseStream.from(stream, {
           statusCode, cookies, headers: { ...headers, 'x-marcel-request-id': record.requestId, 'x-marcel-trace-id': record.traceId },
         });
+        output.write('');
+        return output;
       }, record);
     };
     try {

@@ -17,19 +17,14 @@ export const handler = observe(async (event, respond, record) => {
   const allowed = method === 'GET' || method === 'HEAD';
   if (!allowed || !Object.hasOwn(files, path)) {
     const response = respond(allowed ? 404 : 405);
-    response.write(method === 'HEAD' ? '' : allowed ? 'Not found' : 'Method not allowed');
-    response.end();
+    response.end(method === 'HEAD' ? '' : allowed ? 'Not found' : 'Method not allowed');
     return;
   }
   const response = respond(200, {
     'content-type': files[path], 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
     'cache-control': 'public, max-age=0, must-revalidate',
   });
-  if (method === 'HEAD') {
-    response.write('');
-    response.end();
-    return;
-  }
+  if (method === 'HEAD') return response.end();
   const start = performance.now();
   await pipeline(createReadStream('site/' + path), response);
   const duration = performance.now() - start;
