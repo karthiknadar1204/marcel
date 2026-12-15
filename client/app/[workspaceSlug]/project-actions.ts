@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { DeploymentRequest, ProjectSettings, ProjectSource } from "@/lib/projects";
-import { createDeployment, mutateProject, requireWorkspaceUser } from "@/lib/session";
+import type { DeploymentRequest, ProductionAction, ProjectSettings, ProjectSource } from "@/lib/projects";
+import { changeRelease, createDeployment, mutateProject, requireWorkspaceUser } from "@/lib/session";
 
 export async function saveProject(workspace: string, id: string | null, input: ProjectSettings | (ProjectSettings & ProjectSource)) {
   const user = await requireWorkspaceUser(workspace, "/login");
@@ -27,6 +27,18 @@ export async function deployProject(workspace: string, id: string, input: Deploy
   revalidatePath(`/${user.workspaceSlug}`);
   revalidatePath(path);
   redirect(`${path}/deployments/${result.id}`);
+}
+
+export async function updateProduction(workspace: string, id: string, input: ProductionAction) {
+  const user = await requireWorkspaceUser(workspace, "/login");
+  const response = await changeRelease(id, input);
+  if (response === null || response?.status === 401) redirect("/login");
+  const result = await response?.json().catch(() => null);
+  const path = `/${user.workspaceSlug}/projects/${id}`;
+  if (!response?.ok || !result?.id) return String(result?.error ?? "Couldn’t update production. Refresh and try again.");
+  revalidatePath(`/${user.workspaceSlug}`, "layout");
+  if (result.queued) redirect(`${path}/deployments/${result.id}`);
+  return "";
 }
 
 export async function deleteProject(workspace: string, id: string) {

@@ -10,6 +10,7 @@ import { ProjectOverviewSkeleton, ProjectSetupSkeleton } from "../../workspace-s
 import { Workspace } from "../../workspace";
 import { DeleteProject } from "./delete-project";
 import { DeployProject } from "./deploy-project";
+import { ProductionPanel } from "./production";
 import { RecentDeployments } from "../../deployment-summary";
 
 export const metadata: Metadata = { title: "Project | Marcel" };
@@ -43,13 +44,18 @@ async function ProjectDetails({ workspace, id, editing, existing }: DetailProps)
   return <>
     <div className="project-heading"><h1>{project.name}</h1>
       <Link className={buttonVariants({ variant: "outline", className: "edit-project" })} href={`${path}?edit=1`}>Edit setup</Link>
-      {project.source && <DeployProject key={`${project.updatedAt}-${project.deployments[0]?.id}`} workspace={workspace} id={project.id}
+      {project.source && <DeployProject key={`${project.updatedAt}-${project.deployments[0]?.id}-${project.production.autoAssign}`}
+        workspace={workspace} id={project.id} autoAssign={project.production.autoAssign}
         commitSha={project.source.sha} projectUpdatedAt={project.updatedAt} />}
     </div>
     {existing && <p role="status" className="repo-notice">This repository and directory were already imported. Your saved settings are unchanged.</p>}
     {!project.source && <p className="repo-notice">Select a commit in <Link href={`${path}?edit=1`}>Edit setup</Link> before deploying.</p>}
-    <h2 className="section-name">Recent deployments</h2>
-    <RecentDeployments path={path} deployments={project.deployments} />
+    <ProductionPanel workspace={workspace} projectId={id} production={project.production} />
+    <div className="production-line">
+      <h2 className="section-name">Recent deployments</h2>
+      <Link className="production-history" href={`${path}/deployments`}>View all</Link>
+    </div>
+    <RecentDeployments path={path} deployments={project.deployments} currentId={project.production.current?.id} />
     <h2 className="section-name">Project settings</h2>
     <dl className="workspace-panel project-facts">
       <div><dt>Git repository</dt><dd><IconBrandGithub />{project.repository}</dd></div>

@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { backendOrigin } from "./backend";
 
-import type { Deployment, DeploymentRequest, Project, ProjectList } from "./projects";
+import type { Deployment, DeploymentRequest, ProductionAction, Project, ProjectHistory, ProjectList } from "./projects";
 import type { RepositoryAccess } from "@/lib/github-types";
 
 export type WorkspaceUser = { name: string; email: string; workspaceSlug: string };
@@ -105,8 +105,8 @@ export const getProjects = cache(async (page: number): Promise<ProjectList | nul
   return response.json();
 });
 
-async function projectResource<T>(path: `/api/projects/${string}`): Promise<T | null> {
-  const response = await sessionRequest(path).catch(() => undefined);
+async function projectResource<T>(path: `/api/projects/${string}`, query?: URLSearchParams): Promise<T | null> {
+  const response = await sessionRequest(path, query).catch(() => undefined);
   if (response === null || response?.status === 401) redirect("/login");
   if (response?.status === 404) notFound();
   if (!response?.ok) return null;
@@ -115,6 +115,16 @@ async function projectResource<T>(path: `/api/projects/${string}`): Promise<T | 
 
 export function getProject(id: string) {
   return projectResource<Project>(projectPath(id));
+}
+
+export function getHistory(id: string, view: ProjectHistory["view"], page: number) {
+  return projectResource<ProjectHistory>(`${projectPath(id)}/history`, new URLSearchParams({ view, page: String(page) }));
+}
+
+export function changeRelease(id: string, input: ProductionAction) {
+  return sessionRequest(`${projectPath(id)}/production`, undefined, {
+    method: "POST", body: JSON.stringify(input),
+  }).catch(() => undefined);
 }
 
 export function getDeployment(projectId: string, deploymentId: string) {

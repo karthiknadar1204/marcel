@@ -38,14 +38,16 @@ export async function WorkspaceDeployments({ workspace, page }: { workspace: str
   </ul>;
 }
 
-export function RecentDeployments({ path, deployments }: { path: string; deployments: DeploymentSummary[] }) {
+type ListProps = { path: string; deployments: DeploymentSummary[]; currentId: string | undefined };
+
+export function RecentDeployments({ path, deployments, currentId }: ListProps) {
   if (!deployments.length) return <NoDeployments />;
 
   return <ul className="workspace-panel deployment-list">
     {deployments.map(item => <li key={item.id}>
       <Link href={`${path}/deployments/${item.id}`}>
         <span className="deployment-target"><strong>{targetLabels[item.environment]}</strong>
-          <DeploymentStatus status={item.status} />
+          {item.id === currentId ? <span className="production-live">Live</span> : <DeploymentStatus status={item.status} />}
         </span>
         <span className="deployment-source">
           <span><IconGitBranch aria-hidden="true" />{item.branch}</span>

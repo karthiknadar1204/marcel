@@ -9,6 +9,7 @@ import { Workspace } from "../../../../workspace";
 import { DeploymentSkeleton } from "../../../../workspace-skeletons";
 import { DeploymentStatus, DeploymentTime } from "../../../../deployment-summary";
 import { BuildProgress } from "./build-progress";
+import { ProductionPanel } from "../../production";
 
 export const metadata: Metadata = { title: "Deployment | Marcel" };
 
@@ -19,13 +20,15 @@ export default async function DeploymentPage({ params }: PageProps<"/[workspaceS
   return <Workspace user={user}>
     <div className="repo-import">
       <Suspense key={deploymentId} fallback={<DeploymentSkeleton />}>
-        <DeploymentDetails path={path} projectId={projectId} deploymentId={deploymentId} />
+        <DeploymentDetails path={path} workspace={workspaceSlug} projectId={projectId} deploymentId={deploymentId} />
       </Suspense>
     </div>
   </Workspace>;
 }
 
-async function DeploymentDetails({ path, projectId, deploymentId }: { path: string; projectId: string; deploymentId: string }) {
+type DetailsProps = { path: string; workspace: string; projectId: string; deploymentId: string };
+
+async function DeploymentDetails({ path, workspace, projectId, deploymentId }: DetailsProps) {
   const deployment = await getDeployment(projectId, deploymentId);
   if (!deployment) return <p role="alert" className="repo-notice">Couldn’t load this deployment. <a href={`${path}/deployments/${deploymentId}`}>Try again</a></p>;
   const { repository, commitSha, branch, status, environment, previewUrl, buildStartedAt, buildFinishedAt } = deployment;
@@ -36,14 +39,18 @@ async function DeploymentDetails({ path, projectId, deploymentId }: { path: stri
       <h1>Deployment details</h1>
       <DeploymentStatus status={status} />
       {previewUrl && <a className={buttonVariants({ className: "visit-preview" })} href={previewUrl} target="_blank" rel="noreferrer">
-        Visit <IconArrowUpRight aria-hidden="true" />
+        Visit preview <IconArrowUpRight aria-hidden="true" />
       </a>}
     </div>
+    <ProductionPanel workspace={workspace} projectId={projectId} production={deployment.production} deployment={deployment} />
     <dl className="workspace-panel project-facts">
       {previewUrl && <div><dt>Preview URL</dt><dd>
         <a className="preview-url" href={previewUrl} target="_blank" rel="noreferrer">{new URL(previewUrl).host}</a>
       </dd></div>}
       <div><dt>Environment</dt><dd>{targetLabels[environment]}</dd></div>
+      {deployment.promotedFromId && <div><dt>Promoted from</dt><dd>
+        <Link className="preview-url" href={`${path}/deployments/${deployment.promotedFromId}`}>Preview {deployment.promotedFromId.slice(0, 8)}</Link>
+      </dd></div>}
       <div><dt>Created</dt><dd><DeploymentTime createdAt={deployment.createdAt} /></dd></div>
       {buildStartedAt && buildFinishedAt && <div><dt>Build duration</dt><dd>{duration(buildStartedAt, buildFinishedAt)}</dd></div>}
       {status === "publishing" && <div><dt>Preview</dt><dd aria-live="polite">

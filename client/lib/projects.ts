@@ -24,6 +24,7 @@ export type DeploymentEnvironment = Exclude<VariableTarget, "both">;
 export type DeploymentRequest = {
   requestId: string;
   environment: DeploymentEnvironment;
+  stageOnly?: true;
   commitSha: string;
   projectUpdatedAt: string;
 };
@@ -36,6 +37,33 @@ export type DeploymentSummary = {
   commitMessage: string;
   createdAt: string;
 };
+export type Production = {
+  url: string;
+  current: Pick<DeploymentSummary, "id" | "commitSha" | "commitMessage" | "branch"> | null;
+  pendingId: string | null;
+  autoAssign: boolean;
+  revision: number;
+};
+export type ProductionAction =
+  | { action: "promote"; deploymentId: string; revision: number; requestId: string }
+  | { action: "rollback"; deploymentId: string; revision: number }
+  | { action: "resume"; revision: number };
+export type Release = {
+  revision: number;
+  action: "deploy" | "promote" | "rollback" | "resume";
+  actor: string;
+  previousId: string | null;
+  deploymentId: string;
+  commitSha: string;
+  commitMessage: string;
+  createdAt: string;
+  autoAssign: boolean;
+};
+export type ProjectHistory = {
+  project: Pick<ProjectSummary, "id" | "name">;
+  production: Production;
+  hasMore: boolean;
+} & ({ view: "deployments"; items: DeploymentSummary[] } | { view: "releases"; items: Release[] });
 export type Deployment = DeploymentSummary & Pick<SourceDetails, "framework" | "installCommand" | "buildCommand" | "outputDirectory"> & {
   projectName: string;
   repository: string;
@@ -45,6 +73,9 @@ export type Deployment = DeploymentSummary & Pick<SourceDetails, "framework" | "
   buildFinishedAt: string | null;
   finishedAt: string | null;
   previewUrl: string | null;
+  promotedFromId: string | null;
+  previouslyLive: boolean;
+  production: Production;
   buildLog: string;
   outputBytes: number | null;
   failureReason: string | null;
@@ -56,6 +87,7 @@ export type Project = ProjectSummary & ProjectSource & {
   variables: Variable[];
   updatedAt: string;
   deployments: DeploymentSummary[];
+  production: Production;
 };
 export type ProjectSettings = {
   revision: Revision;
