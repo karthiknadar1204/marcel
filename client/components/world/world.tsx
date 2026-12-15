@@ -20,7 +20,7 @@ import Link from "next/link";
 import { useWorld, type WorldState } from "@/hooks/use-world";
 import { circuit, displayTime, locationName, souvenirs } from "@/lib/world/activities";
 import { nearSlot } from "@/lib/world/engine";
-import { isPick, record, updateStudio } from "@/lib/world/directory";
+import { isPreview, record, updateStudio } from "@/lib/world/directory";
 import { landmarks, lots } from "@/lib/world/layout";
 import { defaultFurniture } from "@/lib/world/interior/furniture";
 import { Furnish } from "./furnish";
@@ -68,7 +68,7 @@ function Proximity({ w }: { w: WorldState }) {
     }
     if (studio.slug === seen.current) return;
     seen.current = studio.slug;
-    if (!isPick(studio)) void record(studio, w.visitor, "visit").catch(() => {});
+    void record(studio, w.visitor, "visit").catch(() => {});
   }, [studio, w.visitor]);
   if (w.panel || pose.mode === "glide") return null;
   if (pose.room && studio)
@@ -99,11 +99,11 @@ function Proximity({ w }: { w: WorldState }) {
           <StudioIcon studio={studio} />
           <span>
             {studio.name}
-            <small>{studio.slug === "private-draft" ? "Private preview" : new URL(studio.url).hostname}</small>
+            <small>{isPreview(studio) ? "Private preview" : new URL(studio.url).hostname}</small>
           </span>
           <IconChevronRight />
         </button>
-        {studio.slug !== "private-draft" && (
+        {!isPreview(studio) && (
           <button className="mw-primary" aria-label="Enter studio" onClick={() => w.enter(studio)}>
             Enter
           </button>

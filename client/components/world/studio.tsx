@@ -9,7 +9,7 @@ import {
 } from "@tabler/icons-react";
 import type { WorldState } from "@/hooks/use-world";
 import { openSocialAuth } from "@/lib/social-auth";
-import { cleanUrl, directory, isPick, record, request, updateStudio } from "@/lib/world/directory";
+import { cleanUrl, directory, isPick, isPreview, record, request, updateStudio } from "@/lib/world/directory";
 import { localProgress, persist } from "@/lib/world/progress";
 import type { Studio } from "@/lib/world/types";
 
@@ -50,10 +50,11 @@ function forgetGuestDraft() {
 }
 
 export function StudioForm({ w }: { w: WorldState }) {
-  const existing = w.studios.find((s) => s.slug === w.selected && s.mine && s.slug !== "private-draft");
-  const available = w.me?.projects.filter((project) => !w.studios.some((s) => s.projectId === project.id)) ?? [];
-  const draft = existing ?? w.progress.draft;
-  const [projectId, setProjectId] = useState(available.find((p) => p.id === w.project)?.id ?? "");
+  const existing = w.studios.find((s) => s.slug === w.selected && s.mine && !isPreview(s));
+  const available =
+    w.me?.projects.filter((project) => !w.studios.some((s) => !isPreview(s) && s.projectId === project.id)) ?? [];
+  const [projectId, setProjectId] = useState(available.find((p) => "preview:" + p.id === w.selected)?.id ?? "");
+  const draft = existing ?? (projectId ? null : w.progress.draft);
   const project = available.find((p) => p.id === projectId);
   const [raw, setRaw] = useState(draft?.url ?? "");
   const [name, setName] = useState(draft?.name ?? "");
@@ -121,7 +122,7 @@ export function StudioForm({ w }: { w: WorldState }) {
             ...design,
             ...(project ? { projectId: project.id } : { url: address }),
           });
-      if (!existing) {
+      if (!existing && !project) {
         w.patch({ draft: null });
         forgetGuestDraft();
       }
@@ -244,7 +245,7 @@ export function StudioForm({ w }: { w: WorldState }) {
       <button className="mw-primary" disabled={busy}>
         {busy ? "Saving…" : existing ? "Save changes" : w.me ? "Publish studio" : "Preview in world"}
       </button>
-      {w.progress.draft && !existing && (
+      {w.progress.draft && !existing && !project && (
         <button type="button" onClick={discard}>
           Discard draft
         </button>
@@ -260,7 +261,7 @@ export function StudioDetails({ w }: { w: WorldState }) {
   const [busy, setBusy] = useState(false);
   if (!studio) return <p>This studio is no longer available.</p>;
   const s = studio;
-  const draft = s.slug === "private-draft";
+  const draft = isPreview(s);
   const saved = w.progress.saved.includes(s.slug);
   const path = "/studios/" + s.slug;
   async function action(task: () => Promise<void>) {
@@ -370,6 +371,9 @@ export function StudioDetails({ w }: { w: WorldState }) {
           </>
         )}
       </div>
+      {draft && s.hosted && (
+        <p>Only you can see this production project here. Publish a studio to let others visit.</p>
+      )}
       {draft && !w.me && (
         <button className="mw-primary" disabled={busy} onClick={() => action(signIn)}>
           Sign in to publish
@@ -377,7 +381,7 @@ export function StudioDetails({ w }: { w: WorldState }) {
       )}
       {s.mine && (
         <button className="mw-secondary" onClick={() => w.setPanel("design")}>
-          {draft ? "Edit preview" : "Edit studio"}
+          {draft && s.hosted ? "Set up studio" : draft ? "Edit preview" : "Edit studio"}
         </button>
       )}
       {s.mine && s.ownership && (

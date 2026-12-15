@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { circuit, startingLine, TimeTrial } from "../lib/world/activities";
-import { cleanUrl, directory, showcase } from "../lib/world/directory";
+import { cleanUrl, directory, isPreview, personalDirectory, showcase } from "../lib/world/directory";
 import { inDistrict, spawn } from "../lib/world/layout";
 import { progressSchema, restore, restingPose } from "../lib/world/progress";
 
@@ -83,4 +83,25 @@ test("a newer device save wins during an interrupted sync and account changes ar
   const newer = restore({ ...account, savedAt: 39 }, null, local, "66dd");
   assert.equal(newer.pose.room, undefined);
   assert.deepEqual(newer.saved, []);
+});
+
+test("only the owner sees their unpublished production sites and publishing replaces the preview", () => {
+  const project = { name: "Ocean", url: "https://ocean.example.org", id: "abc" };
+  const me = {
+    id: "a",
+    name: "Builder",
+    workspaceSlug: "builder-1000",
+    projects: [project],
+    profile: null,
+    pose: null,
+    saved: [],
+  };
+  const initial = personalDirectory({ me, studios: [] }, null);
+  assert.ok(initial[0].mine && isPreview(initial[0]));
+  assert.equal(initial[0].projectId, project.id);
+  assert.ok(!personalDirectory({ me: null, studios: [] }, null).some((s) => s.url === project.url));
+  const live = { ...initial[0], slug: "ocean-1234" };
+  const result = personalDirectory({ me, studios: [live] }, null);
+  assert.equal(result.filter((s) => s.url === project.url).length, 1);
+  assert.ok(!isPreview(result[0]));
 });

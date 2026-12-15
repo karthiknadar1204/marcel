@@ -8,6 +8,7 @@ import { createCity } from "./city";
 import { markers } from "./collectibles";
 import { Controls } from "./controls";
 import { arrival, buildings, distance, inDistrict, lots, spawn } from "./layout";
+import { isPreview } from "./directory";
 import { studioRoom } from "./room";
 import { Motion } from "./motion";
 import { createPlayers } from "./players";
@@ -82,8 +83,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
   let race: TimeTrial | null = null;
   function travel(target: Pose) {
     const old = motion.pose.district;
-    const studio =
-      target.room && target.room !== "private-draft" ? studios.find((s) => s.slug === target.room) : undefined;
+    const studio = target.room ? studios.find((s) => !isPreview(s) && s.slug === target.room) : undefined;
     motion.room = room.prepare(studio);
     if (studio) {
       camera.first = false;

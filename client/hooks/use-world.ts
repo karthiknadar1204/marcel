@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createAudio } from "@/lib/world/audio";
 import { displayTime, souvenirs } from "@/lib/world/activities";
-import { directory, directoryData } from "@/lib/world/directory";
+import { personalDirectory, directoryData } from "@/lib/world/directory";
 import { createGame, initialHud, type Game } from "@/lib/world/engine";
 import { arrival, lots, spawn } from "@/lib/world/layout";
 import { connectWorld } from "@/lib/world/live";
@@ -36,7 +36,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
     const transfer = !!me && sessionStorage.getItem("marcel:world:publish") === "yes";
     const source = !me || transfer ? guest : null;
     const saved = restore(me ?? null, source, local, visitor);
-    const dest = directory(world?.studios ?? [], saved.draft).find(
+    const dest = personalDirectory(world, saved.draft).find(
       (s) => s.slug === target || (project && s.projectId === project),
     );
     if (dest && !history.state?.worldArrival) saved.pose = arrival(dest.slot);
@@ -52,7 +52,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
       return "design";
     return me && progress.draft && sessionStorage.getItem("marcel:world:publish") ? "design" : null;
   });
-  const [selected, setSelected] = useState<string>("");
+  const [selected, setSelected] = useState(project ? "preview:" + project : "");
   const [notice, setNotice] = useState("");
   const [hud, setHud] = useState({ ...initialHud, pose: progress.pose });
   const [people, setPeople] = useState<Player[]>([]);
@@ -65,7 +65,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
   const audio = useRef<ReturnType<typeof createAudio> | null>(null);
   const timer = useRef(0);
   const ignored = useRef(new Set<string>());
-  const studios = useMemo(() => directory(data?.studios ?? [], progress.draft), [data, progress.draft]);
+  const studios = useMemo(() => personalDirectory(data, progress.draft), [data, progress.draft]);
   const pending = useRef(false);
 
   function toast(text: string) {
@@ -283,7 +283,6 @@ export function useWorld(world: World | null, target: string, origin: string) {
     progress,
     patch,
     me: data?.me,
-    project,
     online,
     people,
     studios,

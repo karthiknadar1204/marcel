@@ -1,5 +1,5 @@
 import { lots } from "./layout";
-import { studioSchema, worldSchema, type Studio } from "./types";
+import { studioSchema, worldSchema, type Studio, type World } from "./types";
 
 const picks = [
   [0, "Three.js", "https://threejs.org/", "Explore creative 3D projects made for the web.", "#3269cb"],
@@ -28,6 +28,38 @@ export const showcase: Studio[] = picks.map(([slot, name, url, description, colo
 
 export function isPick(s: Studio) {
   return showcase.some((p) => p.slug === s.slug && p.url === s.url && !s.mine);
+}
+
+export function isPreview(studio: Studio) {
+  return studio.slug === "private-draft" || studio.slug.startsWith("preview:");
+}
+
+export function personalDirectory(world: World | null, draft: Studio | null) {
+  const studios = [...(world?.studios ?? [])];
+  const published = new Set(studios.map((s) => s.projectId));
+  const occupied = new Set(studios.map((s) => s.slot));
+  let slot = 0;
+  for (const project of world?.me?.projects ?? []) {
+    if (published.has(project.id)) continue;
+    while (occupied.has(slot)) slot++;
+    if (slot >= 100 * lots.length) break;
+    studios.push({
+      name: project.name,
+      url: project.url,
+      projectId: project.id,
+      description: "",
+      slug: "preview:" + project.id,
+      slot: slot++,
+      mine: true,
+      color: "#14786b",
+      verified: true,
+      hosted: true,
+      category: "Private preview",
+      visits: 0,
+      clicks: 0,
+    });
+  }
+  return directory(studios, draft);
 }
 
 export function directory(studios: Studio[], draft: Studio | null) {
@@ -87,6 +119,6 @@ export async function updateStudio(path: string, method: string, body: unknown) 
 }
 
 export async function record(studio: Studio, visitor: string, kind: "visit" | "click" | "report") {
-  if (isPick(studio) || studio.slug === "private-draft") return;
+  if (isPick(studio) || isPreview(studio)) return;
   await request("/studios/" + encodeURIComponent(studio.slug) + "/event", "POST", { visitor, kind });
 }
