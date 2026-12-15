@@ -10,6 +10,8 @@ import {
 } from "@tabler/icons-react";
 import type { Game } from "@/lib/world/engine";
 import { FurnitureCatalog } from "./furniture-catalog";
+import { layouts } from "@/lib/world/interior/layouts";
+import { emptySpot, placementIssue } from "@/lib/world/interior/placement";
 import { footprint } from "@/lib/world/interior/furniture";
 import type { Furniture, Studio } from "@/lib/world/types";
 import "@/styles/world-furnish.css";
@@ -45,31 +47,15 @@ const labels = {
   chair: "Chair",
 };
 
-export function placementIssue(item: Furniture, items: Furniture[], index: number) {
-  const { x, z, w, d } = footprint(item);
-  if (Math.abs(x) + w / 2 > 5.8 || Math.abs(z) + d / 2 > 4.8) return "Keep the whole piece inside the walls.";
-  if (item.kind !== "rug" && Math.abs(x) < 0.75 + w / 2 && z + d / 2 > 0) return "Keep the entrance clear.";
-  const collision = items.some((other, i) => {
-    if (i === index || (item.kind === "rug") !== (other.kind === "rug")) return false;
-    const box = footprint(other);
-    return Math.abs(x - box.x) < (w + box.w) / 2 && Math.abs(z - box.z) < (d + box.d) / 2;
-  });
-  return collision ? "That spot is occupied. Try another." : "";
-}
-
-export function emptySpot(kind: Kind, items: Furniture[]) {
-  if (items.length >= 24) return;
-  for (let r = 0; r <= 26; r++) {
-    for (let i = -r; i <= r; i++) {
-      for (let j = -r; j <= r; j++) {
-        if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
-        for (const turn of [0, 1]) {
-          const item = { kind, x: j / 4, z: i / 4 - 1.75, turn };
-          if (!placementIssue(item, items, -1)) return item;
-        }
-      }
-    }
-  }
+function position(item: Furniture) {
+  const { w, d } = footprint({ ...item, turn: 0 });
+  return {
+    left: ((item.x + 6 - w / 2) / 12) * 100 + "%",
+    top: (item.z + 5 - d / 2) * 10 + "%",
+    width: (w / 12) * 100 + "%",
+    height: d * 10 + "%",
+    rotate: item.turn * 90 + "deg",
+  };
 }
 
 function PlanIcon({ kind }: { kind: Kind }) {
@@ -418,13 +404,36 @@ export function Furnish({ game, studio, initial, onPreview, onSave, close }: Pro
         </header>
 
         <div className="mw-tabs">
-          {["Furniture", "In room", "Floor plan"].map((tab) => (
+          {["Furniture", "In room", "Floor plan", "Layouts"].map((tab) => (
             <button key={tab} aria-pressed={mode === tab} onClick={() => setMode(tab)}>
               {tab}
             </button>
           ))}
         </div>
         <div className="mw-furnish-content">
+          {mode === "Layouts" && (
+            <div className="mw-layouts">
+              {layouts.map(({ name, pieces }) => (
+                <button
+                  key={name}
+                  aria-pressed={items === pieces}
+                  disabled={saving}
+                  onClick={() => {
+                    if (items !== pieces) apply(pieces, 0, true);
+                  }}
+                >
+                  <span className="mw-mini-plan" aria-hidden>
+                    {pieces.map((piece, i) => (
+                      <span key={i} data-kind={piece.kind} style={position(piece)}>
+                        <PlanIcon kind={piece.kind} />
+                      </span>
+                    ))}
+                  </span>
+                  {name}
+                </button>
+              ))}
+            </div>
+          )}
           {mode === "In room" && (
             <div className="mw-inventory">
               {items.map((piece, i) => (
@@ -456,7 +465,6 @@ export function Furnish({ game, studio, initial, onPreview, onSave, close }: Pro
             >
               <div className="mw-entry" aria-hidden />
               {items.map((item, i) => {
-                const { w, d } = footprint({ ...item, turn: 0 });
                 return (
                   <button
                     key={i}
@@ -469,13 +477,7 @@ export function Furnish({ game, studio, initial, onPreview, onSave, close }: Pro
                       select(i);
                       warn("");
                     }}
-                    style={{
-                      left: ((item.x + 6 - w / 2) / 12) * 100 + "%",
-                      top: (item.z + 5 - d / 2) * 10 + "%",
-                      width: (w / 12) * 100 + "%",
-                      height: d * 10 + "%",
-                      rotate: item.turn * 90 + "deg",
-                    }}
+                    style={position(item)}
                   >
                     <PlanIcon kind={item.kind} />
                   </button>

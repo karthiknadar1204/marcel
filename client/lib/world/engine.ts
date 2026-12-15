@@ -149,7 +149,10 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     if (p.room) {
       if (p.z < 4.53 || Math.abs(p.x) > 1.12 || Math.cos(p.yaw) < 0.65) return;
       const studio = studios.find((s) => s.slug === p.room);
-      if (studio) travel(arrival(studio.slot));
+      if (studio) {
+        const lot = lots[studio.slot % lots.length];
+        travel({ ...arrival(studio.slot), z: lot.z + lot.dir * 6.5 });
+      }
       return;
     }
     const slot = nearSlot(p);

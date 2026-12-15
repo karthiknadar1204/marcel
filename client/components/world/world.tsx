@@ -255,9 +255,9 @@ function Proximity({ w }: { w: WorldState }) {
   return (
     <div className="mw-tutorial mw-glass">
       <span className="mw-desktop">
-        <kbd>W A S D</kbd> Move · Drag to look · Click a pin to explore a project
+        <kbd>W A S D</kbd> Move · Walk into a studio · <kbd>E</kbd> Take a car
       </span>
-      <span className="mw-mobile">Tap a pin to explore a project</span>
+      <span className="mw-mobile">Walk in or tap a project pin</span>
       <button className="mw-icon" aria-label="Dismiss controls" onClick={() => w.patch({ tutorial: false })}>
         <IconX />
       </button>

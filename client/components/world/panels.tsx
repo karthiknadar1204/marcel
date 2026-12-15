@@ -91,6 +91,10 @@ function ControlsPanel({ w }: { w: WorldState }) {
           Find a project
           <IconChevronRight />
         </button>
+        <button className="mw-row" onClick={() => w.openMap("Places")}>
+          Explore the regional map
+          <IconChevronRight />
+        </button>
       </div>
       <h3>Controls</h3>
       <div className="mw-keys">
@@ -101,8 +105,10 @@ function ControlsPanel({ w }: { w: WorldState }) {
           "Run or boost",
           "Space",
           "Jump · press again in air to flip",
-          "B / E",
-          "Brake / exit ride or interact",
+          "B",
+          "Brake",
+          "E",
+          "Take a car, exit a ride or enter a studio",
           "Q / C",
           "Climb / descend",
           "Drag / scroll",
@@ -319,7 +325,7 @@ function Panel({ w }: { w: WorldState }) {
               <kbd>{i + 1}</kbd>
             </button>
           ))}
-          <p>Choose a ride to start. Press E or tap the exit button to return to walking.</p>
+          <p>Walk up to a parked car or stop a driver and select Take car. Press E or tap Exit car to park it.</p>
         </>
       );
     case "gestures":

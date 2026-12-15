@@ -269,8 +269,9 @@ test("walk through a studio doorway, bookmark the project, and walk back out", a
   await page.keyboard.down("s");
   await expect(button(page, "Enter studio")).toBeVisible();
   await page.keyboard.up("s");
-  await page.locator(".mw-near .mw-row").click();
-  await expect(button(page, "Unsave project")).toBeVisible();
+  await button(page, "Explore projects").click();
+  await button(page, "Saved").click();
+  await expect(page.locator(".mw-results")).toContainText("Three.js");
 });
 
 test("plot selection, 3D dragging, furniture search and undo persist in a private studio", async ({ page }) => {
@@ -287,6 +288,10 @@ test("plot selection, 3D dragging, furniture search and undo persist in a privat
   await button(page, "Enter studio").click();
   await button(page, "Decorate").click();
   await expect(page.getByLabel("3D studio editor")).toBeVisible();
+  await button(page, "Layouts").click();
+  await button(page, "Arcade lounge").click();
+  await expect(button(page, "Arcade lounge")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "Undo").click();
   const floor = page.locator(".mw-floor button");
   const positions = () => floor.evaluateAll((items) => items.map((x) => x.getAttribute("style")));
   await button(page, "Floor plan").click();

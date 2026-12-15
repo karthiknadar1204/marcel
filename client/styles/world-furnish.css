@@ -193,7 +193,7 @@
 .mw-grid-choice input {accent-color:#127363;}
 .mw-furnish .mw-furnish-content {display:block;min-width:0;}
 .mw-furnish .mw-floor-frame[hidden] {display:none;}
-.mw-furnish .mw-tabs {background:#edf1ef;}
+.mw-furnish .mw-tabs {background:#edf1ef;margin:0;}
 .mw-furnish .mw-tabs button {min-width:0;white-space:nowrap;font-size:12px;}
 .mw-inventory {max-height:min(43dvh,410px);overflow:auto;}
 .mw-inventory svg {width:34px;height:30px;}
@@ -202,3 +202,35 @@
 .mw-furnish footer .mw-primary {flex:1;}
 @media(max-width:850px){.mw-orbit-info{display:none;}}
 @media(max-width:680px){.mw-inventory{max-height:145px;}.mw-furnish .mw-floor-frame{margin:auto;width:min(100%,28dvh);}}
+
+.mw-layouts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-height: min(43dvh,410px);
+  gap: 8px;
+  overflow: auto;
+}
+.mw-layouts button {
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  font-size: 12px;
+  font-weight: 550;
+  border-radius: 12px;
+  border: 1px solid #e4e9e9;
+}
+.mw-layouts button[aria-pressed=true] {border-color:#1b8473;background:#ebf8f3;}
+.mw-mini-plan {
+  position: relative;
+  aspect-ratio: 6 / 5;
+  background: repeating-linear-gradient(#f4e7d5 0 9%,#ebdecb 9% 10%);
+  border: 3px solid #c49871;
+  border-radius: 5px;
+}
+.mw-mini-plan span {position:absolute;z-index:1;}
+.mw-mini-plan span[data-kind=rug] {z-index:0;}
+.mw-mini-plan svg {width:100%;height:100%;}
+@media(max-width:680px) {
+  .mw-layouts {max-height:162px;}
+  .mw-furnish .mw-tabs button {font-size:11px;}
+}
