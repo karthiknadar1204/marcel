@@ -1,13 +1,13 @@
-import { lots } from "./layout";
+import { domain, freeSlot } from "./weekly";
 import { studioSchema, worldSchema, type Studio, type World } from "./types";
 
 const picks = [
-  [0, "Three.js", "https://threejs.org/", "Explore creative 3D projects made for the web.", "#3269cb"],
-  [1, "Bun", "https://bun.sh/", "An all-in-one toolkit for building JavaScript applications.", "#b75b55"],
-  [2, "Drizzle", "https://orm.drizzle.team/", "A lightweight TypeScript ORM for SQL databases.", "#417b48"],
-  [3, "Next.js", "https://nextjs.org/", "Build web applications with React.", "#333645"],
-  [8, "shadcn/ui", "https://ui.shadcn.com/", "An open collection of accessible components.", "#7355ad"],
-  [9, "Hono", "https://hono.dev/", "A small, fast web framework built on web standards.", "#c65a34"],
+  [40, "Three.js", "https://threejs.org/", "Explore creative 3D projects made for the web.", "#3269cb"],
+  [41, "Bun", "https://bun.sh/", "An all-in-one toolkit for building JavaScript applications.", "#b75b55"],
+  [80, "Drizzle", "https://orm.drizzle.team/", "A lightweight TypeScript ORM for SQL databases.", "#417b48"],
+  [0, "Next.js", "https://nextjs.org/", "Build web applications with React.", "#333645"],
+  [42, "shadcn/ui", "https://ui.shadcn.com/", "An open collection of accessible components.", "#7355ad"],
+  [60, "Hono", "https://hono.dev/", "A small, fast web framework built on web standards.", "#c65a34"],
 ] as const;
 
 export const showcase: Studio[] = picks.map(([slot, name, url, description, color]) => ({
@@ -36,20 +36,21 @@ export function isPreview(studio: Studio) {
 
 export function personalDirectory(world: World | null, draft: Studio | null) {
   const studios = [...(world?.studios ?? [])];
-  const published = new Set(studios.map((s) => s.projectId));
+  const published = new Set([...studios, ...(world?.mine ?? [])].map((s) => s.projectId));
   const occupied = new Set(studios.map((s) => s.slot));
-  let slot = 0;
+
   for (const project of world?.me?.projects ?? []) {
     if (published.has(project.id)) continue;
-    while (occupied.has(slot)) slot++;
-    if (slot >= 100 * lots.length) break;
+    const slot = freeSlot(occupied, "saas");
+    if (slot === undefined) break;
+    occupied.add(slot);
     studios.push({
       name: project.name,
       url: project.url,
       projectId: project.id,
       description: "",
       slug: "preview:" + project.id,
-      slot: slot++,
+      slot,
       mine: true,
       color: "#14786b",
       verified: true,
@@ -66,15 +67,14 @@ export function directory(studios: Studio[], draft: Studio | null) {
   const items = [...studios];
   if (draft) {
     const occupied = new Set(studios.map((s) => s.slot));
-    let slot = occupied.has(draft.slot) ? 0 : draft.slot;
-    while (occupied.has(slot)) slot++;
-    if (slot < 100 * lots.length) items.push({ ...draft, slot });
+    const slot = freeSlot(occupied, draft.category, draft.slot);
+    if (slot !== undefined) items.push({ ...draft, slot });
   }
   const used = new Set(items.map((s) => s.slot));
-  const domains = new Set(items.map((s) => new URL(s.url).hostname));
+  const domains = new Set(items.map((s) => domain(s.url)));
   for (const pick of showcase) {
-    if (domains.has(new URL(pick.url).hostname) || items.some((s) => s.slug === pick.slug)) continue;
-    const slot = used.has(pick.slot) ? lots.find((l) => !used.has(l.slot))?.slot : pick.slot;
+    if (domains.has(domain(pick.url)) || items.some((s) => s.slug === pick.slug)) continue;
+    const slot = freeSlot(used, "creative", pick.slot);
     if (slot === undefined) break;
     used.add(slot);
     items.push({ ...pick, slot });

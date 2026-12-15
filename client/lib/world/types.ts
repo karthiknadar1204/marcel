@@ -70,12 +70,34 @@ export const studioSchema = z.object({
   mine: z.boolean(),
   hosted: z.boolean(),
   projectId: z.string().nullable(),
-  verified: z.boolean(),
-  ownership: z.object({ name: z.string(), value: z.string() }).nullish(),
+  verified: z.boolean().optional(),
+  votes: z.int().nonnegative().optional(),
+  rank: z.int().positive().nullish(),
+  voted: z.boolean().optional(),
+  status: z.enum(["active", "queued", "past"]).optional(),
+  queuePosition: z.int().positive().nullish(),
   banner: z.string().optional(),
 });
 
+const standingSchema = studioSchema
+  .pick({ slug: true, name: true, url: true, color: true, category: true, banner: true })
+  .extend({
+    votes: z.int().nonnegative(),
+    rank: z.int().positive(),
+  });
+const weekSchema = z.object({
+  startsAt: z.iso.datetime(),
+  endsAt: z.iso.datetime(),
+  queued: z.int().nonnegative(),
+});
+const archiveSchema = z.object({ startsAt: z.iso.datetime(), standings: z.array(standingSchema) });
+export type Standing = z.infer<typeof standingSchema>;
+export type Winner = Pick<Standing, "slug" | "name" | "url" | "color" | "votes" | "banner"> & { week: string };
+export type Archive = z.infer<typeof archiveSchema>;
 export const worldSchema = z.object({
+  week: weekSchema.optional(),
+  mine: z.array(studioSchema).optional(),
+  history: z.array(archiveSchema).optional(),
   studios: z.array(studioSchema),
   me: z
     .object({

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { circuit, startingLine, TimeTrial } from "../lib/world/activities";
 import { cleanUrl, directory, isPreview, personalDirectory, showcase } from "../lib/world/directory";
-import { inDistrict, spawn } from "../lib/world/layout";
+import { spawn } from "../lib/world/layout";
 import { progressSchema, restore, restingPose } from "../lib/world/progress";
 
 test("saved sessions resume on land and water, guest progress transfers once", () => {
@@ -27,18 +27,21 @@ test("saved sessions resume on land and water, guest progress transfers once", (
   assert.ok(!progressSchema.safeParse({ ...guest, pose: { ...spawn, x: 5000 } }).success);
 });
 
-test("published studios keep their lots and overflow goes to new districts", () => {
-  const projects = Array.from({ length: 35 }, (_, slot) => ({
+test("one hundred active studios take precedence over previews and city picks", () => {
+  const projects = Array.from({ length: 100 }, (_, slot) => ({
     ...showcase[0],
     slug: "sample-" + slot,
-    url: "https://example.org/" + slot,
+    url: "https://example" + slot + ".org/",
     slot,
   }));
-  const list = directory(projects, { ...showcase[1], slug: "private-draft" });
-  assert.deepEqual(list.slice(0, 35), projects);
-  assert.equal(inDistrict(list, 0).length, 32);
-  assert.equal(inDistrict(list, 1).find((s) => s.slug === "private-draft")?.slot, 3);
-  assert.equal(new Set(list.map((x) => x.slot)).size, list.length);
+  const draft = { ...showcase[1], slug: "private-draft" };
+  assert.deepEqual(directory(projects, draft), projects);
+  const list = directory(projects.slice(0, 99), draft);
+  assert.equal(list.at(-1)?.slot, 99);
+  assert.equal(list.at(-1)?.slug, "private-draft");
+  assert.equal(new Set(list.map((x) => x.slot)).size, 100);
+  const curated = directory([{ ...projects[0], url: "https://www.threejs.org/other" }], null);
+  assert.ok(!curated.some((s) => s.slug === "pick-threejs"));
 });
 
 test("external links omit credentials, tracking data and unsupported protocols", () => {
