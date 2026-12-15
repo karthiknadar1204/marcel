@@ -7,12 +7,19 @@ import { vehicle } from './vehicles'
 
 export { photoToProfile } from './helper'
 
-const shadowRadius = {
-  walk: [0.62, 0.45],
-  car: [1.557, 2.971],
-  boat: [1.286, 2.531],
-  skate: [0.533, 0.788],
-  glide: [2.46, 1.42],
+const mounts = {
+  walk: [0.62, 0.45, 0.8],
+  car: [1.557, 2.971, 0.56],
+  boat: [1.286, 2.531, 0.35],
+  skate: [0.533, 0.788, 0.82],
+  glide: [2.46, 1.42, 1.15],
+  plane: [3.16, 2.93, 1.15],
+  helicopter: [2.43, 2.87, 1.25],
+  surf: [0.67, 1.53, 0.1],
+} as const
+
+function enclosed(mode: Pose['mode']) {
+  return mode === 'plane' || mode === 'helicopter'
 }
 
 export function createActor(initial: Profile) {
@@ -31,7 +38,9 @@ export function createActor(initial: Profile) {
   function setMode(next: Pose['mode']) {
     ride?.dispose()
     mode = next
-    ride = mode === 'walk' ? undefined : vehicle(mode, profile.color)
+    person.mesh.visible = !firstPerson && !enclosed(mode)
+    const view = firstPerson && enclosed(mode) ? 'cockpit' : mode
+    ride = view === 'walk' ? undefined : vehicle(view, profile.color)
     if (ride) root.add(ride.mesh)
   }
 
@@ -43,7 +52,7 @@ export function createActor(initial: Profile) {
     person.dispose()
     person = avatar(profile)
     root.add(person.mesh)
-    person.mesh.visible = !firstPerson
+    person.mesh.visible = !firstPerson && !enclosed(mode)
     if (repaint) setMode(mode)
   }
 
@@ -56,19 +65,33 @@ export function createActor(initial: Profile) {
     const rate = Math.atan2(Math.sin(delta), Math.cos(delta)) / Math.max(dt, 0.001)
     lastYaw = pose.yaw
     turn = MathUtils.damp(turn, MathUtils.clamp(rate / 1.7, -1, 1), 9, dt)
-    ride?.animate(elapsed, dt, pose.speed, turn)
-    if (!firstPerson) motion.animate(person, pose, elapsed, dt, turn)
+    const [width, length, pivot] = mounts[mode]
+    const cockpit = firstPerson && enclosed(mode)
+    const bank = mode === 'surf' ? 0.18 : enclosed(mode) ? Math.min(1, pose.y) * 0.37 : 0
+    const pitch = cockpit ? 0 : pose.pitch ?? 0
+    const roll = cockpit ? 0 : pose.roll ?? -turn * bank
+    const rider = person.mesh
+    rider.rotation.set(pitch, 0, roll)
+    rider.position.set(0, -pivot, 0).applyQuaternion(rider.quaternion)
+    rider.position.y += pivot
+    if (ride) {
+      ride.mesh.quaternion.copy(rider.quaternion)
+      ride.mesh.position.copy(rider.position)
+      ride.animate(elapsed, dt, pose.speed, turn, pose)
+    }
+    if (rider.visible) motion.animate(person, pose, elapsed, dt, turn)
 
     const jump = Math.max(0, pose.y)
-    const [width, length] = shadowRadius[mode]
     contact.scale.set(width, 1, length)
     contact.position.y = 0.027 - jump
     contact.material.opacity = 1 / (1 + jump)
   }
 
   function setFirstPerson(enabled: boolean) {
+    if (firstPerson === enabled) return
     firstPerson = enabled
-    person.mesh.visible = !enabled
+    if (enclosed(mode)) setMode(mode)
+    else person.mesh.visible = !enabled
   }
 
   function dispose() {

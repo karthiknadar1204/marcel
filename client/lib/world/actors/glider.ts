@@ -1,4 +1,3 @@
-import { Euler, Quaternion, Vector3 } from 'three'
 import type { Model, Part, Triple } from './model'
 
 const teal = '#19c8ba'
@@ -6,16 +5,6 @@ const navy = '#22344a'
 const yellow = '#ffc743'
 const canvas = '#fff6d9'
 const grip = 1.153
-
-function rod(body: Part, color: string, diameter: number, from: Triple, to: Triple) {
-  const start = new Vector3(...from)
-  const direction = new Vector3(...to).sub(start)
-  const center = start.addScaledVector(direction, 0.5)
-  const length = direction.length()
-  const rotation = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction.normalize())
-  const { x, y, z } = new Euler().setFromQuaternion(rotation)
-  body.tube(color, center.toArray(), [diameter, length, diameter], [x, y, z])
-}
 
 function point(side: number, span: number, chord: number): Triple {
   const front = 1.4 - 2.16 * span
@@ -40,8 +29,8 @@ function wing(body: Part, side: number, color: string) {
 
   const tip = point(side, 1, 0)
   const tail = point(side, 1, 1)
-  rod(body, navy, 0.067, point(side, 0, 0), tip)
-  rod(body, teal, 0.058, tip, tail)
+  body.rod(navy, 0.067, point(side, 0, 0), tip)
+  body.rod(teal, 0.058, tip, tail)
   body.panel(color, tip, tail, [side * 2.53, 2.365, -1.36], [side * 2.52, 2.4, -1.14])
 
   const streamer = body.joint(...tail)
@@ -52,17 +41,17 @@ function wing(body: Part, side: number, color: string) {
 }
 
 function frame(body: Part) {
-  rod(body, navy, 0.07, [0, 2.235, -0.95], [0, 2.401, 1.44])
-  rod(body, navy, 0.045, [-0.58, grip, 0.541], [0.58, grip, 0.541])
+  body.rod(navy, 0.07, [0, 2.235, -0.95], [0, 2.401, 1.44])
+  body.rod(navy, 0.045, [-0.58, grip, 0.541], [0.58, grip, 0.541])
   body.oval(yellow, [0, 2.424, 1.387], [0.237, 0.115, 0.241])
   body.rounded(navy, [0, 1.01, -0.148], [0.355, 0.374, 0.154], [0.13, 0, 0])
   body.rounded(yellow, [0, 1.044, -0.233], [0.194, 0.047, 0.046], [0.13, 0, 0])
   for (const side of [-1, 1]) {
     const base: Triple = [side * 0.545, grip, 0.541]
-    rod(body, '#bcd2d5', 0.043, base, [0, 2.335, 0.533])
-    rod(body, navy, 0.014, base, point(side, 0.78, 0))
-    rod(body, navy, 0.025, [0, 2.256, -0.42], [side * 0.125, 1.119, -0.192])
-    rod(body, yellow, 0.067, [side * 0.159, grip, 0.541], [side * 0.407, grip, 0.541])
+    body.rod('#bcd2d5', 0.043, base, [0, 2.335, 0.533])
+    body.rod(navy, 0.014, base, point(side, 0.78, 0))
+    body.rod(navy, 0.025, [0, 2.256, -0.42], [side * 0.125, 1.119, -0.192])
+    body.rod(yellow, 0.067, [side * 0.159, grip, 0.541], [side * 0.407, grip, 0.541])
     body.oval(teal, base, [0.094, 0.095, 0.091])
   }
 }

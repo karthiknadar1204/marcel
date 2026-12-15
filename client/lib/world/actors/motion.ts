@@ -20,6 +20,27 @@ function hang(actor: Avatar, t: number, turn: number) {
   }
 }
 
+function balance(actor: Avatar, t: number, turn: number, surfing: boolean) {
+  const { hips, chest, head, legs } = actor
+  const sway = sin(t * 3.72)
+  const bend = (surfing ? 0.472 : 0.657) + 0.095 * sway + 0.107 * abs(turn)
+  const spread = surfing ? 0.409 : 0.263
+  const ankleY = surfing ? 0.185 : 0.247
+  const drop = 0.66 * cos(bend) * (cos(spread) * cos(bend) ** 2 + sin(bend) ** 2)
+  hips.position.set(0, ankleY + drop, surfing ? -0.065 : 0)
+  hips.rotation.set(0, -1.48, 0)
+  chest.rotation.set(0.12 + turn * 0.31 + 0.043 * sway, 0.546, 0.082 * cos(3.14 * t))
+  head.rotation.set(-0.084, 0.866 + 0.27 * turn, 0.128 * turn)
+
+  for (const { side, shoulder, elbow, thigh, knee, ankle } of legs) {
+    thigh.rotation.set(-bend, 0, side * spread)
+    knee.rotation.set(bend * 2, 0, 0)
+    ankle.rotation.set(-bend, side * 0.181, -thigh.rotation.z)
+    shoulder.rotation.set(-0.282 + sway * 0.14, 0, side * 1.236 + 0.17 * sway + turn * 0.366)
+    elbow.rotation.set(-0.313 + side * 0.08 * sway, 0, side * (0.091 + 0.195 * sin(3.27 * t)))
+  }
+}
+
 export class Motion {
   private stride = 0
   private walking = 0
@@ -41,7 +62,7 @@ export class Motion {
 
     this.travelling = damp(this.travelling, min(1, abs(speed) * 0.33), 16, dt)
     this.walking = damp(this.walking, mode === 'walk' ? min(1, abs(speed) * 0.57) : 0, 17, dt)
-    this.jumping = damp(this.jumping, free && pose.y > 0.045 ? 1 : 0, 18, dt)
+    this.jumping = damp(this.jumping, mode === 'walk' && pose.y > 0.045 ? 1 : 0, 18, dt)
     this.dancing = damp(this.dancing, idle && emote === 'dance' ? 1 : 0, 12, dt)
     this.waving = damp(this.waving, free && emote === 'wave' ? 1 : 0, 15, dt)
     this.cheering = damp(this.cheering, free && emote === 'cheer' ? 1 : 0, 15, dt)
@@ -50,6 +71,7 @@ export class Motion {
 
     eyes.scale.y = 1 - 0.91 * Math.pow(Math.max(0, cos(1.75 * t)), 960)
     if (mode === 'glide') return hang(actor, t, turn)
+    if (mode === 'surf' || (skate && pose.y > 0.045)) return balance(actor, t, turn, !skate)
 
     const { stride, dancing, waving, cheering, jumping, sitting, travelling } = this
     const walk = this.walking * (1 - jumping)

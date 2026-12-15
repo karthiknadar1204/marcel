@@ -1,7 +1,10 @@
 import { MathUtils } from 'three'
 import type { Pose } from '../types'
+import { helicopter, plane } from './aircraft'
+import { cockpit } from './cockpit'
 import { glide } from './glider'
 import { Model, Part, shade } from './model'
+import { surf } from './surf'
 
 const tire = '#1d2232'
 const chrome = '#ccdce6'
@@ -144,9 +147,20 @@ function boat(model: Model, color: string) {
   }
 }
 
-export function vehicle(mode: Exclude<Pose['mode'], 'walk'>, color: string) {
+const rides = {
+  car: { assemble: car, radius: 2.4 },
+  skate: { assemble: board, radius: 2.4 },
+  boat: { assemble: boat, radius: 6 },
+  glide: { assemble: glide, radius: 4.3 },
+  surf: { assemble: surf, radius: 3.6 },
+  helicopter: { assemble: helicopter, radius: 4.75 },
+  plane: { assemble: plane, radius: 4.1 },
+  cockpit: { assemble: cockpit, radius: 2.5 },
+}
+
+export function vehicle(mode: Exclude<Pose['mode'], 'walk'> | 'cockpit', color: string) {
   const model = new Model()
-  const animate = { car, skate: board, boat, glide }[mode](model, color)
-  const radius = { car: 2.4, skate: 2.4, boat: 6, glide: 4.3 }[mode]
+  const { assemble, radius } = rides[mode]
+  const animate = assemble(model, color)
   return { ...model.build(radius), animate }
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Raycaster, Scene, SkinnedMesh, Vector3 } from 'three'
+import { Euler, Mesh, Quaternion, Raycaster, Scene, SkinnedMesh, Vector3 } from 'three'
 import { spawn } from '../layout'
 import type { Pose, Profile } from '../types'
 import { createActor, photoToProfile } from './index'
@@ -13,7 +13,7 @@ test('the complete animated body stays in one draw and follows the player across
   const actor = createActor(profile)
   const scene = new Scene()
   scene.add(actor.root)
-  const modes: Pose['mode'][] = ['walk', 'car', 'boat', 'skate', 'walk']
+  const modes: Pose['mode'][] = ['walk', 'car', 'boat', 'skate', 'surf', 'plane', 'helicopter', 'walk']
   for (const mode of modes) {
     const pose = { ...spawn, x: -3, yaw: Math.PI / 3, speed: 6, mode, y: mode === 'boat' ? -0.18 : 0 }
     for (let i = 0; i < 60; i++) {
@@ -31,7 +31,8 @@ test('the complete animated body stays in one draw and follows the player across
       assert.ok(mesh.boundingBox.max.toArray().every(Number.isFinite))
     }
     actor.setFirstPerson(true)
-    assert.equal(parts.filter(part => part.visible).length, parts.length - 1)
+    const visible = actor.root.children.filter(part => part instanceof SkinnedMesh && part.visible)
+    assert.equal(visible.length, parts.length - 1)
     actor.setFirstPerson(false)
   }
   actor.dispose()
@@ -117,4 +118,100 @@ test('portrait conversion rejects oversized or unsupported uploads before decodi
   await assert.rejects(photoToProfile(new File(['<svg/>'], 'bad.svg', { type: 'image/svg+xml' })), /JPEG/)
   const large = new File([new Uint8Array(8 * 1024 * 1024 + 1)], 'large.jpg', { type: 'image/jpeg' })
   await assert.rejects(photoToProfile(large), /8 MB/)
+})
+
+test('the rider and ride rotate around a common pivot while the contact shadow remains on the ground', () => {
+  const actor = createActor(profile)
+  for (const mode of ['car', 'skate', 'surf'] as const) {
+    for (const angle of [Math.PI / 2, Math.PI, Math.PI * 1.5, Math.PI * 2]) {
+      const pose = { ...spawn, mode, speed: 14, y: 6, yaw: 0.86, pitch: -angle, roll: angle }
+      actor.update(pose, angle, 1 / 60)
+      actor.root.updateMatrixWorld()
+      const parts = actor.root.children.filter(part => part instanceof SkinnedMesh)
+      const [rider, ride] = parts
+      assert.ok(rider.visible && ride.visible)
+      assert.equal(rider.position.distanceTo(ride.position), 0)
+      const tilt = new Quaternion().setFromEuler(new Euler(-angle, 0, angle))
+      assert.ok(tilt.angleTo(rider.quaternion) < 0.00001)
+      assert.ok(tilt.angleTo(ride.quaternion) < 0.00001)
+      const shadow = actor.root.children.find(child => child instanceof Mesh && !(child instanceof SkinnedMesh))
+      assert.ok(shadow)
+      const center = shadow.getWorldPosition(new Vector3())
+      assert.ok(Math.abs(center.y - 0.027) < 1e-6)
+      assert.equal(shadow.rotation.x, 0)
+      assert.equal(shadow.rotation.z, 0)
+    }
+  }
+  actor.update(spawn, 7, 1 / 60)
+  const rider = actor.root.children.find(part => part instanceof SkinnedMesh)
+  assert.ok(rider && rider.quaternion.angleTo(new Quaternion()) < 1e-6)
+  actor.dispose()
+})
+
+test('aircraft rest on their gear, animate in flight and maintain a level open-view cockpit', () => {
+  const actor = createActor(profile)
+  function active() {
+    const models = actor.root.children.filter(part => part instanceof SkinnedMesh && part.visible)
+    assert.equal(models.length, 1)
+    assert.ok(models[0] instanceof SkinnedMesh)
+    return models[0]
+  }
+  for (const mode of ['plane', 'helicopter'] as const) {
+    actor.update({ ...spawn, mode }, 0, 1 / 60)
+    actor.root.updateMatrixWorld()
+    const outside = active()
+    outside.computeBoundingBox()
+    assert.ok(outside.boundingBox)
+    assert.ok(Math.abs(outside.boundingBox.min.y) < 0.01)
+    const vertices = outside.geometry.getAttribute('position').count
+    const before = Array.from({ length: vertices }, (_, i) => outside.getVertexPosition(i, new Vector3()))
+    const pose = { ...spawn, mode, speed: 23, y: 34, yaw: 0.91, pitch: -0.32, roll: 0.67 }
+    actor.update(pose, 0.05, 0.05)
+    actor.root.updateMatrixWorld()
+    const displaced = before.filter((v, i) => v.distanceTo(outside.getVertexPosition(i, new Vector3())) > 0.37)
+    assert.ok(displaced.length > 30)
+    const tilt = new Quaternion().setFromEuler(new Euler(pose.pitch, 0, pose.roll))
+    assert.ok(tilt.angleTo(outside.quaternion) < 1e-6)
+    if (mode === 'helicopter') {
+      const tips = before.filter(v => v.y > 2.4 && Math.hypot(v.x, v.z) > 2.75)
+      assert.ok(tips.length > 0)
+      const sum = tips.reduce((total, tip) => total.add(tip), new Vector3())
+      assert.ok(Math.hypot(sum.x, sum.z) / tips.length < 0.01)
+    }
+    actor.setFirstPerson(true)
+    actor.update(pose, 0.1, 0.05)
+    actor.root.updateMatrixWorld()
+    const inside = active()
+    assert.equal(outside.parent, null)
+    assert.ok(inside.quaternion.angleTo(new Quaternion()) < 1e-6)
+    const eye = actor.root.localToWorld(new Vector3(0, 1.62, 0))
+    for (const pitch of [0, 0.28, 0.48, 0.69]) {
+      const forward = new Vector3(0, -Math.sin(pitch), Math.cos(pitch)).applyQuaternion(actor.root.quaternion)
+      const hits = new Raycaster(eye, forward).intersectObject(inside)
+      assert.equal(hits.length > 0, pitch === 0.69)
+    }
+    actor.setFirstPerson(false)
+    assert.equal(inside.parent, null)
+  }
+  actor.dispose()
+})
+
+test('the surf wake responds to speed and disappears when jumping or rolling', () => {
+  const actor = createActor(profile)
+  actor.setFirstPerson(true)
+  function wakeLength(speed: number, y: number, roll: number) {
+    actor.update({ ...spawn, mode: 'surf', y, speed, roll }, 1.75, 1 / 60)
+    actor.root.updateMatrixWorld()
+    const board = actor.root.children.find(part => part instanceof SkinnedMesh && part.visible)
+    assert.ok(board instanceof SkinnedMesh)
+    board.computeBoundingBox()
+    assert.ok(board.boundingBox)
+    return -board.boundingBox.min.z
+  }
+  assert.ok(wakeLength(0, 0, 0) < 1.1)
+  assert.ok(wakeLength(13, 1.2, 0.17) > 2.7)
+  assert.ok(wakeLength(13, 2.4, 0) < 1.1)
+  assert.ok(wakeLength(13, 0.4, 0.85) < 1.1)
+  assert.ok(wakeLength(13, 0.5, 0) > 2.7)
+  actor.dispose()
 })
