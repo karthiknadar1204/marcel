@@ -13,7 +13,6 @@ import {
 import { inspectSource } from './framework';
 import { GitHubSource, installationSource, sourceError, type Revision } from './github-source';
 import { resolveRepository } from './github';
-import { hasGitHubAppKey } from './github-client';
 import { encryptVariables, projectImport, projectSettings } from './project-settings';
 import { projectSourceDirectory } from './source-files';
 
@@ -124,7 +123,7 @@ projectRoutes.get('/:id/archive', async c => {
   if ('error' in access) return c.json({ error: access.error }, access.status);
   try {
     const { repo, githubInstallationId, token } = access;
-    const source = githubInstallationId && hasGitHubAppKey()
+    const source = githubInstallationId && process.env.GITHUB_APP_PRIVATE_KEY_PATH
       ? await installationSource(repo.fullName, repo.id, githubInstallationId)
       : new GitHubSource(repo.fullName, token);
     const archive = await source.archive(project.source.sha);

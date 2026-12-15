@@ -1,6 +1,5 @@
 # deps
 node_modules/
-.env*
-!.env.example
-!.env.worker.example
+.env.local
+.env
 *.pem

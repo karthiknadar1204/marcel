@@ -2,7 +2,7 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { githubApp } from './auth';
 import { selectAccount } from './github';
-import { downloadArchive, GitHubError, githubRequest, hasGitHubAppKey, installationToken, repositoryData, sha } from './github-client';
+import { downloadArchive, GitHubError, githubRequest, installationToken, repositoryData, sha } from './github-client';
 
 export { sha };
 export const branchName = z.string().min(1).max(255).refine(name =>
@@ -99,7 +99,7 @@ export class GitHubSource {
 }
 
 export async function installationSource(fullName: string, repositoryId: number, installationId: number) {
-  if (!githubApp || !hasGitHubAppKey()) {
+  if (!githubApp || !process.env.GITHUB_APP_PRIVATE_KEY_PATH) {
     throw new HTTPException(503, { message: 'GitHub App signing is not configured.' });
   }
   return new GitHubSource(fullName, await installationToken(repositoryId, installationId));
