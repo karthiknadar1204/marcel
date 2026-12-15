@@ -2,10 +2,12 @@ import { Hono } from 'hono';
 import { auth } from './auth';
 import { githubRoutes } from './github';
 import { projectRoutes } from './projects';
+import { servePreview } from './preview';
 import { sourceRoutes } from './source-routes';
 
 const app = new Hono();
 
+app.use('*', servePreview);
 app.get('/', c => c.text('Hello Hono!'));
 app.route('/api/github/source', sourceRoutes);
 app.route('/api/github', githubRoutes);

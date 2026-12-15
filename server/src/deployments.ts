@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { db } from './config/db';
 import { buildJobs, deploymentEnvironment, deploymentEvents, deployments, projects, projectVariables } from './config/schema';
 import { sha } from './github-source';
+import { previewUrl } from './preview-host';
 
 export const deploymentRequest = z.strictObject({
   requestId: z.uuid(),
@@ -89,7 +90,8 @@ export async function getDeployment(userId: string, projectId: string, deploymen
     ...summary, projectName: projects.name, repository: deployments.repository, root: deployments.root,
     framework: deployments.framework, installCommand: deployments.installCommand,
     buildCommand: deployments.buildCommand, outputDirectory: deployments.outputDirectory,
-    buildStartedAt: buildJobs.buildStartedAt,
+    buildStartedAt: buildJobs.buildStartedAt, buildFinishedAt: buildJobs.buildFinishedAt,
+    previewHost: deployments.previewHost, finishedAt: deployments.finishedAt,
     outputBytes: sql<number | null>`(${buildJobs.artifact}->>'size')::integer`,
     sourcePrepared: sql<boolean>`coalesce(${buildJobs.status} = 'prepared', false)`, failureReason: deployments.failureReason,
   }).from(deployments).innerJoin(projects, eq(projects.id, deployments.projectId))
@@ -97,5 +99,6 @@ export async function getDeployment(userId: string, projectId: string, deploymen
     .where(and(eq(projects.userId, userId), eq(projects.id, projectId), eq(deployments.id, deploymentId)));
   if (!deployment) return;
   const buildLog = deployment.buildStartedAt ? await buildMessages(deploymentId) : '';
-  return { ...deployment, buildLog };
+  const { previewHost, ...details } = deployment;
+  return { ...details, buildLog, previewUrl: details.status === 'ready' && previewHost ? previewUrl(previewHost) : null };
 }

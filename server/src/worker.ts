@@ -6,6 +6,8 @@ import { loadBuildStack, type BuildStack } from './config/build-stack';
 import { executeBuild } from './fargate';
 import { withLease } from './lease';
 import { prepareBuild } from './prepare-build';
+import { claimPublication } from './publication-queue';
+import { publish } from './publish';
 import { projectSourceDirectory } from './source-files';
 
 const pollMs = 2000;
@@ -23,6 +25,10 @@ function reportError(error: unknown) {
 }
 
 async function processNext(stack: BuildStack | null, recover: boolean, signal: AbortSignal) {
+  if (stack) {
+    const pending = await claimPublication(null);
+    if (pending) return withLease(pending, signal, active => publish(pending, stack.Bucket, active));
+  }
   let build = stack && await claimExecution(null);
   if (!build) {
     const job = await claimBuildJob('queued') ?? (recover ? await claimBuildJob('expired') : null);
@@ -34,7 +40,11 @@ async function processNext(stack: BuildStack | null, recover: boolean, signal: A
     build = stack && await claimExecution(job.deploymentId);
   }
   if (!build || !stack) return 'prepared';
-  return withLease(build, signal, active => executeBuild(build, stack, active));
+  const outcome = await withLease(build, signal, active => executeBuild(build, stack, active));
+  if (outcome !== 'succeeded' || signal.aborted) return outcome;
+  const job = await claimPublication(build.deploymentId);
+  if (!job) return outcome;
+  return withLease(job, signal, active => publish(job, stack.Bucket, active));
 }
 
 async function run(once: boolean, signal: AbortSignal) {
