@@ -2,6 +2,7 @@ import { ConflictException, DescribeTasksCommand, ECSClient, RunTaskCommand, Sto
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { finishExecution, recordTask, type Execution } from '../repositories/build-execution';
+import { cacheTransfers } from './build-cache';
 import { archiveBuildInput } from './build-input';
 import { followLogs } from './build-logs';
 import { buildObjects, removeTransfers, stageBuild, stagedArtifact } from '../integrations/aws/build-storage';
@@ -9,27 +10,31 @@ import { awsConfig, type BuildStack } from '../integrations/aws/build-stack';
 import { projectSourceDirectory, removeCheckout } from '../services/source-files';
 
 export const ecs = new ECSClient(awsConfig);
-export const timeout = 15 * 60_000;
+export const taskTimeout = (job: Pick<Execution, 'settings'>) => ((job.settings?.minutes ?? 10) + 5) * 60_000;
 const errors: Record<number, string> = {
   10: 'The builder could not open the source archive.',
   11: 'Dependency installation failed. Check the lockfile and package manager.',
   12: 'The build command failed.',
   13: 'The output directory is missing, empty, too large, or contains unsupported files.',
   14: 'Could not upload the build output.',
-  15: 'The build exceeded the ten-minute limit.',
+  15: 'The build exceeded its configured time limit.',
+  16: 'A required CI check failed. Review the build logs.',
 };
 
 export async function launch(job: Execution, stack: BuildStack, signal: AbortSignal) {
   const directory = join(projectSourceDirectory(job.projectId), job.deploymentId);
   const archive = await archiveBuildInput(job, directory, process.env.PROJECT_ENCRYPTION_KEY!);
   const environment = await stageBuild(archive, buildObjects(stack.Bucket, job), signal);
+  environment.push({ name: 'MARCEL_BUILD_MINUTES', value: String(job.settings?.minutes ?? 10) });
+  environment.push(...await cacheTransfers(job, directory, stack.Bucket));
+  const large = job.settings?.machine === 'large';
   const command = new RunTaskCommand({
     cluster: stack.Cluster, taskDefinition: stack.TaskDefinition, launchType: 'FARGATE',
     clientToken: job.deploymentId + '-' + job.attempts, startedBy: job.deploymentId, count: 1,
     networkConfiguration: {
       awsvpcConfiguration: { subnets: [stack.Subnet], securityGroups: [stack.SecurityGroup], assignPublicIp: 'ENABLED' },
     },
-    overrides: { containerOverrides: [{ name: 'builder', environment }] },
+    overrides: { cpu: large ? '2048' : '1024', memory: large ? '4096' : '2048', containerOverrides: [{ name: 'builder', environment }] },
   });
   try {
     const result = await ecs.send(command, { abortSignal: signal });
@@ -50,7 +55,7 @@ async function monitor(job: Execution, stack: BuildStack, task: string, signal: 
 }
 
 async function waitForBuild(job: Execution, cluster: string, task: string, signal: AbortSignal) {
-  const deadline = job.buildStartedAt.getTime() + timeout;
+  const deadline = job.buildStartedAt.getTime() + taskTimeout(job);
   let previous;
   let failures = 0;
   while (true) {

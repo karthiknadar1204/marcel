@@ -1,5 +1,7 @@
 *
 !Dockerfile
+!cache.mjs
+!workspace.mjs
 !run.mjs
 !runtime.mjs
 !observe.mjs

@@ -52,6 +52,10 @@ async function execute(event: unknown, signal: AbortSignal) {
     return jobs.receiveLogs(taskPrefix + data.logStream.split('/')[2], stack.LogGroup, signal);
   }
   if (mode === 'publish') {
+    if (z.object({ monitor: z.literal(true) }).safeParse(event).success) {
+      const { monitorReleases } = await import('../services/rollback');
+      return monitorReleases();
+    }
     if (z.object({ recover: z.literal(true) }).safeParse(event).success) return jobs.recoverBuilds(stack, signal);
     return jobs.finishTask(stop.parse(event).task, stack, signal);
   }

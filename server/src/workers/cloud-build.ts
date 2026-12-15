@@ -10,7 +10,7 @@ import { interruptedBuilds, reserveBuild, taskBuild, unreportedBuilds, waitingBu
 import { claimPublication } from '../repositories/publication-queue';
 import { prepareSource, projectSourceDirectory, removeCheckout } from '../services/source-files';
 import { syncLogs } from './build-logs';
-import { buildFailure, ecs, launch, timeout } from './execute-build';
+import { buildFailure, ecs, launch, taskTimeout } from './execute-build';
 import { withLease } from './lease';
 import { download, prepareBuild } from './prepare-build';
 import { publish } from './publish';
@@ -41,7 +41,7 @@ async function runTask(job: Execution, stack: BuildStack, prepared: boolean, sig
     }
     const task = await launch(job, stack, signal);
     if (!task) return finishExecution(job, { error: 'Fargate could not place a build task.' });
-    const deadline = new Date(job.buildStartedAt.getTime() + timeout);
+    const deadline = new Date(job.buildStartedAt.getTime() + taskTimeout(job));
     if (!await recordTask(job, task, deadline)) {
       await ecs.send(new StopTaskCommand({ cluster: stack.Cluster, task, reason: 'Deployment no longer active' }));
     }
@@ -62,7 +62,7 @@ export async function startBuild(id: string, stack: BuildStack, signal: AbortSig
   }
   const job = await claimExecution(id, true);
   if (!job) return notifyGitHub(id);
-  if (Date.now() >= job.buildStartedAt.getTime() + timeout) {
+  if (Date.now() >= job.buildStartedAt.getTime() + taskTimeout(job)) {
     await finishExecution(job, { error: 'The build task could not start before the deadline.' });
     return complete(id);
   }
@@ -99,7 +99,7 @@ export async function finishTask(task: string, stack: BuildStack, signal: AbortS
   const { tasks } = await ecs.send(new DescribeTasksCommand({ cluster, tasks: [task] }));
   const current = tasks?.[0];
   if (current && (current.startedBy !== id || current.taskArn !== task)) throw new Error('Task mismatch');
-  const expired = Date.now() >= job.startedAt.getTime() + timeout;
+  const expired = Date.now() >= job.startedAt.getTime() + taskTimeout(job);
   if (!expired && current?.lastStatus !== 'STOPPED') return;
   if (current && current.lastStatus !== 'STOPPED') {
     await ecs.send(new StopTaskCommand({ cluster, task, reason: 'Marcel build deadline reached' }));

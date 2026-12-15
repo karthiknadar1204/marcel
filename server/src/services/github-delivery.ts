@@ -9,6 +9,7 @@ import { enqueueBuild, findRequest } from '../repositories/deployment';
 import { lockRoute, scheduleProduction } from '../repositories/production';
 import { lockProject } from '../repositories/project';
 import { branchName, sha } from '../validators/source';
+import { unchanged } from './changed-paths';
 import { inspectSource } from './framework';
 import { installationSource } from './github-source';
 
@@ -51,12 +52,14 @@ async function applyDelivery(event: Delivery, project: Project) {
     if (current.githubInstallationId !== githubInstallationId || current.repositoryId !== repositoryId ||
         current.root !== root || current.branch !== project.branch || await findRequest(tx, projectId, requestId)) return;
     if (await source.head(branch) !== event.sha) return;
-    const [last] = await tx.select({ sha: deployments.commitSha, pr: branchRoutes.pullRequest })
+    const [last] = await tx.select({ sha: deployments.commitSha, status: deployments.status, pr: branchRoutes.pullRequest })
       .from(branchRoutes).innerJoin(deployments, eq(deployments.id, branchRoutes.deploymentId)).where(where);
     if (last?.sha === event.sha) {
       if (pullRequest) await tx.update(branchRoutes).set({ pullRequest }).where(where);
       return;
     }
+    if (current.buildSettings?.skipUnchanged && last?.status === 'ready' && !pullRequest &&
+        await unchanged(source, root, last.sha, event.sha)) return;
     const deployment = await enqueueBuild(tx, {
       projectId, repositoryId, repository, githubInstallationId, requestId, root, branch,
       environment: production ? 'production' : 'preview', trigger: action,

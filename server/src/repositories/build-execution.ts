@@ -13,6 +13,7 @@ export function claimExecution(id: string | null, launchOnly?: boolean) {
     const [job] = await tx.select({
       deploymentId: deployments.id, projectId: deployments.projectId,
       repositoryId: deployments.repositoryId, githubInstallationId: deployments.githubInstallationId, commitSha: deployments.commitSha,
+      environment: deployments.environment, branch: deployments.branch, settings: deployments.buildSettings,
       root: deployments.root, installCommand: deployments.installCommand, buildCommand: deployments.buildCommand,
       outputDirectory: deployments.outputDirectory, attempts: buildJobs.attempts, variables: buildJobs.variables,
       taskArn: buildJobs.taskArn, buildStartedAt: buildJobs.buildStartedAt,

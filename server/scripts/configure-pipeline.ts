@@ -38,6 +38,17 @@ async function packageWorker() {
   }, { level: 6, mtime: new Date(2020, 0, 1) });
 }
 
+async function syncSecrets() {
+  const ssm = new SSMClient(awsConfig);
+  const secrets = {
+    DATABASE_URL: required('DATABASE_URL'), PROJECT_ENCRYPTION_KEY: required('PROJECT_ENCRYPTION_KEY'),
+    GITHUB_APP_PRIVATE_KEY: await readFile(required('GITHUB_APP_PRIVATE_KEY_PATH'), 'utf8'),
+  };
+  for (const [key, Value] of Object.entries(secrets)) {
+    await ssm.send(new PutParameterCommand({ Name: '/' + stack + '/' + key, Value, Type: 'SecureString', Overwrite: true }));
+  }
+}
+
 async function configure() {
   const hosting = required('MARCEL_HOSTING_STACK');
   const githubClient = required('GITHUB_CLIENT_ID');
@@ -60,14 +71,7 @@ async function configure() {
   await client.send(new ValidateTemplateCommand({ TemplateBody }));
   console.info('Validated pipeline', codeKey, Body.length);
   if (process.argv.includes('--check')) return;
-  const ssm = new SSMClient(awsConfig);
-  const secrets = {
-    DATABASE_URL: required('DATABASE_URL'), PROJECT_ENCRYPTION_KEY: required('PROJECT_ENCRYPTION_KEY'),
-    GITHUB_APP_PRIVATE_KEY: await readFile(required('GITHUB_APP_PRIVATE_KEY_PATH'), 'utf8'),
-  };
-  for (const [key, Value] of Object.entries(secrets)) {
-    await ssm.send(new PutParameterCommand({ Name: '/' + stack + '/' + key, Value, Type: 'SecureString', Overwrite: true }));
-  }
+  if (!process.argv.includes('--keep-secrets')) await syncSecrets();
   await storage.send(new PutObjectCommand({ Bucket: build.Bucket, Key: codeKey, Body, ChecksumAlgorithm: 'SHA256' }));
   const input = { StackName: stack, TemplateBody, Capabilities: ['CAPABILITY_IAM' as const] };
   const wait = { client, minDelay: 4, maxDelay: 12, maxWaitTime: 600 };

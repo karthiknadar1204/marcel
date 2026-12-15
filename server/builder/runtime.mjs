@@ -12,7 +12,8 @@ Object.assign(process.env, JSON.parse(process.env.MARCEL_ENV), {
   HOSTNAME: host, PORT: String(port), NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1',
 });
 delete process.env.MARCEL_ENV;
-await import('./server.js');
+import entry from './marcel-entry.json' with { type: 'json' };
+await import('./' + entry.split('/').map(encodeURIComponent).join('/'));
 
 async function waitForServer() {
   for (let attempt = 0; attempt < 100; attempt++) {

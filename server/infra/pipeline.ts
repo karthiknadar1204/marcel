@@ -67,7 +67,7 @@ export function pipeline(input: Pipeline) {
   ]);
   worker('Start', 180, 2048, [
     params('GITHUB_APP_PRIVATE_KEY', 'PROJECT_ENCRYPTION_KEY'), receive(arn('Deployments')),
-    allow(bucket + '/inputs/*', 's3:GetObject', 's3:PutObject'), passRole(execution, 'ecs-tasks'),
+    allow([bucket + '/inputs/*', bucket + '/outputs/cache/*'], 's3:GetObject', 's3:PutObject'), passRole(execution, 'ecs-tasks'),
     { ...allow(build.TaskDefinition, 'ecs:RunTask'), Condition: { ArnEquals: { 'ecs:cluster': cluster } } },
     allow(tasks + '*', 'ecs:StopTask'),
   ]);
@@ -115,6 +115,7 @@ export function pipeline(input: Pipeline) {
     source: ['aws.ecs'], 'detail-type': ['ECS Task State Change'],
     detail: { clusterArn: [cluster], lastStatus: ['STOPPED'] },
   } }, { InputTransformer: { InputPathsMap: { task: '$.detail.taskArn' }, InputTemplate: '{"task":<task>}' } });
+  rule('ReleaseMonitor', { ScheduleExpression: 'rate(1 minute)' }, { Input: '{"monitor":true}' });
   rule('Recovery', { ScheduleExpression: 'rate(10 minutes)' }, { Input: '{"recover":true}' });
   return { Resources: resources, Outputs: { QueueUrl: { Value: ref('Deployments') }, Failed: { Value: ref('Failures') } } };
 }

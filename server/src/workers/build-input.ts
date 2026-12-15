@@ -5,7 +5,7 @@ import { pipeline } from 'node:stream/promises';
 import { join } from 'node:path';
 import type { Execution } from '../repositories/build-execution';
 
-type BuildInput = Pick<Execution, 'attempts' | 'variables' | 'root' | 'installCommand' | 'buildCommand' | 'outputDirectory'>;
+type BuildInput = Pick<Execution, 'attempts' | 'variables' | 'root' | 'installCommand' | 'buildCommand' | 'outputDirectory'> & Partial<Pick<Execution, 'settings'>>;
 
 export async function decryptVariables(rows: BuildInput['variables'], encryptionKey: string) {
   const variables: Record<string, string> = Object.create(null);
@@ -19,7 +19,7 @@ export async function archiveBuildInput(job: BuildInput, directory: string, encr
   const attempt = String(job.attempts);
   const variables = await decryptVariables(job.variables, encryptionKey);
   const { root, installCommand, buildCommand, outputDirectory } = job;
-  const content = JSON.stringify({ root, installCommand, buildCommand, outputDirectory, variables, attempt: job.attempts });
+  const content = JSON.stringify({ root, installCommand, buildCommand, outputDirectory, settings: job.settings, variables, attempt: job.attempts });
   const archive = packTar([
     { type: 'directory', source: join(directory, attempt), target: attempt },
     { type: 'content', content, target: 'build.json', mode: 0o600 },

@@ -19,5 +19,16 @@ export const buildSettings = z.strictObject({
   }).nullable().default(null),
 });
 
+export const settingsRequest = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('save'), settings: buildSettings, updatedAt: z.iso.datetime() }),
+  z.strictObject({ action: z.literal('clear') }),
+]);
+export const redeployRequest = z.strictObject({
+  requestId: z.uuid(), deploymentId: z.uuid(), environment: z.enum(['production', 'preview']),
+  restoreCache: z.boolean(), stageOnly: z.boolean(),
+}).refine(input => !input.stageOnly || input.environment === 'production');
+
+export type RedeployRequest = z.infer<typeof redeployRequest>;
+export type SettingsRequest = z.infer<typeof settingsRequest>;
 export type BuildSettings = z.infer<typeof buildSettings>;
 export type BuildSnapshot = BuildSettings & { cacheId: string; restoreCache: boolean };

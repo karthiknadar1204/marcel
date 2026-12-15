@@ -14,9 +14,14 @@ type Manifest = z.infer<typeof manifest>;
 
 const presets = [
   ['Next.js', 'next', 'next.config', '.next'],
-  ['Nuxt', 'nuxt', 'nuxt.config', '.output'],
+  ['Nuxt', 'nuxt', 'nuxt.config', '.output/public'],
+  ['VitePress', 'vitepress', null, '.vitepress/dist'],
+  ['Docusaurus', '@docusaurus/core', null, 'build'],
+  ['Eleventy', '@11ty/eleventy', null, '_site'],
+  ['Parcel', 'parcel', null, 'dist'],
+  ['Solid', 'vite-plugin-solid', null, 'dist'],
   ['Astro', 'astro', 'astro.config', 'dist'],
-  ['SvelteKit', '@sveltejs/kit', 'svelte.config', null],
+  ['SvelteKit', '@sveltejs/kit', 'svelte.config', 'build'],
   ['Remix', '@remix-run/dev', 'remix.config', 'build'],
   ['Angular', '@angular/core', 'angular', 'dist'],
   ['Gatsby', 'gatsby', 'gatsby-config', 'public'],

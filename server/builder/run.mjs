@@ -1,10 +1,14 @@
+import { cacheEnv, restoreCache, saveCache } from './cache.mjs';
+import { installRoot, stages } from './workspace.mjs';
 import { spawn } from 'node:child_process';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { copyFile, cp, lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
-const deadline = AbortSignal.timeout(10 * 60_000);
+const minutes = Number(process.env.MARCEL_BUILD_MINUTES ?? 10);
+if (!Number.isInteger(minutes) || minutes < 1 || minutes > 30) process.exit(10);
+const deadline = AbortSignal.timeout(minutes * 60_000);
 const workspace = '/work';
 const outputLimit = 256 * 1024 * 1024;
 const env = { PATH: '/usr/local/bin:/usr/bin:/bin', HOME: workspace, TMPDIR: '/work/tmp', CI: '1', NEXT_TELEMETRY_DISABLED: '1' };
@@ -78,13 +82,16 @@ async function collect(root, standalone) {
 
 async function packageNext(cwd, next) {
   const root = await directory(next, 'standalone');
-  await directory(root, '.next');
-  if (!(await lstat(join(root, 'server.js'))).isFile()) throw new Error();
-  await cp(await directory(next, 'static'), join(root, '.next/static'), { recursive: true });
+  const entry = (await readdir(root)).includes('server.js') ? '.' : cwd.split('/').slice(3).join('/');
+  const app = await directory(root, entry);
+  await directory(app, '.next');
+  if (!(await lstat(join(app, 'server.js'))).isFile()) throw new Error();
+  await cp(await directory(next, 'static'), join(app, '.next/static'), { recursive: true });
   if ((await readdir(cwd)).includes('public')) {
-    await cp(await directory(cwd, 'public'), join(root, 'public'), { recursive: true });
+    await cp(await directory(cwd, 'public'), join(app, 'public'), { recursive: true });
   }
   await copyFile('/opt/marcel/runtime.mjs', join(root, 'marcel.mjs'));
+  await writeFile(join(root, 'marcel-entry.json'), JSON.stringify(join(entry, 'server.js')), { flag: 'wx' });
   for (const name of ['observe.mjs', 'tracing.cjs']) await copyFile('/opt/marcel/' + name, join(root, name));
   const files = await collect(root, true);
   await writeFile('files', files.map(file => './' + file).join('\n') + '\n', { flag: 'wx' });
@@ -101,6 +108,10 @@ async function packageStatic(root) {
 
 async function build() {
   await mkdir('/work/tmp');
+  const restore = process.env.MARCEL_CACHE_RESTORE;
+  const save = process.env.MARCEL_CACHE_SAVE;
+  delete process.env.MARCEL_CACHE_SAVE;
+  delete process.env.MARCEL_CACHE_RESTORE;
   const input = process.env.MARCEL_INPUT;
   const output = process.env.MARCEL_OUTPUT;
   delete process.env.MARCEL_INPUT;
@@ -114,18 +125,24 @@ async function build() {
   const settings = JSON.parse(await readFile('build.json', 'utf8'));
   await rm('input.tgz');
   await rm('build.json');
-  const { attempt, root, installCommand, buildCommand, outputDirectory, variables } = settings;
+  const { attempt, root, outputDirectory, variables } = settings;
   if (!Number.isSafeInteger(attempt) || attempt < 1) throw new Error();
-  const cwd = await directory(join(workspace, String(attempt)), root);
+  const base = join(workspace, String(attempt));
+  const cwd = await directory(base, root);
+  if (settings.settings?.node === '24') env.PATH = '/opt/node24/bin:' + env.PATH;
+  Object.assign(env, cacheEnv);
   const next = outputDirectory === '.next';
   if (next) env.NEXT_PRIVATE_STANDALONE = 'true';
   if (Object.keys(variables).length) logBytes = 0;
-  for (const [stage, command] of [['install', installCommand], ['build', buildCommand]]) {
-    if (!command) continue;
+  const framework = next ? join(cwd, '.next') : null;
+  const archiveCommand = (args, dir) => run(args, dir, env);
+  await restoreCache(restore, framework, archiveCommand, deadline);
+  for (const [stage, command] of stages(settings)) {
     phase = stage;
-    if (!/^(npm|bun|pnpm|yarn) (install|run build)$|^npm ci$/.test(command)) throw new Error();
-    console.log('Starting ' + stage);
-    await run(command.split(' '), cwd, { ...variables, ...env });
+    if (!/^(?:npm ci|(?:npm|bun|pnpm|yarn) (?:install|run [a-zA-Z0-9:_-]+))(?: --[a-zA-Z0-9-]+(?:=[\w.-]+)?)*$/.test(command)) throw new Error();
+    console.log('Starting ' + stage + ' · ' + command.split(' --')[0]);
+    await run(command.split(' '), stage === 'install' ? await installRoot(base, cwd) : cwd, { ...variables, ...env });
+    if (stage === 'check') console.log('Passed ' + command);
   }
   phase = 'output';
   if (!outputDirectory) throw new Error();
@@ -142,11 +159,12 @@ async function build() {
     });
     if (!response.ok) throw new Error();
   }
+  await saveCache(save, framework, archiveCommand, deadline);
   console.log('Packaged ' + files.length + ' files (' + size + ' bytes)');
 }
 
-const codes = { source: 10, install: 11, build: 12, output: 13, upload: 14 };
-const timer = setTimeout(() => process.exit(15), 605_000);
+const codes = { source: 10, install: 11, build: 12, output: 13, upload: 14, check: 16 };
+const timer = setTimeout(() => process.exit(15), minutes * 60_000 + 5000);
 try {
   await build();
   clearTimeout(timer);

@@ -22,7 +22,7 @@ function ignoreConflict(error: unknown) {
   if (!(error instanceof ResourceConflictException)) throw error;
 }
 
-type Package = { bucket: string; key: string; sha256: string; variables: Record<string, string> };
+type Package = { node?: '22' | '24'; bucket: string; key: string; sha256: string; variables: Record<string, string> };
 
 export async function publishRuntime(projectId: string, deploymentId: string, pkg: Package, signal: AbortSignal) {
   const { SiteRole: Role, RuntimeLogs } = await stackOutputs(process.env.MARCEL_HOSTING_STACK!);
@@ -34,7 +34,7 @@ export async function publishRuntime(projectId: string, deploymentId: string, pk
   }
   const Code = { S3Bucket: pkg.bucket, S3Key: pkg.key };
   const current = await lambda.send(new GetFunctionConfigurationCommand({ FunctionName }), options).catch(ignoreMissing);
-  const config = { FunctionName, Role, Runtime: 'nodejs22.x' as const, Handler: 'marcel.handler',
+  const config = { FunctionName, Role, Runtime: pkg.node === '24' ? 'nodejs24.x' as const : 'nodejs22.x' as const, Handler: 'marcel.handler',
     MemorySize: 1024, Timeout: 30, Environment, LoggingConfig: { LogGroup: RuntimeLogs } };
   if (!current) {
     const result = await lambda.send(new CreateFunctionCommand({
@@ -57,6 +57,11 @@ export async function publishRuntime(projectId: string, deploymentId: string, pk
   await waitUntilFunctionUpdated({ ...wait, ...options }, { FunctionName });
   if (!result.Version || result.CodeSha256 !== pkg.sha256) throw new PublicationError('Runtime verification failed.');
   return result.Version;
+}
+
+export async function productionOrigin(projectId: string) {
+  const result = await lambda.send(new GetFunctionUrlConfigCommand({ FunctionName: site(projectId), Qualifier: 'production' }));
+  return new URL(result.FunctionUrl!).hostname;
 }
 
 export async function routeVersion(projectId: string, Name: string, FunctionVersion: string) {

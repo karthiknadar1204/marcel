@@ -1,3 +1,4 @@
+import { configureBuild, rebuild } from '../controllers/build.controller';
 import { cdnMetrics, runtime, runtimeDetails, runtimeEvents } from '../controllers/runtime.controller';
 import { Hono } from 'hono';
 import { deploymentStream } from '../controllers/deployment-stream.controller';
@@ -21,6 +22,8 @@ projectRoutes.get('/:id/runtime/cdn', cdnMetrics);
 projectRoutes.get('/:id/runtime/:request', runtimeDetails);
 projectRoutes.get('/:id/domains', projectDomains);
 projectRoutes.get('/:id/history', history);
+projectRoutes.post('/:id/build-settings', configureBuild);
+projectRoutes.post('/:id/redeploy', rebuild);
 projectRoutes.post('/:id/production', updateProduction);
 projectRoutes.post('/:id/deployments', createDeployment);
 projectRoutes.post('/:id/deployments/:deploymentId/cancel', cancelDeployment);

@@ -40,7 +40,7 @@ export function prepareDomain(projectId: string, deploymentId: string, version: 
   });
 }
 
-export async function switchProduction(tx: Transaction, route: Route, action: Action, deploymentId: string, actorId: string) {
+export async function switchProduction(tx: Transaction, route: Route, action: Action, deploymentId: string, actorId: string | null, reason?: string) {
   const { projectId, currentId: previousId } = route;
   const autoAssign = action === 'rollback' ? false : action === 'resume' ? true : route.autoAssign;
   const revision = route.revision + 1;
@@ -54,7 +54,7 @@ export async function switchProduction(tx: Transaction, route: Route, action: Ac
   await tx.update(productionRoutes).set({
     host, currentId: deploymentId, pendingId: action === 'resume' ? route.pendingId : null, autoAssign, revision,
   }).where(eq(productionRoutes.projectId, projectId));
-  await tx.insert(productionReleases).values({ projectId, revision, action, actorId, previousId, deploymentId, autoAssign });
+  await tx.insert(productionReleases).values({ projectId, revision, action, actorId, reason, previousId, deploymentId, autoAssign });
 }
 
 export async function assignPublished(tx: Transaction, projectId: string, deploymentId: string, promoted: boolean) {
@@ -90,7 +90,8 @@ export async function branchDomains(projectId: string) {
 export function releaseHistory(projectId: string, offset: number, limit: number) {
   return db.select({
     revision: productionReleases.revision, action: productionReleases.action,
-    actor: sql<string>`coalesce(${user.name}, 'Former member')`,
+    reason: productionReleases.reason,
+    actor: sql<string>`case when ${productionReleases.reason} is not null then 'Automatic rollback' else coalesce(${user.name}, 'Former member') end`,
     previousId: productionReleases.previousId, deploymentId: productionReleases.deploymentId,
     createdAt: productionReleases.createdAt, autoAssign: productionReleases.autoAssign,
     commitSha: deployments.commitSha, commitMessage: deployments.commitMessage,

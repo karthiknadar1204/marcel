@@ -45,7 +45,7 @@ export function interruptedBuilds() {
 export async function taskBuild(taskArn: string) {
   const [row] = await db.select({
     deploymentId: buildJobs.deploymentId, attempts: buildJobs.attempts, leaseToken: buildJobs.leaseToken,
-    startedAt: buildJobs.buildStartedAt, outputDirectory: deployments.outputDirectory, status: deployments.status,
+    settings: deployments.buildSettings, startedAt: buildJobs.buildStartedAt, outputDirectory: deployments.outputDirectory, status: deployments.status,
   }).from(buildJobs).innerJoin(deployments, eq(deployments.id, buildJobs.deploymentId))
     .where(eq(buildJobs.taskArn, taskArn));
   return row;

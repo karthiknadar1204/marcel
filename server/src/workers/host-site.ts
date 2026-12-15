@@ -49,7 +49,7 @@ export async function hostSite(job: Publication, bucket: string, artifact: { key
   checksum: string | null, signal: AbortSignal) {
   const { projectId, deploymentId } = job;
   const variables = await decryptVariables(job.variables, process.env.PROJECT_ENCRYPTION_KEY!);
-  const version = await publishRuntime(projectId, deploymentId, { ...artifact, bucket, variables }, signal);
+  const version = await publishRuntime(projectId, deploymentId, { ...artifact, bucket, variables, node: job.settings?.node }, signal);
   await registerRuntime(job, version);
   const alias = 'deploy-' + deploymentId;
   const host = await routeVersion(projectId, alias, version);

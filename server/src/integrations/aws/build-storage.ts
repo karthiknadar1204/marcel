@@ -17,7 +17,7 @@ type Objects = ReturnType<typeof buildObjects>;
 export async function stageBuild(body: Uint8Array, objects: Objects, signal: AbortSignal) {
   await storage.send(new PutObjectCommand({ ...objects.input, Body: body, ChecksumAlgorithm: 'SHA256' }), { abortSignal: signal });
   const input = await getSignedUrl(storage, new GetObjectCommand(objects.input), { expiresIn: 600 });
-  const output = await getSignedUrl(storage, new PutObjectCommand({ ...objects.upload, IfNoneMatch: '*' }), { expiresIn: 1200 });
+  const output = await getSignedUrl(storage, new PutObjectCommand({ ...objects.upload, IfNoneMatch: '*' }), { expiresIn: 2400 });
   return [{ name: 'MARCEL_INPUT', value: input }, { name: 'MARCEL_OUTPUT', value: output }];
 }
 

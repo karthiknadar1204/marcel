@@ -12,7 +12,7 @@ export function claimPublication(id: string | null) {
     const [job] = await tx.select({
       deploymentId: deployments.id, host: deployments.previewHost, project: projects.name,
       projectId: projects.id, variables: buildJobs.variables,
-      artifact: buildJobs.artifact, attempts: buildJobs.attempts, outputDirectory: deployments.outputDirectory,
+      settings: deployments.buildSettings, artifact: buildJobs.artifact, attempts: buildJobs.attempts, outputDirectory: deployments.outputDirectory,
     }).from(deployments)
       .innerJoin(buildJobs, eq(deployments.id, buildJobs.deploymentId))
       .innerJoin(projects, eq(deployments.projectId, projects.id))
@@ -31,7 +31,7 @@ export function claimPublication(id: string | null) {
     await tx.update(buildJobs).set({
       status: 'running', leaseToken, leaseExpiresAt: leaseExpiry, updatedAt: sql`now()`,
     }).where(eq(buildJobs.deploymentId, deploymentId));
-    return { deploymentId, projectId: job.projectId, variables: job.variables, host, leaseToken, artifact, attempts, outputDirectory };
+    return { deploymentId, settings: job.settings, projectId: job.projectId, variables: job.variables, host, leaseToken, artifact, attempts, outputDirectory };
   });
 }
 
