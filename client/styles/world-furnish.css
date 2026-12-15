@@ -1,0 +1,214 @@
+.mw-furnish {
+  --pad: 16px;
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  right: var(--gutter);
+  translate: 0 -50%;
+  width: min(352px, 46vw);
+  max-height: calc(100dvh - 2 * var(--gutter));
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--pad);
+  display: grid;
+  gap: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 22px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 4px 14px #13253124, 0 18px 55px #13253126;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.mw-furnish header,
+.mw-furnish footer,
+.mw-furnish-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.mw-furnish header { justify-content: space-between; }
+.mw-furnish header div { min-width: 0; }
+.mw-furnish h2 {
+  letter-spacing: -.035em;
+  font-size: 17px;
+  font-weight: 650;
+}
+.mw-furnish p {
+  margin: 0;
+  font-size: 12px;
+  color: #59686f;
+}
+.mw-furnish header p {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mw-furnish p[role=alert] { color: #aa3636; }
+.mw-furnish .mw-icon {
+  flex-shrink: 0;
+  background: #f0f4f4;
+  width: 36px;
+  min-height: 36px;
+}
+.mw-furnish-content {
+  display: grid;
+  gap: 12px;
+}
+.mw-floor-frame {
+  background: #d8aa78;
+  padding: 5px;
+  border-radius: 10px;
+  box-shadow: inset 0 -2px 0 #ae855d;
+}
+.mw-floor {
+  position: relative;
+  aspect-ratio: 12/10;
+  width: 100%;
+  touch-action: none;
+  background:
+    linear-gradient(to right, #bc906638 1px, transparent 1px),
+    linear-gradient(to bottom, #bc906638 1px, transparent 1px),
+    #fff2d9;
+  background-size: calc(100% / 12) 10%;
+  border-radius: 5px;
+  box-shadow: inset 1px 3px 5px #70441a1a;
+  cursor: crosshair;
+}
+.mw-floor:focus-visible { outline: 2px solid #285857; outline-offset: 4px; }
+.mw-entry {
+  position: absolute;
+  left: 43.75%;
+  width: 12.5%;
+  bottom: -5px;
+  height: calc(50% + 5px);
+  border-radius: 5px 5px 0 0;
+  background: linear-gradient(#e1ebe600, #c5e5d2bd 96%, white 96%);
+  border-bottom: 5px solid white;
+}
+.mw-entry::after {
+  content: "";
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  translate: -50% 0;
+  width: 10px;
+  height: 10px;
+  rotate: 45deg;
+  border-top: 2px solid #35786a;
+  border-left: 2px solid #35786a;
+}
+.mw-floor button {
+  position: absolute;
+  border-radius: 4px;
+  cursor: grab;
+  display: block;
+  z-index: 1;
+  touch-action: none;
+  filter: drop-shadow(1px 2px 0 #5a361d27);
+}
+.mw-floor button[data-kind="rug"] { z-index: 0; filter: none; }
+.mw-floor button:hover { outline: 2px solid #157a7085; }
+.mw-floor button[aria-pressed=true] {
+  outline: 2px solid #13776d;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px white;
+}
+.mw-floor button[aria-pressed=true]:not([data-kind="rug"]) { z-index: 2; }
+.mw-floor button svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.mw-furniture-shop {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.mw-furniture-shop button {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  padding: 7px 4px;
+  font-size: 11.5px;
+  font-weight: 530;
+  border-radius: 10px;
+  background: #f3f6f6;
+}
+.mw-furniture-shop svg { width: 38px; height: 22px; }
+.mw-furniture-shop button:hover:not(:disabled),
+.mw-furnish-tools button:hover:not(:disabled) {
+  background: #e0efec;
+  color: #125f57;
+}
+.mw-furnish-tools {
+  gap: 3px;
+  justify-content: space-between;
+  border-block: 1px solid var(--line);
+  padding: 5px 0;
+}
+.mw-furnish-tools strong {
+  text-align: center;
+  flex: 1;
+  font-weight: 620;
+}
+.mw-furnish-tools button {
+  min-width: 33px;
+  min-height: 33px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 9px;
+  font-weight: 540;
+}
+.mw-furnish-tools button:nth-last-child(2) { padding: 0 9px; background: #f0f4f4; }
+.mw-furnish-tools button:last-child { color: #ab3744; }
+.mw-furnish footer .mw-icon { margin-right: auto; }
+.mw-furnish footer .mw-primary,
+.mw-furnish footer .mw-secondary { min-height: 39px; }
+@media (max-width: 680px) {
+  .mw-furnish {
+    --pad: 12px;
+    gap: 8px;
+    top: auto;
+    left: 50%;
+    right: auto;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    translate: -50% 0;
+    width: min(440px, calc(100vw - 16px));
+    max-height: 56dvh;
+    border-radius: 18px;
+  }
+  .mw-furnish-content {
+    grid-template-columns: minmax(0, 1fr) 104px;
+    align-items: center;
+    gap: 8px;
+  }
+  .mw-furniture-shop {
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .mw-furniture-shop button { gap: 2px; padding: 4px 2px; font-size: 10.5px; }
+  .mw-furniture-shop svg { height: 17px; width: 29px; }
+  .mw-furnish h2 { font-size: 16px; }
+  .mw-furnish-tools { padding: 3px 0; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .mw-furnish {
+    --pad: 10px;
+    gap: 7px;
+    right: 10px;
+    left: auto;
+    top: 50%;
+    bottom: auto;
+    translate: 0 -50%;
+    width: min(348px, 48vw);
+    max-height: calc(100dvh - 12px);
+  }
+  .mw-furnish-content { grid-template-columns: 1fr 106px; gap: 7px; align-items: center; }
+  .mw-furniture-shop { grid-template-columns: 1fr 1fr; gap: 3px; }
+  .mw-furniture-shop button { gap: 2px; padding: 3px 1px; font-size: 10px; }
+  .mw-furniture-shop svg { height: 15px; width: 27px; }
+}
