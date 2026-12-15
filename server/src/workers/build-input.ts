@@ -6,14 +6,19 @@ import type { Execution } from '../repositories/build-execution';
 
 type BuildInput = Pick<Execution, 'attempts' | 'variables' | 'root' | 'installCommand' | 'buildCommand' | 'outputDirectory'>;
 
+export async function decryptVariables(rows: BuildInput['variables'], encryptionKey: string) {
+  const variables: Record<string, string> = Object.create(null);
+  for (const { key, encryptedValue } of rows) {
+    variables[key] = await symmetricDecrypt({ key: encryptionKey, data: encryptedValue });
+  }
+  return variables;
+}
+
 export async function archiveBuildInput(job: BuildInput, directory: string, encryptionKey: string) {
   const attempt = String(job.attempts);
   const temp = await mkdtemp(join(tmpdir(), 'marcel-input-'));
   try {
-    const variables: Record<string, string> = Object.create(null);
-    for (const { key, encryptedValue } of job.variables) {
-      variables[key] = await symmetricDecrypt({ key: encryptionKey, data: encryptedValue });
-    }
+    const variables = await decryptVariables(job.variables, encryptionKey);
     const { root, installCommand, buildCommand, outputDirectory } = job;
     await writeFile(join(temp, 'build.json'), JSON.stringify({
       root, installCommand, buildCommand, outputDirectory, variables, attempt: job.attempts,

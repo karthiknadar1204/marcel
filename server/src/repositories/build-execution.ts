@@ -58,7 +58,8 @@ export function finishExecution(lease: BuildLease, result: { artifact: BuildArti
     if (!deployment) return false;
     const [updated] = await tx.update(buildJobs).set({
       status: success ? 'succeeded' : 'failed', artifact: success ? result.artifact : null,
-      leaseToken: null, leaseExpiresAt: null, lastError: reason, variables: [], buildFinishedAt: sql`now()`, updatedAt: sql`now()`,
+      leaseToken: null, leaseExpiresAt: null, lastError: reason, variables: success && result.artifact.key.endsWith('.zip') ? undefined : [],
+      buildFinishedAt: sql`now()`, updatedAt: sql`now()`,
     }).where(ownsJob(lease)).returning({ id: buildJobs.deploymentId });
     if (!updated) return false;
     await tx.update(deployments).set({ status, failureReason: reason, finishedAt: success ? null : sql`now()` })

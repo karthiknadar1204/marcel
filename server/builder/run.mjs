@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
@@ -49,7 +49,7 @@ async function directory(base, selected) {
   return path;
 }
 
-async function collect(root) {
+async function collect(root, standalone) {
   const files = [];
   const pending = ['.'];
   let size = 0;
@@ -59,7 +59,7 @@ async function collect(root) {
     for (const item of await readdir(join(root, folder), { withFileTypes: true })) {
       if (++entries > 25000) throw new Error();
       const name = join(folder, item.name);
-      if (['.git', '.npmrc', '.yarnrc', 'node_modules'].includes(item.name) ||
+      if (['.git', '.npmrc', '.yarnrc'].includes(item.name) || (!standalone && item.name === 'node_modules') ||
           /^\.env($|\.)/.test(item.name) || name === 'cache' && root.endsWith('/.next')) continue;
       if (/[\\:\x00-\x1f]/.test(item.name)) throw new Error();
       if (item.isDirectory()) {
@@ -68,11 +68,33 @@ async function collect(root) {
       }
       const file = await lstat(join(root, name));
       size += file.size;
-      if (!file.isFile() || file.nlink !== 1 || size > outputLimit) throw new Error();
+      if (!file.isFile() || (!standalone && file.nlink !== 1) || size > outputLimit) throw new Error();
       files.push(name);
     }
   }
   if (!files.length) throw new Error();
+  return files;
+}
+
+async function packageNext(cwd, next) {
+  const root = await directory(next, 'standalone');
+  await directory(root, '.next');
+  if (!(await lstat(join(root, 'server.js'))).isFile()) throw new Error();
+  await cp(await directory(next, 'static'), join(root, '.next/static'), { recursive: true });
+  if ((await readdir(cwd)).includes('public')) {
+    await cp(await directory(cwd, 'public'), join(root, 'public'), { recursive: true });
+  }
+  await copyFile('/opt/marcel/runtime.mjs', join(root, 'marcel.mjs'));
+  const files = await collect(root, true);
+  await writeFile('files', files.map(file => './' + file).join('\n') + '\n', { flag: 'wx' });
+  await run(['sh', '-c', 'zip -1 -X -q /work/output.zip -@ < /work/files'], root, env);
+  return files;
+}
+
+async function packageStatic(root) {
+  const files = await collect(root, false);
+  await writeFile('files', files.join('\0') + '\0', { flag: 'wx' });
+  await run(['tar', '-czf', '/work/output.tgz', '--no-recursion', '--null', '-T', '/work/files'], root, env);
   return files;
 }
 
@@ -94,6 +116,8 @@ async function build() {
   const { attempt, root, installCommand, buildCommand, outputDirectory, variables } = settings;
   if (!Number.isSafeInteger(attempt) || attempt < 1) throw new Error();
   const cwd = await directory(join(workspace, String(attempt)), root);
+  const next = outputDirectory === '.next';
+  if (next) env.NEXT_PRIVATE_STANDALONE = 'true';
   if (Object.keys(variables).length) logBytes = 0;
   for (const [stage, command] of [['install', installCommand], ['build', buildCommand]]) {
     if (!command) continue;
@@ -105,15 +129,14 @@ async function build() {
   phase = 'output';
   if (!outputDirectory) throw new Error();
   const rootDir = await directory(cwd, outputDirectory);
-  const files = await collect(rootDir);
-  await writeFile('files', files.join('\0') + '\0', { flag: 'wx' });
-  await run(['tar', '-czf', '/work/output.tgz', '--no-recursion', '--null', '-T', '/work/files'], rootDir, env);
-  const { size } = await lstat('output.tgz');
+  const files = next ? await packageNext(cwd, rootDir) : await packageStatic(rootDir);
+  const archive = next ? 'output.zip' : 'output.tgz';
+  const { size } = await lstat(archive);
   if (size > outputLimit) throw new Error();
   if (output) {
     phase = 'upload';
     const response = await fetch(output, {
-      method: 'PUT', body: createReadStream('output.tgz'), duplex: 'half', redirect: 'error', signal: deadline,
+      method: 'PUT', body: createReadStream(archive), duplex: 'half', redirect: 'error', signal: deadline,
       headers: { 'content-length': String(size), 'if-none-match': '*' },
     });
     if (!response.ok) throw new Error();

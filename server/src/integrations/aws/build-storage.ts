@@ -2,12 +2,13 @@ import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCom
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { storage } from './storage';
 
-export function buildObjects(bucket: string, job: { deploymentId: string; attempts: number }) {
-  const path = job.deploymentId + '/' + job.attempts + '.tgz';
+export function buildObjects(bucket: string, job: { deploymentId: string; attempts: number; outputDirectory: string | null }) {
+  const path = job.deploymentId + '/' + job.attempts;
+  const output = path + (job.outputDirectory === '.next' ? '.zip' : '.tgz');
   return {
-    input: { Bucket: bucket, Key: 'inputs/' + path },
-    upload: { Bucket: bucket, Key: 'inputs/upload/' + path },
-    output: { Bucket: bucket, Key: 'outputs/' + path },
+    input: { Bucket: bucket, Key: 'inputs/' + path + '.tgz' },
+    upload: { Bucket: bucket, Key: 'inputs/upload/' + output },
+    output: { Bucket: bucket, Key: 'outputs/' + output },
   };
 }
 
@@ -25,7 +26,8 @@ export async function stagedArtifact(objects: Objects) {
   if (!size || size > 256 * 1024 * 1024 || !ETag) throw new Error('Invalid build output.');
   const result = await storage.send(new CopyObjectCommand({
     ...objects.output, CopySource: objects.upload.Bucket + '/' + objects.upload.Key,
-    CopySourceIfMatch: ETag, ChecksumAlgorithm: 'SHA256', MetadataDirective: 'REPLACE', ContentType: 'application/gzip',
+    CopySourceIfMatch: ETag, ChecksumAlgorithm: 'SHA256', MetadataDirective: 'REPLACE',
+    ContentType: objects.output.Key.endsWith('.zip') ? 'application/zip' : 'application/gzip',
   }));
   const sha256 = result.CopyObjectResult?.ChecksumSHA256;
   if (!sha256) throw new Error('Missing output checksum.');
