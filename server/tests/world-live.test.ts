@@ -1,35 +1,11 @@
 import { expect, test } from 'bun:test';
 import app from '../src/app';
 import { worldSocket } from '../src/services/world-live';
-import type { WorldMessage } from '../src/validators/world';
+import { openPlayer } from './support/world-socket';
 
 const origin = new URL(process.env.BETTER_AUTH_URL!).origin;
 const pose = { x: 1, y: 0, z: 2, yaw: 0, speed: 0, mode: 'walk', emote: '', district: 0 } as const;
 const profile = { name: 'Testing player', color: '#ff9100', skin: '#dca170', hair: '#241714', style: 'cap', photo: '' };
-
-function openPlayer(base: string, district: number, room?: string) {
-  const options: Bun.WebSocketOptions = { headers: { Origin: origin } };
-  const url = new URL(base);
-  url.searchParams.set('district', String(district));
-  if (room) url.searchParams.set('room', room);
-  const socket: WebSocket = Reflect.construct(WebSocket, [url.href, options]);
-  const messages = new ReadableStream({
-    start(controller) {
-      socket.onmessage = event => controller.enqueue(JSON.parse(event.data));
-      socket.onclose = () => controller.close();
-      socket.onerror = () => controller.error(new Error('Unexpected socket failure'));
-    },
-  }).getReader();
-  return {
-    socket,
-    send(message: WorldMessage) { socket.send(JSON.stringify(message)); },
-    async next() {
-      const message = await messages.read();
-      if (message.done) throw new Error('Disconnected');
-      return message.value;
-    },
-  };
-}
 
 test('world upgrades require trusted browser origin and valid district', async () => {
   const headers = { Upgrade: 'websocket', Origin: 'https://other.example' };
@@ -61,12 +37,12 @@ test('real sockets share poses, profile updates and chat only with their own dis
     const nextPose = { ...pose, speed: 5, x: 3, emote: 'wave' } as const;
     a.send({ type: 'move', pose: nextPose });
     expect(await b.next()).toEqual({ type: 'move', id: welcome.id, pose: nextPose });
-    const airborne = { ...pose, y: 36.5, mode: 'glide', speed: 28 } as const;
+    const airborne = { ...pose, y: 64, mode: 'glide', speed: 28 } as const;
     a.send({ type: 'move', pose: airborne });
     expect(await b.next()).toEqual({ type: 'move', id: welcome.id, pose: airborne });
     for (const mode of ['plane', 'helicopter', 'surf', 'skate', 'car'] as const) {
       const y = mode === 'plane' || mode === 'helicopter' ? 72 : 15;
-      const stunt = { ...pose, mode, y, x: 215, pitch: -1.25, roll: 6.2, speed: 48 };
+      const stunt = { ...pose, mode, y, x: 512, z: -502, carColor: '#f15746', pitch: -1.25, roll: 6.2, speed: 48 };
       a.send({ type: 'move', pose: stunt });
       expect(await b.next()).toEqual({ type: 'move', id: welcome.id, pose: stunt });
     }

@@ -56,10 +56,10 @@ export async function world(headers: Headers) {
 }
 
 async function changed(ownerId: string, slug: string) {
+  refreshStudios();
   const rows = await repo.listStudios(slug);
   const [studio] = rows.flatMap(row => studioView(row, ownerId));
   if (!studio) throw new ServiceError(404, 'Studio not found.');
-  refreshStudios();
   return { studio };
 }
 

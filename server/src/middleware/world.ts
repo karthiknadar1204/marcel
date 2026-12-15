@@ -38,6 +38,9 @@ export const worldError: ErrorHandler<WorldEnv> = (error, c) => {
     return c.json({ error: 'Studio or project no longer available.' }, 404);
   }
   if (cause instanceof Error && 'code' in cause && cause.code === '23505') {
+    if ('constraint' in cause && cause.constraint === 'world_studios_slot_key') {
+      return c.json({ error: 'That plot is taken. Choose a free plot on the map.' }, 409);
+    }
     return c.json({ error: 'This project already has a studio.' }, 409);
   }
   console.error('World request failed', c.req.method, error.name, cause instanceof Error ? cause.name : 'unknown');

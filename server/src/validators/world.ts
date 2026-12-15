@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 export const districtCount = 100;
 export const districtSize = 32;
+export const studioCapacity = districtCount * districtSize;
 export const district = z.int().min(0).lt(districtCount);
 const color = z.string().regex(/^#[\da-f]{6}$/i);
 const text = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\p{Cc}\p{Cf}]+$/u);
@@ -12,7 +13,10 @@ export const room = z.union([z.literal(''), slug]);
 const indoors = z.object({ x: z.number().min(-6).max(6), z: z.number().min(-5).max(5) });
 const furniture = z.strictObject({
   ...indoors.shape,
-  kind: z.enum(['desk', 'sofa', 'plant', 'shelf', 'lamp', 'table', 'rug', 'chair']),
+  kind: z.enum([
+    'desk', 'sofa', 'plant', 'shelf', 'lamp', 'table', 'rug', 'chair',
+    'bed', 'arcade', 'planter', 'screen', 'speaker', 'counter', 'bench', 'pedestal',
+  ]),
   turn: z.int().min(0).max(3),
 });
 
@@ -53,9 +57,10 @@ const indoorPose = indoors.extend({
   y: z.number().min(-1).max(5),
   speed: z.number().min(-10).max(30),
 });
+const coordinate = z.number().min(-520).max(520);
 const position = z.strictObject({
-  x: z.number().min(-105).max(250),
-  z: z.number().min(-105).max(105),
+  x: coordinate, z: coordinate,
+  carColor: color.optional(),
   yaw: z.number().min(-1e6).max(1e6),
   pitch: tilt.optional(), roll: tilt.optional(),
   speed: z.number().min(-10).max(48),
@@ -69,7 +74,7 @@ export const pose = z.discriminatedUnion('mode', [
   position.extend({ mode: z.enum(['plane', 'helicopter']), y: z.number().min(-1).max(72) }),
   position.extend({
     mode: z.literal('glide'),
-    y: z.number().min(0).max(42),
+    y: z.number().min(0).max(64),
     speed: z.number().min(0).max(28),
   }),
 ]).refine(p => !p.room || indoorPose.safeParse(p).success);
@@ -93,10 +98,11 @@ export const studioDesign = z.strictObject({
   name: text(60), description: z.union([z.literal(''), text(200)]), category: text(32), color,
   banner: image.optional(), furniture: z.array(furniture).max(24).nullish(),
 });
-export const studioPatch = studioDesign.partial().refine(change => Object.keys(change).length > 0);
+const placement = studioDesign.extend({ slot: z.int().min(0).lt(studioCapacity).optional() });
+export const studioPatch = placement.partial().refine(change => Object.keys(change).length > 0);
 export const studioCreate = z.union([
-  studioDesign.extend({ projectId: z.uuid() }),
-  studioDesign.extend({ url: externalUrl }),
+  placement.extend({ projectId: z.uuid() }),
+  placement.extend({ url: externalUrl }),
 ]);
 export const studioEvent = z.strictObject({ kind: z.enum(['visit', 'click', 'report']), visitor: z.uuid() });
 

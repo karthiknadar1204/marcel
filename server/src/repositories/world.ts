@@ -3,10 +3,10 @@ import { db, previewDb, type Transaction } from '../config/db';
 import { previewUrl } from '../config/preview';
 import { ServiceError } from '../errors/service-error';
 import { domains, productionRoutes, projects, worldEvents, worldPlayers, worldStudios } from '../models';
-import { districtCount, districtSize, type PlayerState, type StudioCreate, type StudioDesign } from '../validators/world';
+import { studioCapacity, type PlayerState, type StudioCreate, type StudioDesign } from '../validators/world';
 import { activePrimary } from './production';
 
-const capacity = districtCount * districtSize;
+const slotLock = sql`select pg_advisory_xact_lock(hashtext('marcel.world.slot'))`;
 const owned = (ownerId: string, slug: string) => and(eq(worldStudios.ownerId, ownerId), eq(worldStudios.slug, slug));
 const live = (userId: string) => and(eq(projects.userId, userId), isNotNull(productionRoutes.currentId));
 const missingStudio = () => new ServiceError(404, 'Studio not found.');
@@ -31,7 +31,7 @@ export function listStudios(slug?: string) {
     .where(and(
       or(isNull(worldStudios.projectId), isNotNull(productionRoutes.currentId)),
       slug ? eq(worldStudios.slug, slug) : undefined,
-    )).orderBy(asc(worldStudios.slot)).limit(capacity);
+    )).orderBy(asc(worldStudios.slot)).limit(studioCapacity);
 }
 
 export async function ownedProjects(userId: string) {
@@ -78,23 +78,32 @@ async function validateSource(tx: Transaction, ownerId: string, input: StudioCre
   if (marcel) throw new ServiceError(409, 'This domain belongs to a Marcel project. Add it from the project list.');
 }
 
+async function firstFreeSlot(tx: Transaction) {
+  const [available] = await tx.select({ slot: sql<number>`candidate` }).from(sql`generate_series(0, ${studioCapacity - 1}) candidate`)
+    .leftJoin(worldStudios, sql`${worldStudios.slot} = candidate`)
+    .where(isNull(worldStudios.slot)).orderBy(sql`candidate`).limit(1);
+  if (!available) throw new ServiceError(409, 'All districts are full.');
+  return available.slot;
+}
+
 export async function insertStudio(ownerId: string, slug: string, input: StudioCreate) {
   await db.transaction(async tx => {
     await validateSource(tx, ownerId, input);
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('marcel.world.slot'))`);
-    const [available] = await tx.select({ slot: sql<number>`candidate` }).from(sql`generate_series(0, ${capacity - 1}) candidate`)
-      .leftJoin(worldStudios, sql`${worldStudios.slot} = candidate`)
-      .where(isNull(worldStudios.slot)).orderBy(sql`candidate`).limit(1);
-    if (!available) throw new ServiceError(409, 'All districts are full.');
-    await tx.insert(worldStudios).values({ ownerId, slug, slot: available.slot, ...input, banner: input.banner || null });
+    await tx.execute(slotLock);
+    const slot = input.slot ?? await firstFreeSlot(tx);
+    await tx.insert(worldStudios).values({ ...input, ownerId, slug, slot, banner: input.banner || null });
   });
 }
 
 export async function editStudio(ownerId: string, slug: string, design: StudioDesign) {
   const { banner, ...details } = design;
-  const [row] = await previewDb.update(worldStudios).set({
+  const update = (connection: Transaction | typeof previewDb) => connection.update(worldStudios).set({
     ...details, ...(banner !== undefined && { banner: banner || null }), updatedAt: new Date(),
   }).where(owned(ownerId, slug)).returning({ slug: worldStudios.slug });
+  const [row] = design.slot === undefined ? await update(previewDb) : await db.transaction(async tx => {
+    await tx.execute(slotLock);
+    return update(tx);
+  });
   if (!row) throw missingStudio();
 }
 

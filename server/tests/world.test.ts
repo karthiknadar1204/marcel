@@ -6,7 +6,9 @@ import app from '../src/app';
 import { auth } from '../src/config/auth';
 import { db } from '../src/config/db';
 import { deployments, domains, productionRoutes, projects, worldEvents } from '../src/models';
+import { worldSocket } from '../src/services/world-live';
 import { pose, profile, studioCreate, studioPatch } from '../src/validators/world';
+import { openPlayer } from './support/world-socket';
 
 const path = '/api/world';
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/X2sAAAAASUVORK5CYII=';
@@ -14,9 +16,12 @@ const style = { name: 'Night market', description: 'Demo', category: 'Tools', co
 const avatar = { name: 'Eli', hair: '#6c3210', skin: '#8e6958', style: 'cap', color: '#ffa500', photo: png };
 const position = { x: -12, y: 2, z: 5, yaw: 1.5, speed: 1, district: 0, mode: 'walk', emote: 'wave' } as const;
 const progress = { collected: [1, 5], best: 34.8, fish: 2, night: true, muted: false, tutorial: false };
-const kinds = ['desk', 'sofa', 'plant', 'shelf', 'lamp', 'table', 'rug', 'chair'] as const;
+const kinds = [
+  'desk', 'sofa', 'plant', 'shelf', 'lamp', 'table', 'rug', 'chair',
+  'bed', 'arcade', 'planter', 'screen', 'speaker', 'counter', 'bench', 'pedestal',
+] as const;
 const layout = kinds.map((kind, index) => ({
-  kind, x: index - 4, z: 4.5 - index, turn: index % 4,
+  kind, x: index % 8 - 4, z: 4.5 - Math.floor(index / 8) * 2, turn: index % 4,
 }));
 
 function request(headers: Headers, method: string, suffix: string, body: unknown) {
@@ -53,10 +58,10 @@ test('external projects require public HTTPS links, and avatar and banner upload
 });
 
 test('gliding has separate height and speed limits, and requires an outdoor position', () => {
-  const airborne = { ...position, mode: 'glide', y: 42, speed: 28 } as const;
+  const airborne = { ...position, mode: 'glide', y: 64, speed: 28 } as const;
   expect(pose.parse(airborne)).toEqual(airborne);
   expect(pose.safeParse({ ...airborne, room: '', y: 0, speed: 0 }).success).toBeTrue();
-  for (const change of [{ y: -0.01 }, { y: 42.01 }, { speed: -0.01 }, { speed: 28.01 }, { room: 'studio', x: 0, y: 1 }]) {
+  for (const change of [{ y: -0.01 }, { y: 64.01 }, { speed: -0.01 }, { speed: 28.01 }, { room: 'studio', x: 0, y: 1 }]) {
     expect(pose.safeParse({ ...airborne, ...change }).success).toBeFalse();
   }
   for (const mode of ['walk', 'skate', 'car', 'boat']) {
@@ -67,18 +72,19 @@ test('gliding has separate height and speed limits, and requires an outdoor posi
 });
 
 test('outdoor jumps, flight and stunts respect each vehicle’s bounds', () => {
-  const maximum = { ...position, x: 250, z: 105, speed: 48, pitch: -7, roll: 7 };
+  const maximum = { ...position, x: 520, z: 520, speed: 48, pitch: -7, roll: 7, carColor: '#AABb12' };
   const limits = { walk: 16, skate: 16, car: 16, surf: 16, boat: 5, plane: 72, helicopter: 72 };
   for (const [mode, y] of Object.entries(limits)) {
     const high = { ...maximum, mode, y };
     expect(pose.safeParse(high).success).toBeTrue();
     expect(pose.safeParse({ ...high, y: y + 0.1 }).success).toBeFalse();
-    const low = { ...high, x: -105, z: -105, speed: -10, y: -1, pitch: 7, roll: -7 };
+    const low = { ...high, x: -520, z: -520, speed: -10, y: -1, pitch: 7, roll: -7 };
     expect(pose.safeParse(low).success).toBeTrue();
     expect(pose.safeParse({ ...low, y: -1.1 }).success).toBeFalse();
   }
   for (const change of [
-    { x: 250.1 }, { x: -105.1 }, { z: -105.1 }, { z: 105.1 }, { speed: 48.1 }, { speed: -10.1 },
+    { x: 520.1 }, { x: -520.1 }, { z: -520.1 }, { z: 520.1 }, { speed: 48.1 }, { speed: -10.1 },
+    { carColor: '#abc' }, { carColor: '#12345G' }, { carColor: 'green' },
     { pitch: -7.1 }, { pitch: 7.1 }, { roll: -7.1 }, { roll: 7.1 },
   ]) expect(pose.safeParse({ ...maximum, ...change }).success).toBeFalse();
   const inside = { ...position, room: 'lounge', x: 2 };
@@ -89,8 +95,20 @@ test('outdoor jumps, flight and stunts respect each vehicle’s bounds', () => {
   expect(pose.safeParse({ ...inside, y: 6 }).success).toBeFalse();
 });
 
+test('studio placement accepts all districts, and rejects out-of-range or fractional slots', () => {
+  const studio = { ...style, url: 'https://example.com' };
+  for (const slot of [0, 31, 32, 3199]) {
+    expect(studioCreate.safeParse({ ...studio, slot }).success).toBeTrue();
+    expect(studioPatch.parse({ slot })).toEqual({ slot });
+  }
+  for (const slot of [-1, 1.5, 3200, null, '1']) {
+    expect(studioCreate.safeParse({ ...studio, slot }).success).toBeFalse();
+    expect(studioPatch.safeParse({ slot }).success).toBeFalse();
+  }
+});
+
 test('studio interiors enforce allowed furniture, floor bounds and room slugs', () => {
-  const full = { furniture: [...layout, ...layout, ...layout] };
+  const full = { furniture: [...layout, ...layout.slice(0, 8)] };
   expect(studioPatch.parse(full)).toEqual(full);
   expect(studioPatch.safeParse({ furniture: [...full.furniture, layout[0]] }).success).toBeFalse();
   expect(studioPatch.safeParse({}).success).toBeFalse();
@@ -144,7 +162,7 @@ test.skipIf(!process.env.TEST_BRANCH)('sign-in persists player state and studio 
     expect(Buffer.from(await banner.arrayBuffer()).toString('base64')).toBe(png.split(',')[1]);
     const base = '/studios/' + saved.slug;
     expect((await owner.send('PUT', '/me', { userId: owner.id, profile: avatar, pose: position, saved: [saved.slug], progress })).status).toBe(200);
-    const updated = { ...position, x: 1, mode: 'car' };
+    const updated = { ...position, x: 499, z: -321, mode: 'car', carColor: '#1188fa' };
     expect((await owner.send('PUT', '/me', { userId: owner.id, pose: updated })).status).toBe(200);
     expect((await owner.get()).me).toMatchObject({
       id: owner.id, workspaceSlug: owner.workspaceSlug, profile: avatar, pose: updated, saved: [saved.slug], progress,
@@ -198,11 +216,76 @@ test.skipIf(!process.env.TEST_BRANCH)('sign-in persists player state and studio 
   }
 }, 90000);
 
+test.skipIf(!process.env.TEST_BRANCH)('only one studio can claim a plot, and all rooms see each committed change', async () => {
+  const { makeActor, cleanup } = await actors();
+  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: app.fetch, websocket: worldSocket });
+  const base = 'ws://127.0.0.1:' + server.port + '/api/world/live';
+  const locations = [{ district: 0 }, { district: 99 }, { district: 99, room: 'other-studio' }];
+  const peers = locations.map(p => openPlayer(base, p.district, p.room));
+  const checkBroadcast = (changed: boolean) => Promise.all(peers.map(async peer => {
+    peer.send({ type: 'ping' });
+    if (changed) expect(await peer.next()).toEqual({ type: 'refresh' });
+    expect(await peer.next()).toEqual({ type: 'pong' });
+  }));
+  try {
+    await Promise.all(peers.map(async (peer, i) => {
+      expect((await peer.next()).type).toBe('welcome');
+      peer.send({ type: 'join', profile: avatar, pose: { ...position, ...locations[i], x: 0 } });
+    }));
+    const builders = await Promise.all([makeActor(), makeActor()]);
+    const plans = builders.map(actor => ({ ...style, url: 'https://' + actor.workspaceSlug + '.example.com' }));
+    const attempts = await Promise.all(builders.map((actor, i) =>
+      actor.send('POST', '/studios', { ...plans[i], slot: 3199 })));
+    expect(attempts.map(r => r.status).sort()).toEqual([201, 409]);
+    const winner = attempts.findIndex(r => r.status === 201);
+    const other = 1 - winner;
+    const { studio: first } = await attempts[winner].json();
+    expect(first.slot).toBe(3199);
+    expect((await attempts[other].json()).error).toContain('plot');
+    await checkBroadcast(true);
+
+    const firstPath = '/studios/' + first.slug;
+    expect((await builders[other].send('PATCH', firstPath, { slot: 3198 })).status).toBe(404);
+    await checkBroadcast(false);
+    const second = await builders[other].send('POST', '/studios', { ...plans[other], slot: 3198 });
+    expect(second.status).toBe(201);
+    const { studio: next } = await second.json();
+    await checkBroadcast(true);
+
+    const pair = [{ actor: builders[winner], studio: first }, { actor: builders[other], studio: next }];
+    const moves = await Promise.all(pair.map(({ actor, studio }) =>
+      actor.send('PATCH', '/studios/' + studio.slug, { slot: 3197, name: 'Moved' })));
+    expect(moves.map(r => r.status).sort()).toEqual([200, 409]);
+    const moved = moves.findIndex(r => r.status === 200);
+    const stayed = pair[1 - moved].studio;
+    expect((await moves[1 - moved].json()).error).toContain('plot');
+    expect((await moves[moved].json()).studio).toMatchObject({ name: 'Moved', slot: 3197 });
+    expect((await builders[0].get()).studios).toContainEqual(expect.objectContaining({
+      slug: stayed.slug, name: stayed.name, slot: stayed.slot,
+    }));
+    await checkBroadcast(true);
+
+    const { actor, studio } = pair[moved];
+    const path = '/studios/' + studio.slug;
+    expect((await actor.send('PATCH', path, { slot: 3197 })).status).toBe(200);
+    await checkBroadcast(true);
+    const returned = await actor.send('PATCH', path, { slot: studio.slot });
+    expect((await returned.json()).studio).toMatchObject({ slug: studio.slug, name: 'Moved', slot: studio.slot });
+    await checkBroadcast(true);
+    expect((await actor.send('DELETE', path, {})).status).toBe(200);
+    await checkBroadcast(true);
+  } finally {
+    for (const peer of peers) peer.socket.close();
+    server.stop(true);
+    await cleanup();
+  }
+}, 60000);
+
 test.skipIf(!process.env.TEST_BRANCH)('glide state survives a reload and stale tabs cannot save to another account', async () => {
   const { makeActor, cleanup } = await actors();
   try {
     const [player, other] = await Promise.all([makeActor(), makeActor()]);
-    const airborne = { ...position, mode: 'glide', y: 32.25, speed: 18.1 };
+    const airborne = { ...position, mode: 'glide', y: 55.25, speed: 18.1 };
     const full = { userId: player.id, savedAt: Date.now(), profile: avatar, pose: airborne, saved: [], progress };
     expect((await player.send('PUT', '/me', full)).status).toBe(200);
     expect((await other.send('PUT', '/me', { userId: other.id, pose: position })).status).toBe(200);
