@@ -1,0 +1,80 @@
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { db } from '../config/db';
+import { GitHubError } from '../integrations/github/client';
+import { branchRoutes, deployments, projects } from '../models';
+import { enqueueBuild, findRequest } from '../repositories/deployment';
+import { lockRoute, scheduleProduction } from '../repositories/production';
+import { lockProject } from '../repositories/project';
+import { branchName, sha } from '../validators/source';
+import { inspectSource } from './framework';
+import { installationSource } from './github-source';
+
+const delivery = z.object({
+  id: z.guid(), repositoryId: z.int().positive(), installationId: z.int().positive(),
+  repository: z.string().regex(/^[\w.-]+\/[\w.-]+$/), branch: branchName, sha,
+  action: z.enum(['push', 'pull_request', 'close', 'delete']), pullRequest: z.int().positive().optional(),
+});
+
+type Delivery = z.infer<typeof delivery>;
+type Project = typeof projects.$inferSelect;
+
+async function applyDelivery(event: Delivery, project: Project) {
+  const { id: projectId, root, userId } = project;
+  const { id: requestId, repositoryId, repository, installationId: githubInstallationId, branch, pullRequest, action } = event;
+  const source = await installationSource(repository, repositoryId, githubInstallationId);
+  const production = branch === project.branch;
+  const where = and(eq(branchRoutes.projectId, projectId), eq(branchRoutes.branch, branch));
+  if (production && action !== 'push') return;
+  if (action === 'close' || action === 'delete') {
+    if (action === 'delete') {
+      try {
+        await source.head(branch);
+        return;
+      } catch (error) {
+        if (!(error instanceof GitHubError && error.status === 404)) throw error;
+      }
+    }
+    return db.delete(branchRoutes).where(and(where, pullRequest ? eq(branchRoutes.pullRequest, pullRequest) : undefined))
+      .returning({ host: branchRoutes.host });
+  }
+
+  if (await source.head(branch) !== event.sha) return;
+  const revision = await inspectSource(source, root, { branch, sha: event.sha });
+  return db.transaction(async tx => {
+    const current = await lockProject(tx, userId, projectId);
+    if (current.githubInstallationId !== githubInstallationId || current.repositoryId !== repositoryId ||
+        current.root !== root || current.branch !== project.branch || await findRequest(tx, projectId, requestId)) return;
+    if (await source.head(branch) !== event.sha) return;
+    const [last] = await tx.select({ sha: deployments.commitSha, pr: branchRoutes.pullRequest })
+      .from(branchRoutes).innerJoin(deployments, eq(deployments.id, branchRoutes.deploymentId)).where(where);
+    if (last?.sha === event.sha) {
+      if (pullRequest) await tx.update(branchRoutes).set({ pullRequest }).where(where);
+      return;
+    }
+    const deployment = await enqueueBuild(tx, {
+      projectId, repositoryId, repository, githubInstallationId, requestId, root, branch,
+      environment: production ? 'production' : 'preview', trigger: action,
+      commitSha: revision.sha, commitMessage: revision.message, commitAuthor: revision.author,
+      commitDate: revision.date ? new Date(revision.date) : null, framework: revision.framework,
+      packageManager: revision.packageManager, installCommand: revision.installCommand,
+      buildCommand: revision.buildCommand, outputDirectory: revision.outputDirectory,
+    });
+    const next = { pullRequest: pullRequest ?? last?.pr ?? null, deploymentId: deployment.id };
+    await tx.insert(branchRoutes).values({ projectId, branch, ...next })
+      .onConflictDoUpdate({ target: [branchRoutes.projectId, branchRoutes.branch], set: next });
+    if (production) {
+      const route = await lockRoute(tx, current);
+      if (route.autoAssign) await scheduleProduction(tx, route, deployment.id);
+    }
+    console.info('GitHub deployment', deployment.id, deployment.environment, event.sha);
+  });
+}
+
+export async function handleDelivery(message: unknown) {
+  const event = delivery.parse(message);
+  const matches = await db.select().from(projects).where(and(
+    eq(projects.githubInstallationId, event.installationId), eq(projects.repositoryId, event.repositoryId),
+  ));
+  for (const project of matches) await applyDelivery(event, project);
+}

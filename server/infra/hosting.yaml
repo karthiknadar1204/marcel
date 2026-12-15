@@ -1,0 +1,103 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Parameters:
+  WebhookSecret:
+    Type: String
+    MinLength: 32
+    NoEcho: true
+Resources:
+  Failed:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+  Deliveries:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 120
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt Failed.Arn
+        maxReceiveCount: 5
+  ReceiverRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRole
+            Principal: { Service: lambda.amazonaws.com }
+      Policies:
+        - PolicyName: EnqueueGitHubDeliveries
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt Deliveries.Arn
+  Receiver:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Timeout: 8
+      MemorySize: 256
+      Role: !GetAtt ReceiverRole.Arn
+      Environment:
+        Variables:
+          SECRET: !Ref WebhookSecret
+          QUEUE: !Ref Deliveries
+      Handler: index.handler
+      Code:
+        ZipFile: |
+          __GITHUB_HANDLER__
+  Webhook:
+    Type: AWS::Lambda::Url
+    Properties:
+      AuthType: NONE
+      TargetFunctionArn: !GetAtt Receiver.Arn
+  ReceiveUrl:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunctionUrl
+      FunctionName: !Ref Receiver
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+  ReceivePost:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Receiver
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+  SiteRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRole
+            Principal: { Service: lambda.amazonaws.com }
+      Policies:
+        - PolicyName: WriteRuntimeLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${RuntimeLogs}:log-stream:*'
+  RuntimeLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/marcel/${AWS::StackName}'
+      RetentionInDays: 7
+Outputs:
+  Events:
+    Value: !Ref Deliveries
+  WebhookUrl:
+    Value: !GetAtt Webhook.FunctionUrl
+  SiteRole:
+    Value: !GetAtt SiteRole.Arn
+  RuntimeLogs:
+    Value: !Ref RuntimeLogs

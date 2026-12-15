@@ -56,7 +56,7 @@ export class GitHubSource {
     return { items: rows.map(row => row.name), more: response.headers.get('link')?.includes('rel="next"') ?? false };
   }
 
-  private async head(branch: string) {
+  async head(branch: string) {
     const response = await this.request(`/branches/${encodeURIComponent(branch)}`);
     const data = branchData.parse(await response.json());
     if (data.name !== branch) throw new ServiceError(409, 'Choose an existing branch.');

@@ -2,7 +2,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { claimBuildJob, leaseSeconds } from '../repositories/build-queue';
 import { db } from '../config/db';
 import { claimExecution } from '../repositories/build-execution';
-import { loadBuildStack, type BuildStack } from '../integrations/aws/build-stack';
+import { loadBuildStack, stackOutputs, type BuildStack } from '../integrations/aws/build-stack';
+import { receiveDeliveries } from './github.worker';
+import { reportDeployment } from '../integrations/github/status';
 import { executeBuild } from './execute-build';
 import { withLease } from './lease';
 import { prepareBuild } from './prepare-build';
@@ -50,6 +52,20 @@ async function processNext(stack: BuildStack | null, recover: boolean, signal: A
 async function run(once: boolean, signal: AbortSignal) {
   const name = process.env.MARCEL_BUILD_STACK;
   const stack = name ? await loadBuildStack(name) : null;
+  const hosting = stack && process.env.MARCEL_HOSTING_STACK;
+  if (hosting && !once) {
+    const { Events } = await stackOutputs(hosting);
+    if (!Events) throw new Error('Missing GitHub queue.');
+    void receiveDeliveries(Events, signal);
+    let active = false;
+    const reporter = setInterval(async () => {
+      if (active || signal.aborted) return;
+      active = true;
+      await reportDeployment().catch(reportError);
+      active = false;
+    }, 5000);
+    signal.addEventListener('abort', () => clearInterval(reporter), { once: true });
+  }
   console.info(stack ? 'Fargate builds enabled' : 'Source preparation only');
   let recoverAt = 0;
   let retryMs = pollMs;

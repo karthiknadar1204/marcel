@@ -3,13 +3,18 @@
   "scripts": {
     "dev": "bun run --hot src/index.ts",
     "worker": "bun run src/workers/deployment.worker.ts",
+    "configure-hosting": "bun run scripts/configure-hosting.ts",
+    "configure-webhook": "bun run scripts/configure-webhook.ts",
     "push-builder": "bun run scripts/push-builder.ts"
   },
   "dependencies": {
     "@aws-sdk/client-cloudformation": "^3.1190.0",
+    "@aws-sdk/client-cloudfront": "^3.1190.0",
     "@aws-sdk/client-cloudwatch-logs": "^3.1190.0",
     "@aws-sdk/client-ecs": "^3.1190.0",
+    "@aws-sdk/client-lambda": "^3.1190.0",
     "@aws-sdk/client-s3": "^3.1190.0",
+    "@aws-sdk/client-sqs": "^3.1190.0",
     "@aws-sdk/s3-request-presigner": "^3.1190.0",
     "@better-auth/drizzle-adapter": "1.7.30",
     "@neondatabase/serverless": "^1.2.2",
@@ -17,6 +22,7 @@
     "better-auth": "1.7.30",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^1.0.0-rc.6",
+    "fflate": "^0.8.4",
     "hono": "^5.0.3",
     "modern-tar": "0.7.7",
     "zod": "^4.6.7"
