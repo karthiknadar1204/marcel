@@ -1,4 +1,4 @@
-import { CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from "three"
+import { CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from "three"
 import { randomSequence } from "./shapes"
 
 const paving = "#dfd5c6"
@@ -34,16 +34,25 @@ function plaza(ctx: CanvasRenderingContext2D) {
     ctx.lineTo(6.2, 0)
     ctx.fillStyle = i % 2 ? "#ffe9c9" : "#fce2bf"
     ctx.fill()
-    for (let j = 0; j < 4; j++) {
-      ctx.fillStyle = "#cba381"
-      ctx.fillRect(6 + j * 1.22, -0.04, 1.15, 0.08)
-    }
+    ctx.fillStyle = "#c79e72"
+    ctx.fillRect(6, -0.032, 4.29, 0.064)
+    ctx.fillStyle = "#fff1d0"
+    ctx.fillRect(6, 0.032, 4.29, 0.032)
     ctx.save()
     ctx.translate(10.5, 0)
     ctx.rotate(Math.PI / 4)
-    ctx.fillStyle = "#b28560"
-    ctx.fillRect(-0.15, -0.15, 0.3, 0.3)
+    ctx.fillStyle = "#ac7b51"
+    ctx.fillRect(-0.145, -0.145, 0.29, 0.29)
+    ctx.fillStyle = "#ffedb2"
+    ctx.fillRect(-0.084, -0.084, 0.168, 0.168)
     ctx.restore()
+  }
+  for (let i = 1; i < 6; i++) {
+    ctx.beginPath()
+    ctx.arc(0, 0, 6.1 + i * 0.81, 0, tau)
+    ctx.strokeStyle = "#a07e5440"
+    ctx.lineWidth = 0.026
+    ctx.stroke()
   }
   disc(ctx, 6.1, "#85a9a8")
   disc(ctx, 5.96, "#fff0d4")
@@ -92,7 +101,6 @@ function island(ctx: CanvasRenderingContext2D) {
   const random = randomSequence(113)
   ctx.fillStyle = paving
   ctx.fillRect(-70, -70, 140, 140)
-  ctx.fillStyle = "#bde1aa"
   for (let z = -69; z < 69; z++) {
     ctx.fillStyle = "#c8bdae"
     ctx.fillRect(-70, z, 140, 0.055)
@@ -128,7 +136,25 @@ function island(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = "#add493"
   ctx.fillRect(-47.5, 52, 29, 15)
   ctx.fillStyle = "#fff0d5"
+  ctx.fillRect(18, -67, 24, 14.9)
+  ctx.fillStyle = grass
   ctx.fillRect(-42, -67, 24, 14.9)
+  for (const x of [-63, 63]) {
+    ctx.beginPath()
+    ctx.arc(x, 0, 4.1, 0, tau)
+    ctx.fillStyle = "#ebd7ab"
+    ctx.fill()
+    ctx.lineWidth = 0.18
+    ctx.strokeStyle = "#ccb794"
+    ctx.stroke()
+    for (const z of [-18, 18]) {
+      ctx.beginPath()
+      ctx.ellipse(x, z, 3.82, 6.22, 0, 0, tau)
+      ctx.strokeStyle = "#f1e1b8"
+      ctx.lineWidth = 1.12
+      ctx.stroke()
+    }
+  }
   for (let i = 0; i < 2; i++) {
     ctx.save()
     ctx.scale(i ? -1 : 1, i ? -1 : 1)
@@ -151,57 +177,85 @@ function island(ctx: CanvasRenderingContext2D) {
   }
 }
 
+const plazaWidth = 24
+
+function outerPlane() {
+  const tile = new PlaneGeometry(140, 140, 3, 3)
+  const edge = [-70, -plazaWidth / 2, plazaWidth / 2, 70]
+  const { position, uv } = tile.attributes
+  for (let i = 0; i < position.count; i++) {
+    const x = edge[i % 4], y = -edge[Math.floor(i / 4)]
+    position.setXYZ(i, x, y, 0)
+    uv.setXY(i, x / 140 + 0.5, y / 140 + 0.5)
+  }
+  const faces = Array.from(tile.getIndex()?.array ?? [])
+  faces.splice(4 * 6, 6)
+  tile.setIndex(faces)
+  return tile
+}
+
+function pavingLayer(width: number, resolution: number, geometry: PlaneGeometry) {
+  const canvas = document.createElement("canvas")
+  canvas.width = canvas.height = resolution
+  const ctx = canvas.getContext("2d", { alpha: false })
+  if (!ctx) throw new Error("Unable to draw the island")
+  ctx.scale(resolution / width, resolution / width)
+  ctx.translate(width / 2, width / 2)
+  island(ctx)
+  const map = new CanvasTexture(canvas)
+  map.colorSpace = SRGBColorSpace
+  map.anisotropy = 4
+  const mesh = new Mesh(geometry, new MeshLambertMaterial({ map }))
+  mesh.rotation.x = -Math.PI / 2
+  return { ctx, mesh, map }
+}
+
 export class Ground {
-  private readonly ctx: CanvasRenderingContext2D
-  readonly mesh: Mesh<PlaneGeometry, MeshLambertMaterial>
-  private readonly texture: CanvasTexture
+  private readonly layers
+  readonly mesh = new Group()
 
   constructor(resolution: number) {
-    const canvas = document.createElement("canvas")
-    canvas.width = canvas.height = resolution
-    const ctx = canvas.getContext("2d", { alpha: false })
-    if (!ctx) throw new Error("Unable to draw the island")
-    this.ctx = ctx
-    ctx.scale(resolution / 140, resolution / 140)
-    ctx.translate(70, 70)
-    island(ctx)
-    this.texture = new CanvasTexture(canvas)
-    this.texture.colorSpace = SRGBColorSpace
-    this.texture.anisotropy = 4
-    this.mesh = new Mesh(new PlaneGeometry(140, 140), new MeshLambertMaterial({ map: this.texture }))
-    this.mesh.rotation.x = -Math.PI / 2
+    this.layers = [
+      pavingLayer(140, resolution, outerPlane()),
+      pavingLayer(plazaWidth, 1536, new PlaneGeometry(plazaWidth, plazaWidth)),
+    ]
     this.mesh.name = "Port Marcel"
+    for (const { mesh } of this.layers) this.mesh.add(mesh)
   }
 
   shade(x: number, z: number, radiusX: number, radiusZ: number) {
-    const ctx = this.ctx
-    ctx.beginPath()
-    ctx.ellipse(x, z, radiusX, radiusZ, 0, 0, tau)
-    ctx.fillStyle = "#1f315834"
-    ctx.fill()
+    for (const { ctx } of this.layers) {
+      ctx.beginPath()
+      ctx.ellipse(x, z, radiusX, radiusZ, 0, 0, tau)
+      ctx.fillStyle = "#1f315834"
+      ctx.fill()
+    }
   }
 
   cast(x: number, z: number, w: number, d: number, height: number) {
-    const ctx = this.ctx
     const left = x - w / 2, right = x + w / 2
     const top = z - d / 2, bottom = z + d / 2
     const offset = height * 0.55
-    ctx.beginPath()
-    ctx.moveTo(left, top)
-    ctx.lineTo(left + offset, top - offset)
-    ctx.lineTo(right + offset, top - offset)
-    ctx.lineTo(right + offset, bottom - offset)
-    ctx.lineTo(right, bottom)
-    ctx.lineTo(left, bottom)
-    ctx.fillStyle = "#1d2c5838"
-    ctx.fill()
-    ctx.fillStyle = "#2627351a"
-    ctx.fillRect(left - 0.19, top - 0.19, w + 0.38, d + 0.38)
+    for (const { ctx } of this.layers) {
+      ctx.beginPath()
+      ctx.moveTo(left, top)
+      ctx.lineTo(left + offset, top - offset)
+      ctx.lineTo(right + offset, top - offset)
+      ctx.lineTo(right + offset, bottom - offset)
+      ctx.lineTo(right, bottom)
+      ctx.lineTo(left, bottom)
+      ctx.fillStyle = "#1d2c5838"
+      ctx.fill()
+      ctx.fillStyle = "#2627351a"
+      ctx.fillRect(left - 0.19, top - 0.19, w + 0.38, d + 0.38)
+    }
   }
 
   dispose() {
-    this.mesh.geometry.dispose()
-    this.mesh.material.dispose()
-    this.texture.dispose()
+    for (const { mesh, map } of this.layers) {
+      mesh.geometry.dispose()
+      mesh.material.dispose()
+      map.dispose()
+    }
   }
 }

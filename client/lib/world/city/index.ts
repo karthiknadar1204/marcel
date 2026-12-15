@@ -4,6 +4,7 @@ import { fountain } from "./fountain"
 import { promenade } from "./promenade"
 import { harbor } from "./harbor"
 import { fairground } from "./fairground"
+import { wildlife } from "./wildlife"
 import { Ground } from "./ground"
 import { Shapes } from "./shapes"
 import { Signs } from "./signs"
@@ -21,6 +22,7 @@ export function createCity(scene: Scene, studios: Studio[]) {
   promenade(root, shapes, ground, obstacles)
   const coast = harbor(root, shapes, ground, obstacles)
   const fair = fairground(root, shapes, ground, obstacles)
+  const gulls = wildlife(root)
   const plaza = fountain(root, shapes, ground, obstacles)
   signs.refresh(studios)
   scene.add(root)
@@ -30,6 +32,7 @@ export function createCity(scene: Scene, studios: Studio[]) {
     update(elapsed: number, _dt: number, position: Vector3) {
       coast.update(elapsed)
       fair.update(elapsed)
+      gulls.update(elapsed)
       if (position.lengthSq() < 4900) plaza.update(elapsed)
     },
     setStudios(next: Studio[]) {
@@ -37,6 +40,7 @@ export function createCity(scene: Scene, studios: Studio[]) {
     },
     dispose() {
       scene.remove(root)
+      gulls.dispose()
       fair.dispose()
       plaza.dispose()
       coast.dispose()

@@ -1,6 +1,7 @@
 import { Group } from "three"
 import type { Obstacle } from "../types"
 import type { Ground } from "./ground"
+import { gardens } from "./gardens"
 import { Batch, randomSequence, type Shapes } from "./shapes"
 
 const metal = "#264653"
@@ -177,8 +178,8 @@ export function promenade(parent: Group, shapes: Shapes, ground: Ground, obstacl
         obstacles.push({x: x * s, z: 10.36 * t, w: 2.3, d: 1.8})
         ground.cast(x * s, 10.36 * t, 2.28, 1.78, 0.58)
       }
-      const inner = t > 0 ? 5.3 : 10.5
-      placePalm(s * inner, t * 4.64)
+      const inner = t > 0 ? 5.75 : 10.5
+      placePalm(s * inner, t * 4.28)
       placePalm(s * 26.5, t * 10.36)
       for (const x of [4.79, 26.5, 48]) {
         placeLamp(x * s, t * 10.5)
@@ -186,7 +187,7 @@ export function promenade(parent: Group, shapes: Shapes, ground: Ground, obstacl
         b.shape("rock", x * s, 6.06, t * 10.5, 0.26, 0.26, 0.26, honey)
       }
       for (const x of [inner, 19, 32, 44.5]) {
-        const z = t * 4.64
+        const z = t * 4.28
         if (x === inner || x === 32) {
           planter(b, x * s, z, false)
           ground.cast(x * s, z, 2.3, 1.86, 0.76)
@@ -201,7 +202,7 @@ export function promenade(parent: Group, shapes: Shapes, ground: Ground, obstacl
       }
       for (const z of [15, 24, 36, 45, 58]) placeLamp(60.14 * s, z * t)
       for (const x of [8, 26, 47]) placeLamp(x * s, 26.6 * t)
-      for (let z = 6; z < 46; z += 6) {
+      for (const z of [6, 11, 24, 30, 36, 42]) {
         placeTree(s * (z % 12 === 0 ? 60.66 : 65.73), z * t, random() < 0.33)
       }
       festoon(b, 4.79 * s, 10.5 * t, 21.71 * s)
@@ -212,6 +213,7 @@ export function promenade(parent: Group, shapes: Shapes, ground: Ground, obstacl
     for (const x of [-45, -38, -29, -21, 46, 62]) placeTree(x, -60 + s * 4.6, random() < 0.4)
     for (let x = 21; x <= 57; x += 9) placePalm(x === 57 ? 62 : x, 60 + s * 7.14)
   }
+  gardens(b, ground, obstacles)
   beach(b, ground, obstacles)
   b.place(-63, 0, 0, 0)
   chess(b)

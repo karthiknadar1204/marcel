@@ -4,6 +4,7 @@ import {
 } from "three"
 import type { Obstacle } from "../types"
 import type { Ground } from "./ground"
+import { tide } from "./tide"
 import { Batch, randomSequence, type Shapes } from "./shapes"
 
 const white = "#fff8e8"
@@ -148,6 +149,7 @@ function horizon(b: Batch) {
     for (let y = 3; y < h - 1; y += 2.2) b.box(x, y, z, w * 0.9, 1.1, w + 0.05, "#638999")
   }
   b.box(0, 0, -131, 191, 1.46, 28, "#49756c")
+  b.place(-16.5, 0, 0, 0)
   b.box(0, 19, -115.47, 6.4, 38, 6.4, "#508ba4")
   for (let i = -1; i <= 1; i++) {
     b.box(i * 2.86, 19, -112.16, 0.42, 38, 0.42, white)
@@ -155,6 +157,7 @@ function horizon(b: Batch) {
   b.box(0, 41.18, -115.47, 4.3, 6.7, 4.3, "#629bb5")
   b.column(0, 47.76, -115.47, 0.26, 7.1, "#527b8b")
   b.shape("glow", 0, 51.46, -115.47, 0.43, 0.44, 0.43, "#ffe594")
+  b.place(0, 0, 0, 0)
   b.box(0, 0.17, -118, 19, 1.1, 17, "#438464")
   b.box(0, 0.17, -120, 72, 0.8, 7, "#e4c189")
 }
@@ -174,6 +177,7 @@ function yachts(b: Batch) {
 
 export function harbor(root: Group, shapes: Shapes, ground: Ground, obstacles: Obstacle[]) {
   const sea = waterSurface(root)
+  const waves = tide(root)
   const pier = new Batch()
   quay(pier, ground, obstacles)
   beacon(pier, ground, obstacles)
@@ -184,13 +188,25 @@ export function harbor(root: Group, shapes: Shapes, ground: Ground, obstacles: O
   const fleet = new Group()
   const sailboats = new Batch()
   yachts(sailboats)
+  for (let i = 0; i < 4; i++) {
+    sailboats.place(0, 0, 0, i * Math.PI / 2)
+    for (let x = -104; x < 104; x += 16) {
+      sailboats.shape("taper", x, 0.08, 104.5, 0.77, 0.64, 0.77, coral)
+      sailboats.column(x, 0.53, 104.5, 0.22, 0.32, white)
+      sailboats.shape("glow", x, 0.76, 104.5, 0.2, 0.23, 0.2, "#ffc859")
+    }
+  }
   sailboats.finish(shapes, fleet)
   root.add(fleet)
   return {
     update(time: number) {
       sea.update(time)
+      waves.update(time)
       fleet.position.y = 0.12 * Math.sin(time * 1.4)
     },
-    dispose: sea.dispose,
+    dispose() {
+      sea.dispose()
+      waves.dispose()
+    },
   }
 }
