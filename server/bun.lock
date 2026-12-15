@@ -12,6 +12,7 @@
         "@aws-sdk/client-lambda": "^3.1190.0",
         "@aws-sdk/client-s3": "^3.1190.0",
         "@aws-sdk/client-sqs": "^3.1190.0",
+        "@aws-sdk/client-ssm": "3.1190.0",
         "@aws-sdk/s3-request-presigner": "^3.1190.0",
         "@better-auth/drizzle-adapter": "1.7.30",
         "@neondatabase/serverless": "^1.2.2",
@@ -29,6 +30,7 @@
         "@hono/cli": "^1.0.0",
         "@types/bun": "latest",
         "drizzle-kit": "^1.0.0-rc.6",
+        "esbuild": "0.25.12",
       },
     },
   },
@@ -50,6 +52,8 @@
     "@aws-sdk/client-s3": ["@aws-sdk/client-s3@3.1190.0", "", { "dependencies": { "@aws-sdk/checksums": "^3.1002.10", "@aws-sdk/core": "^3.982.0", "@aws-sdk/credential-provider-node": "^3.973.0", "@aws-sdk/middleware-sdk-s3": "^3.972.96", "@aws-sdk/signature-v4-multi-region": "^3.996.53", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.42.0", "@smithy/fetch-http-handler": "^5.8.1", "@smithy/node-http-handler": "^4.14.2", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-CwgTzWC+HDZ02EoHZlad2caiRhXHbcrjrOKq9EeXYAXMqPrmUepiX5d7S+2LxEbYOeb2GPPK/Xo31GzPl7T6aQ=="],
 
     "@aws-sdk/client-sqs": ["@aws-sdk/client-sqs@3.1190.0", "", { "dependencies": { "@aws-sdk/core": "^3.982.0", "@aws-sdk/credential-provider-node": "^3.973.0", "@aws-sdk/middleware-sdk-sqs": "^3.972.52", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.42.0", "@smithy/fetch-http-handler": "^5.8.1", "@smithy/node-http-handler": "^4.14.2", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-5sM6IppPBPVKaKiQSCHBXEg4jVrEdhyOLYW8cisWGmKCxMfDqxBILMmz+rSzEYXyfm0KIxPtEU8wxfftUhn8aA=="],
+
+    "@aws-sdk/client-ssm": ["@aws-sdk/client-ssm@3.1190.0", "", { "dependencies": { "@aws-sdk/core": "^3.982.0", "@aws-sdk/credential-provider-node": "^3.973.0", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.42.0", "@smithy/fetch-http-handler": "^5.8.1", "@smithy/node-http-handler": "^4.14.2", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-dveNYpnM9G4g6Ei48n8ArKpNv37ZgEs9W2P48D1Zr3dhSCvBW4cmj7zXCHqfbhkUzSQwR+2igegcXF7p8U/JjQ=="],
 
     "@aws-sdk/core": ["@aws-sdk/core@3.982.0", "", { "dependencies": { "@aws-sdk/types": "^3.975.2", "@aws-sdk/xml-builder": "^3.972.45", "@aws/lambda-invoke-store": "^0.3.0", "@smithy/core": "^3.42.0", "@smithy/signature-v4": "^5.7.6", "@smithy/types": "^4.21.0", "bowser": "^2.11.0", "tslib": "^2.6.2" } }, "sha512-Y6n7BaJCmWFsu/4iREXFi4mfoBWzSB2l0+pmRprY2zAaVggTFkBK8xAby96QEEetl8CKG5EJH0MaDd6Q8h+jAA=="],
 

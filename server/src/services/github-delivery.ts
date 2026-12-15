@@ -1,3 +1,4 @@
+import { dispatchBuild } from '../integrations/aws/deployment-queue';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../config/db';
@@ -72,6 +73,7 @@ async function applyDelivery(event: Delivery, project: Project) {
       if (route.autoAssign) await scheduleProduction(tx, route, deployment.id);
     }
     console.info('GitHub deployment', deployment.id, deployment.environment, event.sha);
+    return deployment.id;
   });
 }
 
@@ -80,5 +82,8 @@ export async function handleDelivery(message: unknown) {
   const matches = await db.select().from(projects).where(and(
     eq(projects.githubInstallationId, event.installationId), eq(projects.repositoryId, event.repositoryId),
   ));
-  for (const project of matches) await applyDelivery(event, project);
+  for (const project of matches) {
+    const id = await applyDelivery(event, project);
+    if (id) await dispatchBuild(id);
+  }
 }

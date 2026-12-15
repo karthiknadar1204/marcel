@@ -1,6 +1,6 @@
 import { recordEvent, notifyDeployment } from './deployment-events';
 import { and, eq, gt, inArray, lte, sql } from 'drizzle-orm';
-import { db } from '../config/db';
+import { db, type Transaction } from '../config/db';
 import { clearPending } from './production';
 import { buildJobs, deploymentEvents, deployments } from '../models';
 
@@ -11,13 +11,14 @@ const leaseFields = {
   leaseToken: sql<string>`${buildJobs.leaseToken}`.as('lease_token'),
 };
 
-export async function claimBuildJob(source: 'queued' | 'expired') {
+export async function claimBuildJob(source: 'queued' | 'expired', selection?: { id: string; tx: Transaction }) {
   const queued = source === 'queued';
   const due = queued ? buildJobs.availableAt : buildJobs.leaseExpiresAt;
   const candidate = db.$with('candidate').as(
     db.select({ id: deployments.id }).from(buildJobs)
       .innerJoin(deployments, eq(deployments.id, buildJobs.deploymentId))
       .where(and(
+        selection && eq(buildJobs.deploymentId, selection.id),
         eq(buildJobs.status, queued ? 'queued' : 'running'),
         eq(deployments.status, queued ? 'queued' : 'preparing'),
         lte(due, sql`now()`),
@@ -42,7 +43,7 @@ export async function claimBuildJob(source: 'queued' | 'expired') {
     db.insert(deploymentEvents).select(db.select({ deploymentId: preparing.id, status: preparing.status }).from(preparing)).returning({ notice: notifyDeployment }),
   );
 
-  const jobs = await db.with(candidate, claimed, preparing, recorded).select({
+  const jobs = await (selection?.tx ?? db).with(candidate, claimed, preparing, recorded).select({
     deploymentId: claimed.deploymentId, leaseToken: claimed.leaseToken, attempts: claimed.attempts,
     projectId: deployments.projectId, repositoryId: deployments.repositoryId, githubInstallationId: deployments.githubInstallationId,
     commitSha: deployments.commitSha, root: deployments.root,

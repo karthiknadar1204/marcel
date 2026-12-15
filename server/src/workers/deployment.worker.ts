@@ -50,6 +50,11 @@ async function processNext(stack: BuildStack | null, recover: boolean, signal: A
 }
 
 async function run(once: boolean, signal: AbortSignal) {
+  if (process.env.MARCEL_DEPLOYMENT_QUEUE_URL) {
+    console.error('Cloud orchestration is enabled. Disable the queue before starting a local worker.');
+    process.exitCode = 1;
+    return;
+  }
   const name = process.env.MARCEL_BUILD_STACK;
   const stack = name ? await loadBuildStack(name) : null;
   const hosting = stack && process.env.MARCEL_HOSTING_STACK;

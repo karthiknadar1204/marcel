@@ -9,7 +9,7 @@ import { awsConfig, type BuildStack } from '../integrations/aws/build-stack';
 import { projectSourceDirectory, removeCheckout } from '../services/source-files';
 
 const ecs = new ECSClient(awsConfig);
-const timeout = 15 * 60_000;
+export const timeout = 15 * 60_000;
 const errors: Record<number, string> = {
   10: 'The builder could not open the source archive.',
   11: 'Dependency installation failed. Check the lockfile and package manager.',
@@ -19,7 +19,7 @@ const errors: Record<number, string> = {
   15: 'The build exceeded the ten-minute limit.',
 };
 
-async function launch(job: Execution, stack: BuildStack, signal: AbortSignal) {
+export async function launch(job: Execution, stack: BuildStack, signal: AbortSignal) {
   const directory = join(projectSourceDirectory(job.projectId), job.deploymentId);
   const archive = await archiveBuildInput(job, directory, process.env.PROJECT_ENCRYPTION_KEY!);
   const environment = await stageBuild(archive, buildObjects(stack.Bucket, job), signal);
@@ -72,17 +72,18 @@ async function waitForBuild(job: Execution, cluster: string, task: string, signa
       previous = current?.lastStatus;
       console.info('Fargate', job.deploymentId, previous);
     }
-    if (current?.lastStatus === 'STOPPED') {
-      const exit = current.containers?.find(c => c.name === 'builder')?.exitCode;
-      if (exit === 0) return null;
-      return errors[exit ?? -1] ?? (exit === 137 ? 'Build terminated. Check memory usage.' : 'The build task stopped unexpectedly.');
-    }
+    if (current?.lastStatus === 'STOPPED') return buildFailure(current.containers?.find(c => c.name === 'builder')?.exitCode);
     if (Date.now() >= deadline) {
       if (current) await ecs.send(new StopTaskCommand({ cluster, task, reason: 'Marcel build deadline reached' }));
       return 'The Fargate task exceeded its time limit.';
     }
     await sleep(4000, undefined, { signal });
   }
+}
+
+export function buildFailure(exit: number | undefined) {
+  if (exit === 0) return null;
+  return errors[exit ?? -1] ?? (exit === 137 ? 'Build terminated. Check memory usage.' : 'The build task stopped unexpectedly.');
 }
 
 export async function executeBuild(job: Execution, stack: BuildStack, signal: AbortSignal) {

@@ -1,7 +1,5 @@
 import { ServiceError } from '../errors/service-error';
 import { z } from 'zod';
-import { githubApp } from '../config/auth';
-import { selectAccount } from './github';
 import { downloadArchive, GitHubError, githubRequest, installationToken, repositoryData } from '../integrations/github/client';
 import { sha } from '../validators/source';
 
@@ -33,6 +31,7 @@ export function sourceError(error: unknown) {
 }
 
 export async function linkedSource(headers: Headers, accountId: string, id: number) {
+  const { selectAccount } = await import('./github');
   const selected = await selectAccount(headers, accountId);
   if (selected.status !== 'selected' || !selected.token) throw new ServiceError(403, 'Reconnect this GitHub account.');
   const response = await githubRequest(`/repositories/${id}`, selected.token);
@@ -90,7 +89,7 @@ export class GitHubSource {
 }
 
 export async function installationSource(fullName: string, repositoryId: number, installationId: number) {
-  if (!githubApp || !process.env.GITHUB_APP_PRIVATE_KEY_PATH) {
+  if (!process.env.GITHUB_CLIENT_ID || !(process.env.GITHUB_APP_PRIVATE_KEY || process.env.GITHUB_APP_PRIVATE_KEY_PATH)) {
     throw new ServiceError(503, 'GitHub App signing is not configured.');
   }
   return new GitHubSource(fullName, await installationToken(repositoryId, installationId));
