@@ -226,6 +226,33 @@ function openStudio(group: Group, shapes: Shapes, project: Studio) {
   b.finish(shapes, shell)
 }
 
+function vacantStreet(parent: Group, row: Lot[]) {
+  const root = new Group()
+  parent.add(root)
+  let previous = ""
+  let shapes: Shapes | undefined
+  return {
+    refresh(occupied: ReadonlyMap<number, Studio>, visiting: number | undefined) {
+      const empty = row.filter(({ slot }) => slot !== visiting && !occupied.has(slot))
+      const key = empty.map(({ slot }) => slot).join(",")
+      if (key === previous) return
+      previous = key
+      root.clear()
+      shapes?.dispose()
+      shapes = undefined
+      if (!empty.length) return
+      shapes = new Shapes()
+      const batch = new Batch()
+      for (const lot of empty) studio(batch, lot)
+      batch.finish(shapes, root)
+    },
+    dispose() {
+      root.removeFromParent()
+      shapes?.dispose()
+    },
+  }
+}
+
 export function buildStreets(parent: Group, shapes: Shapes, ground: Ground) {
   const permanent = new Batch()
   for (const lot of [...lots, ...landmarks]) {
@@ -233,6 +260,7 @@ export function buildStreets(parent: Group, shapes: Shapes, ground: Ground) {
     if (lot.slot >= 32) studio(permanent, lot)
   }
   permanent.finish(shapes, parent)
+  const streets = [1, -1].map(dir => vacantStreet(parent, lots.filter(lot => lot.dir === dir)))
   const rooms = new Map<number, { root: Group; shapes: Shapes; key: string }>()
   function clear(slot: number) {
     const room = rooms.get(slot)
@@ -244,9 +272,14 @@ export function buildStreets(parent: Group, shapes: Shapes, ground: Ground) {
   return {
     refresh(projects: Studio[], visiting: number | undefined) {
       const byLot = new Map(projects.map((s) => [s.slot, s]))
+      for (const street of streets) street.refresh(byLot, visiting)
       for (const lot of lots) {
         const project = byLot.get(lot.slot)
-        const key = project ? JSON.stringify([project.slug, project.color, project.furniture]) : ""
+        if (!project) {
+          clear(lot.slot)
+          continue
+        }
+        const key = JSON.stringify([project.slug, project.color, project.furniture])
         const current = rooms.get(lot.slot)
         if (current?.key === key) {
           current.root.visible = lot.slot !== visiting
@@ -255,18 +288,14 @@ export function buildStreets(parent: Group, shapes: Shapes, ground: Ground) {
         clear(lot.slot)
         const root = new Group(),
           forms = new Shapes()
-        if (project) openStudio(root, forms, project)
-        else {
-          const b = new Batch()
-          studio(b, lot)
-          b.finish(forms, root)
-        }
+        openStudio(root, forms, project)
         root.visible = lot.slot !== visiting
         parent.add(root)
         rooms.set(lot.slot, { root, shapes: forms, key })
       }
     },
     dispose() {
+      for (const street of streets) street.dispose()
       for (const slot of rooms.keys()) clear(slot)
     },
   }
