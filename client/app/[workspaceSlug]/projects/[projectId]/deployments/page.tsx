@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import type { ProjectHistory, Release } from "@/lib/projects";
 import { getHistory, requireWorkspaceUser } from "@/lib/session";
+import { SessionUnavailable } from "@/app/session-unavailable";
 import { DeploymentTime, RecentDeployments } from "../../../deployment-summary";
 import { Workspace } from "../../../workspace";
 import { HistorySkeleton } from "../../../workspace-skeletons";
@@ -15,6 +16,7 @@ export const metadata: Metadata = { title: "Deployments | Marcel" };
 export default async function DeploymentsPage({ params, searchParams }: PageProps<"/[workspaceSlug]/projects/[projectId]/deployments">) {
   const { workspaceSlug, projectId } = await params;
   const user = await requireWorkspaceUser(workspaceSlug, "/login");
+  if (!user) return <SessionUnavailable />;
   const query = await searchParams;
   const view = query.view === "releases" ? "releases" : "deployments";
   const requested = Number(query.page);

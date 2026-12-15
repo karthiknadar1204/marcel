@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { targetLabels } from "@/lib/projects";
 import { getProject, requireWorkspaceUser } from "@/lib/session";
+import { SessionUnavailable } from "@/app/session-unavailable";
 import { ProjectSetup } from "../../import/project-setup";
 import { ProjectOverviewSkeleton, ProjectSetupSkeleton } from "../../workspace-skeletons";
 import { Workspace } from "../../workspace";
@@ -18,6 +19,7 @@ export const metadata: Metadata = { title: "Project | Marcel" };
 export default async function ProjectPage({ params, searchParams }: PageProps<"/[workspaceSlug]/projects/[projectId]">) {
   const { workspaceSlug, projectId } = await params;
   const user = await requireWorkspaceUser(workspaceSlug, "/login");
+  if (!user) return <SessionUnavailable />;
   const { edit, existing } = await searchParams;
   const editing = edit === "1";
   return <Workspace user={user}>

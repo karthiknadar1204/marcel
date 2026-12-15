@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
+import { SessionUnavailable } from "../session-unavailable";
 import { Wordmark } from "../wordmark";
 import { ProviderButtons } from "./provider-buttons";
 import "../auth.css";
@@ -11,6 +12,7 @@ export const metadata: Metadata = { title: "Sign in | Marcel" };
 
 export default async function Login({ searchParams }: PageProps<"/login">) {
   const [session, { error, next }] = await Promise.all([getSession(), searchParams]);
+  if (session === "unavailable") return <SessionUnavailable />;
   const suffix = next === "import" ? "/import" : "";
   if (session) redirect(`/${session.user.workspaceSlug}${suffix}`);
   const message = error === "access_denied" ? "Sign-in was canceled. You can try again." :

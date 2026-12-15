@@ -24,6 +24,7 @@ async function sessionRequest(path: SessionPath, query?: URLSearchParams, mutati
   if (query) url.search = query.toString();
   return fetch(url, {
     ...mutation,
+    signal: path === "/api/auth/get-session" ? AbortSignal.timeout(8000) : undefined,
     headers: {
       cookie: `${token.name}=${encodeURIComponent(token.value)}`,
       ...(mutation && { "Content-Type": "application/json" }),
@@ -32,27 +33,33 @@ async function sessionRequest(path: SessionPath, query?: URLSearchParams, mutati
   });
 }
 
-export async function getSession(): Promise<Session | null> {
-  const response = await sessionRequest("/api/auth/get-session");
-  if (!response) return null;
-  if (!response.ok) throw new Error("Unable to read the Marcel session");
-  const session: Session | null = await response.json();
-  if (session && !workspaceSlugPattern.test(session.user.workspaceSlug)) {
-    throw new Error("Invalid workspace address in the Marcel session");
-  }
+export async function getSession(): Promise<Session | null | "unavailable"> {
+  const response = await sessionRequest("/api/auth/get-session").catch(() => undefined);
+  if (response === null || response?.status === 401) return null;
+  if (!response?.ok) return "unavailable";
+  const session: Session | null | undefined = await response.json().catch(() => undefined);
+  if (session === null) return null;
+  if (!session?.user || !workspaceSlugPattern.test(session.user.workspaceSlug)) return "unavailable";
   return session;
+}
+
+export const sessionError = "Marcel couldn’t check your session. Try again in a moment.";
+
+export function sessionUnavailableResponse() {
+  return new Response(sessionError, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } });
 }
 
 export async function requireUser(loginPath: LoginPath) {
   const session = await getSession();
-  if (!session) redirect(loginPath);
+  if (session === null) redirect(loginPath);
+  if (session === "unavailable") return null;
   return session.user;
 }
 
 export async function requireWorkspaceUser(slug: string, loginPath: LoginPath) {
   if (!workspaceSlugPattern.test(slug)) notFound();
   const user = await requireUser(loginPath);
-  if (slug !== user.workspaceSlug) notFound();
+  if (user && slug !== user.workspaceSlug) notFound();
   return user;
 }
 

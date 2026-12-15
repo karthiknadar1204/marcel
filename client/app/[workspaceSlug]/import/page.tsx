@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { getRepositoryAccess, requireWorkspaceUser } from "@/lib/session";
+import { SessionUnavailable } from "@/app/session-unavailable";
 import { Workspace } from "../workspace";
 import { ProjectSetupSkeleton, RepositoryPickerSkeleton } from "../workspace-skeletons";
 import { RepositoryPanel } from "./github-account-menu";
@@ -48,6 +49,7 @@ async function GitHubSource({ workspace, account }: { workspace: string; account
 
 export default async function ImportProject({ params, searchParams }: PageProps<"/[workspaceSlug]/import">) {
   const user = await requireWorkspaceUser((await params).workspaceSlug, "/login?next=import");
+  if (!user) return <SessionUnavailable />;
   const { error, account, repository } = await searchParams;
   const requestedAccount = typeof account === "string" ? account : undefined;
 

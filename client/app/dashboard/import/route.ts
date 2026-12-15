@@ -1,12 +1,13 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getGitHubInstallation, requireUser } from "@/lib/session";
+import { getGitHubInstallation, requireUser, sessionUnavailableResponse } from "@/lib/session";
 
 const accountCookie = "marcel.github-import";
 const cookiePath = "/dashboard/import";
 
 export async function GET(request: Request) {
   const user = await requireUser("/login?next=import");
+  if (!user) return sessionUnavailableResponse();
   const picker = `/${user.workspaceSlug}/import`;
   const { searchParams, protocol } = new URL(request.url);
   const action = searchParams.get("github");

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { targetLabels } from "@/lib/projects";
 import { getDeployment, requireWorkspaceUser } from "@/lib/session";
+import { SessionUnavailable } from "@/app/session-unavailable";
 import { Workspace } from "../../../../workspace";
 import { DeploymentSkeleton } from "../../../../workspace-skeletons";
 import { DeploymentStatus, DeploymentTime } from "../../../../deployment-summary";
@@ -16,6 +17,7 @@ export const metadata: Metadata = { title: "Deployment | Marcel" };
 export default async function DeploymentPage({ params }: PageProps<"/[workspaceSlug]/projects/[projectId]/deployments/[deploymentId]">) {
   const { workspaceSlug, projectId, deploymentId } = await params;
   const user = await requireWorkspaceUser(workspaceSlug, "/login");
+  if (!user) return <SessionUnavailable />;
   const path = `/${workspaceSlug}/projects/${projectId}`;
   return <Workspace user={user}>
     <div className="repo-import">

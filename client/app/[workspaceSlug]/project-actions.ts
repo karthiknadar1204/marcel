@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { DeploymentRequest, ProductionAction, ProjectSettings, ProjectSource } from "@/lib/projects";
-import { changeRelease, createDeployment, mutateProject, requireWorkspaceUser } from "@/lib/session";
+import { changeRelease, createDeployment, mutateProject, requireWorkspaceUser, sessionError } from "@/lib/session";
 
 export async function saveProject(workspace: string, id: string | null, input: ProjectSettings | (ProjectSettings & ProjectSource)) {
   const user = await requireWorkspaceUser(workspace, "/login");
+  if (!user) return sessionError;
   const response = await mutateProject(id, id === null ? "POST" : "PUT", JSON.stringify(input));
   if (response === null || response?.status === 401) redirect("/login");
   if (!response) return "Couldn’t reach Marcel. Try saving again.";
@@ -19,6 +20,7 @@ export async function saveProject(workspace: string, id: string | null, input: P
 
 export async function deployProject(workspace: string, id: string, input: DeploymentRequest) {
   const user = await requireWorkspaceUser(workspace, "/login");
+  if (!user) return sessionError;
   const response = await createDeployment(id, input);
   if (response === null || response?.status === 401) redirect("/login");
   const result = await response?.json().catch(() => null);
@@ -31,6 +33,7 @@ export async function deployProject(workspace: string, id: string, input: Deploy
 
 export async function updateProduction(workspace: string, id: string, input: ProductionAction) {
   const user = await requireWorkspaceUser(workspace, "/login");
+  if (!user) return sessionError;
   const response = await changeRelease(id, input);
   if (response === null || response?.status === 401) redirect("/login");
   const result = await response?.json().catch(() => null);
@@ -43,6 +46,7 @@ export async function updateProduction(workspace: string, id: string, input: Pro
 
 export async function deleteProject(workspace: string, id: string) {
   const user = await requireWorkspaceUser(workspace, "/login");
+  if (!user) return sessionError;
   const response = await mutateProject(id, "DELETE");
   if (response === null || response?.status === 401) redirect("/login");
   if (!response?.ok && response?.status !== 404) return "Couldn’t delete this project. Try again.";

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { getLinkedProviders, requireWorkspaceUser } from "@/lib/session";
+import { SessionUnavailable } from "@/app/session-unavailable";
 import { ConnectionSkeleton, ProjectListSkeleton } from "./workspace-skeletons";
 import { WorkspaceProjects } from "./projects-list";
 import { WorkspaceDeployments } from "./deployment-summary";
@@ -21,6 +22,7 @@ async function ProviderConnection({ provider }: { provider: "google" | "github" 
 
 export default async function Overview({ params, searchParams }: PageProps<"/[workspaceSlug]">) {
   const user = await requireWorkspaceUser((await params).workspaceSlug, "/login");
+  if (!user) return <SessionUnavailable />;
   const requested = Number((await searchParams).page);
   const page = Number.isInteger(requested) && requested > 0 && requested <= 100000 ? requested : 1;
   return (
