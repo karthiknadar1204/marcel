@@ -5,6 +5,7 @@ import { Workspace } from "@/components/workspace/workspace";
 import { getProject } from "@/lib/api/projects";
 import { requireWorkspaceUser, type WorkspaceUser } from "@/lib/api/session";
 import "@/styles/project-shell.css";
+import "@/styles/runtime.css";
 
 export default async function ProjectLayout({ params, children }: LayoutProps<"/[workspaceSlug]/projects/[projectId]">) {
   const { workspaceSlug, projectId } = await params;
@@ -20,7 +21,9 @@ async function ProjectFrame({ user, projectId, children }: { user: WorkspaceUser
   const workspaceSlug = user.workspaceSlug;
   if (!project) return <Workspace user={user}><p role="alert">Couldn’t load the project. <a href={`/${workspaceSlug}/projects/${projectId}`}>Try again</a></p></Workspace>;
 
-  return <Workspace user={user} project={{ id: project.id, name: project.name, framework: project.source?.framework ?? null }}>
+  return <Workspace user={user} project={{ id: project.id, name: project.name,
+    releases: project.deployments.map(item => ({ id: item.id, label: item.commitSha.slice(0, 7) + " · " + item.branch })),
+    framework: project.source?.framework ?? null }}>
     {children}
   </Workspace>;
 }

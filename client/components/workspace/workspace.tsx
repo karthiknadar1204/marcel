@@ -8,7 +8,7 @@ import { ProjectSwitcher } from "./project-switcher";
 type Props = {
   children: React.ReactNode;
   user: WorkspaceUser;
-  project?: { id: string; name: string; framework: string | null };
+  project?: { id: string; name: string; framework: string | null; releases: { id: string; label: string }[] };
 };
 
 export function Workspace({ children, user, project }: Props) {
@@ -34,7 +34,7 @@ export function Workspace({ children, user, project }: Props) {
         </div>
       </header>
       <div className={project ? "project-layout" : "workspace-width"}>
-        {project && <ProjectNavigation workspace={user.workspaceSlug} id={project.id} />}
+        {project && <ProjectNavigation workspace={user.workspaceSlug} id={project.id} releases={project.releases} />}
         <main id="workspace-main" className="workspace-main">{children}</main>
       </div>
     </div>

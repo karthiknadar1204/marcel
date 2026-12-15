@@ -32,6 +32,8 @@ export async function DeploymentDetails({ path, workspace, projectId, deployment
       <header>
         <h1>Deployment details</h1>
         <div className="release-buttons">
+          {visit && <Link className={buttonVariants({ variant: "outline" })}
+            href={`${path}/logs?deployment=${deploymentId}&range=1440`}>Runtime logs</Link>}
           {active && status !== "publishing" && <CancelBuild workspace={workspace} projectId={projectId} deploymentId={deploymentId} />}
           {!live && previewUrl && status === "ready" &&
             <ReleaseAction {...release} key={production.revision} target={{ id: deploymentId, commitSha }}

@@ -12,6 +12,9 @@ for (const [path, login] of [
   ["/example-1000/projects/sample-draft/environment", "/login"],
   ["/example-1000/projects/sample-draft/settings", "/login"],
   ["/example-1000/projects/sample-draft/logs", "/login"],
+  ["/example-1000/projects/sample-draft/build-logs", "/login"],
+  ["/example-1000/projects/sample-draft/traces", "/login"],
+  ["/example-1000/projects/sample-draft/observability", "/login"],
   ["/example-1000/projects/sample-draft/deployments?view=releases", "/login"],
   ["/example-1000/projects/sample-draft/deployments/sample-build", "/login"],
 ]) {
