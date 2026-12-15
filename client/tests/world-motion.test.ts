@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { arrival, lots, spawn } from "../lib/world/layout";
+import { regionalHeight } from "../lib/world/region";
+import { onLand } from "../lib/world/geography";
 import { Motion, idle } from "../lib/world/motion";
 
 const walk = { ...idle, forward: 1 };
@@ -83,10 +85,10 @@ test("gliders take off before accelerating, clear roofs and land safely from the
   assert.equal(motion.pose.z, spawn.z);
   move(motion, { ...walk, boost: true }, 7);
   assert.ok(motion.pose.y > 36 && motion.pose.y <= 42);
-  assert.equal(motion.pose.z, -103);
+  assert.ok(motion.pose.z < -138 && motion.pose.z > -205);
   motion.teleport({ ...motion.pose });
   assert.ok(motion.pose.y > 36);
   motion.change("walk");
-  assert.equal(motion.pose.y, 0);
-  assert.ok(motion.pose.z >= -65);
+  assert.equal(motion.pose.y, regionalHeight(motion.pose.x, motion.pose.z));
+  assert.ok(onLand(motion.pose.x, motion.pose.z, 0.34));
 });

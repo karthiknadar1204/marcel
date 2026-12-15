@@ -45,9 +45,10 @@ export class Stunts {
 
   step(p: Pose, ground: number, input: Input, dt: number) {
     const surfing = p.mode === "surf";
+    const onRamp = !surfing && p.x >= 118 && p.x <= 157 && p.z >= 52 && p.z <= 72;
     const slope = (ground - p.y) / dt;
-    if (!this.flying && (input.jump || (!surfing && this.velocity > 2 && slope < this.velocity * 0.4))) {
-      this.fromRamp = !surfing && p.y > 0.8;
+    if (!this.flying && (input.jump || (onRamp && this.velocity > 2 && slope < this.velocity * 0.4))) {
+      this.fromRamp = onRamp && p.y > 0.8;
       this.velocity = this.fromRamp
         ? clamp(this.velocity + 2, 6, 9.8)
         : surfing

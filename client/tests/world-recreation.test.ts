@@ -50,7 +50,7 @@ test("aircraft take off, bank, cruise within bounds and switch to a glider at sa
     }
     assert.ok(restored.pose.y > 65);
     restored.change("glide");
-    assert.ok(restored.pose.y <= 42);
+    assert.ok(restored.pose.y <= 64);
     restored.change("walk");
     assert.ok(onLand(restored.pose.x, restored.pose.z, 0.34));
     assert.equal(restored.pose.y, 0);

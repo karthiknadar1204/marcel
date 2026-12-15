@@ -1,3 +1,4 @@
+import { regionalLand, regions, underBridge, downtown } from "./region";
 import { spawn } from "./layout";
 import type { Point, Pose } from "./types";
 
@@ -17,15 +18,14 @@ export function airportLand(x: number, z: number, r: number) {
 
 export function onLand(x: number, z: number, r: number) {
   const bridge = x >= 68 && x <= 116 && Math.abs(z - 31) < 4.85 - r;
-  return bridge || airportLand(x, z, r) || Math.max(Math.abs(x), Math.abs(z)) < 70 - r;
+  return regionalLand(x, z, r) || bridge || airportLand(x, z, r) || Math.max(Math.abs(x), Math.abs(z)) < 70 - r;
 }
 
 export function openWater(x: number, z: number) {
   return (
     Math.max(Math.abs(x), Math.abs(z)) >= 72 &&
-    x >= -103 &&
-    x <= 248 &&
-    Math.abs(z) <= 103 &&
+    Math.max(Math.abs(x), Math.abs(z)) <= 516 &&
+    (!regionalLand(x, z, -2) || underBridge(x, z)) &&
     !airportLand(x, z, -2) &&
     !(x >= 69 && x <= 115 && Math.abs(z - 31) < 7)
   );
@@ -34,10 +34,29 @@ export function openWater(x: number, z: number) {
 export function landingSite(point: Point) {
   if (onLand(point.x, point.z, 2)) return { x: point.x, z: point.z };
   const east = point.x > 92;
-  return {
+  const core = {
     x: Math.min(east ? 218 : 65, Math.max(east ? 118 : -65, point.x)),
     z: Math.min(east ? 86 : 65, Math.max(east ? -86 : -65, point.z)),
   };
+  const distance = (p: Point) => Math.hypot(p.x - point.x, p.z - point.z);
+  let closest = core;
+  for (const r of regions) {
+    const candidate = {
+      x: r.x + Math.max(-r.w / 2 + 4, Math.min(r.w / 2 - 4, point.x - r.x)),
+      z: r.z + Math.max(-r.d / 2 + 4, Math.min(r.d / 2 - 4, point.z - r.z)),
+    };
+    if (distance(candidate) < distance(closest)) closest = candidate;
+  }
+  return closest;
+}
+
+export function skyline({ x, z }: Point) {
+  const approach = Math.max(
+    0,
+    Math.abs(x - downtown.x) - downtown.w / 2,
+    Math.abs(z - downtown.z) - downtown.d / 2,
+  );
+  return Math.max(0, 1 - approach / 118);
 }
 
 export function isAircraft(mode: Pose["mode"]) {

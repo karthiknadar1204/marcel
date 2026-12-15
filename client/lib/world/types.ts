@@ -19,10 +19,11 @@ export const profileSchema = z.object({
 
 export const poseSchema = z.object({
   room: z.string().max(80).optional(),
-  x: z.number().min(-105).max(250),
+  x: z.number().min(-520).max(520),
   y: z.number().min(-1).max(72),
-  z: z.number().min(-105).max(105),
+  z: z.number().min(-520).max(520),
   yaw: z.number(),
+  carColor: color.optional(),
   pitch: z.number().min(-7).max(7).optional(),
   roll: z.number().min(-7).max(7).optional(),
   speed: z.number().min(-10).max(48),
@@ -32,7 +33,24 @@ export const poseSchema = z.object({
 });
 
 export const furnitureSchema = z.object({
-  kind: z.enum(["desk", "sofa", "plant", "shelf", "lamp", "table", "rug", "chair"]),
+  kind: z.enum([
+    "desk",
+    "sofa",
+    "plant",
+    "shelf",
+    "lamp",
+    "table",
+    "rug",
+    "chair",
+    "bed",
+    "arcade",
+    "planter",
+    "screen",
+    "speaker",
+    "counter",
+    "bench",
+    "pedestal",
+  ]),
   x: z.number().min(-6).max(6),
   z: z.number().min(-5).max(5),
   turn: z.int().min(0).max(3),

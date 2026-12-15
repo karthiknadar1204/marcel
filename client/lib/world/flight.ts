@@ -1,4 +1,5 @@
 import { clamp, ease, wrap, type Input } from "./dynamics";
+import { skyline } from "./geography";
 import type { Pose } from "./types";
 
 export class Flight {
@@ -46,7 +47,9 @@ export class Flight {
     const atField = plane ? onStrip : onPad;
     if (lift) this.altitude = clamp(this.altitude + lift * dt * 20, atField ? 0 : 26, 68);
     if (!atField) this.altitude = Math.max(this.altitude, 26);
-    const climb = clamp((this.altitude - p.y) * 1.7, -12, 14);
+    const clearance = skyline(p);
+    const targetHeight = clearance ? Math.max(this.altitude, 26 + 31 * clearance) : this.altitude;
+    const climb = clamp((targetHeight - p.y) * 1.7, -12, 14);
     p.y += climb * dt;
     if (atField && p.y < 0.4 && this.altitude === 0) {
       this.cruising = false;
@@ -56,7 +59,7 @@ export class Flight {
       return;
     }
     const margin = plane ? Math.max(15, p.speed * 0.76) : 6;
-    const edge = Math.min(248 - p.x, p.x + 103, 103 - Math.abs(p.z));
+    const edge = 516 - Math.max(Math.abs(p.x), Math.abs(p.z));
     const inward = Math.atan2(76 - p.x, -p.z);
     const delta = wrap(inward - p.yaw);
     if (edge < margin && Math.abs(delta) > 1.28) this.returning = true;
@@ -66,8 +69,8 @@ export class Flight {
     const lifted = p.y > 9;
     if (lifted) p.yaw = wrap(p.yaw - steer * rate * dt);
     const travel = plane || lifted ? p.speed * dt : 0;
-    p.x = clamp(p.x + Math.sin(p.yaw) * travel, -103, 248);
-    p.z = clamp(p.z + Math.cos(p.yaw) * travel, -103, 103);
+    p.x = clamp(p.x + Math.sin(p.yaw) * travel, -516, 516);
+    p.z = clamp(p.z + Math.cos(p.yaw) * travel, -516, 516);
     const pitch = plane ? -climb * 0.019 : p.speed * 0.009;
     p.pitch = (p.pitch ?? 0) + (pitch - (p.pitch ?? 0)) * ease(5, dt);
     p.roll = (p.roll ?? 0) + ((lifted ? steer : 0) * (plane ? 0.68 : 0.28) - (p.roll ?? 0)) * ease(5.7, dt);

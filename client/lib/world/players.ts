@@ -53,6 +53,7 @@ function peer(player: Player) {
       pose.roll = (pose.roll ?? 0) + wrap((target.roll ?? 0) - (pose.roll ?? 0)) * blend;
       tag.position.y = ["glide", "plane", "helicopter"].includes(target.mode) ? 3.8 : 2.35;
       pose.mode = target.mode;
+      pose.carColor = target.carColor;
       pose.emote = target.emote;
       actor.update(pose, t, dt);
     },

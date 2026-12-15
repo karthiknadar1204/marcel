@@ -1,3 +1,4 @@
+import { regions, inside, destinations, bridges } from "./region";
 import { airport, helipad, runway, stuntPark, airportLand } from "./geography";
 import { distance, landmarks, spawn } from "./layout";
 import type { Point, Pose } from "./types";
@@ -48,6 +49,7 @@ export const places: (Point & { name: string; yaw?: number })[] = [
   { name: "Surf beach", x: 40, z: 61, yaw: 0 },
   { name: "Runway", ...runway, yaw: Math.PI },
   { name: "Helipad", ...helipad, yaw: -Math.PI / 2 },
+  ...destinations,
   { name: "Fountain Square", x: 0, z: 9 },
   { name: "North Arcade", x: -10, z: -48.5 },
   { name: "Marcel Café", x: 10, z: -48.5 },
@@ -62,6 +64,9 @@ export const places: (Point & { name: string; yaw?: number })[] = [
 ];
 
 export function locationName({ x, z }: Point) {
+  const region = regions.find((r) => inside(r, x, z, 0));
+  if (region) return region.name;
+  if (bridges.some((b) => inside(b, x, z, 0))) return "Coast Highway";
   if (airportLand(x, z, 0))
     return x > 175 ? "Runway" : x < 160 && z > 39 ? "Stunt park" : z < -30 ? "Helipad" : "Marcel Airport";
   if (x >= 70 && x < 114 && Math.abs(z - 31) < 5) return "Airport bridge";
