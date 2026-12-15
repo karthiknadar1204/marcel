@@ -52,6 +52,17 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     return events.map(event => event.status);
   }
 
+  test('the standalone worker processes one job in order with --once', async () => {
+    const first = await enqueue();
+    const second = await enqueue();
+    const worker = Bun.spawn([process.execPath, 'run', 'worker', '--once'], {
+      cwd: import.meta.dir + '/..', stdout: 'pipe', stderr: 'pipe',
+    });
+    expect(await worker.exited).toBe(0);
+    expect(await history(first)).toEqual(['queued', 'preparing']);
+    expect(await history(second)).toEqual(['queued']);
+  }, 30000);
+
   test('only one worker can claim a deployment and record its start', async () => {
     const id = await enqueue();
     const results = await Promise.all([claimBuildJob('queued'), claimBuildJob('queued')]);
