@@ -156,7 +156,10 @@ export function StudioDetails({w}:{w:WorldState}) {
     <div className="mw-line">{s.verified&&<IconRosetteDiscountCheckFilled size={19} color="#087a67"/>}<b>{s.category}</b> · {new URL(s.url).hostname}</div>
     {s.description && <p>{s.description}</p>}
     {!draft&&!isPick(s)&&<p>{s.visits} studio {s.visits===1?"visitor":"visitors"} · {s.clicks} website {s.clicks===1?"click":"clicks"} · {s.verified?"Verified":"Community link"}</p>}
-    {!w.failed&&<button className="mw-primary" onClick={()=>w.visit(s)}>Go to studio</button>}
+    {!w.failed&&<div className="mw-line">
+      {w.hud.pose.room !== s.slug && !draft && <button className="mw-primary" onClick={()=>w.enter(s)}>Enter studio</button>}
+      <button className="mw-secondary" onClick={()=>w.visit(s)}>{w.hud.pose.room===s.slug?"Leave studio":"Go to studio"}</button>
+    </div>}
     <div className="mw-line">
       <a className="mw-secondary" href={s.url} target="_blank" rel="noopener noreferrer" onClick={()=>void record(s,w.visitor,"click").catch(()=>{})}>Visit website <IconArrowUpRight size={16}/></a>
       {!draft&&<>

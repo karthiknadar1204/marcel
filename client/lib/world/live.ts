@@ -20,6 +20,7 @@ type Callbacks = {
   chat: (id:string, name:string, text:string) => void;
   change: (connected: boolean, players: Player[]) => void;
   refresh: () => void;
+  resetChat: () => void;
 };
 
 export function connectWorld(origin: string, initial: Profile, events: Callbacks) {
@@ -47,6 +48,7 @@ export function connectWorld(origin: string, initial: Profile, events: Callbacks
     switch (msg.type) {
       case "welcome":
         clear();
+        events.resetChat();
         for (const player of msg.players) join(player);
         if (!online) send({type:"join",profile,pose:events.pose()});
         if (attempts) events.refresh();
@@ -75,6 +77,8 @@ export function connectWorld(origin: string, initial: Profile, events: Callbacks
     const url = new URL("/api/world/live",origin);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     url.searchParams.set("district", String(events.pose().district));
+    const room=events.pose().room;
+    if(room) url.searchParams.set("room",room);
     socket = new WebSocket(url);
     socket.onmessage = handle;
     lastSeen = performance.now();

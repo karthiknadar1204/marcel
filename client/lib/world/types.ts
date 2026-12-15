@@ -12,6 +12,7 @@ export const profileSchema = z.object({
 });
 
 export const poseSchema = z.object({
+  room: z.string().max(80).optional(),
   x: z.number().min(-105).max(105),
   y: z.number().min(-1).max(5),
   z: z.number().min(-105).max(105),
@@ -22,7 +23,15 @@ export const poseSchema = z.object({
   district: z.int().min(0).max(99),
 });
 
+export const furnitureSchema = z.object({
+  kind:z.enum(["desk","sofa","plant","shelf","lamp","table","rug","chair"]),
+  x:z.number().min(-6).max(6),
+  z:z.number().min(-5).max(5),
+  turn:z.int().min(0).max(3),
+});
+export type Furniture = z.infer<typeof furnitureSchema>;
 export const studioSchema = z.object({
+  furniture:z.array(furnitureSchema).max(24).nullish(),
   slug: z.string(),
   slot: z.int().nonnegative(),
   name: z.string(),

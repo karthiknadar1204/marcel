@@ -28,7 +28,7 @@ function ControlsPanel({w}:{w:WorldState}) {
         <button className="mw-primary" disabled={busy} onClick={login}>Sign in with Google</button>}
       <button className="mw-row" onClick={()=>w.patch({night:!p.night})}>Lighting <b>{p.night?"Dusk":"Day"}</b></button>
       <button className="mw-row" onClick={()=>{w.sound()?.toggle(p.muted);w.patch({muted:!p.muted});}}>City radio <b>{p.muted?"Off":"On"}</b></button>
-      <button className="mw-row" onClick={()=>{w.runtime()?.go(spawn);w.close();}}>Return to Fountain Square<IconChevronRight/></button>
+      <button className="mw-row" onClick={()=>{w.go(spawn);}}>Return to Fountain Square<IconChevronRight/></button>
       <button className="mw-row" onClick={()=>w.setPanel("map")}>Find a project<IconChevronRight/></button>
     </div>
     <h3>Controls</h3>
@@ -45,7 +45,7 @@ function Chat({w}:{w:WorldState}) {
   const end=useRef<HTMLDivElement>(null);
   useEffect(()=>{end.current?.scrollIntoView({block:"nearest"});},[w.messages]);
   return <>
-    <p>{w.online?"Visible to players in this district. Messages disappear on refresh.":"Reconnecting to district chat…"}</p>
+    <p>{w.online?"Visible to players in this "+(w.hud.pose.room?"studio":"district")+". Messages disappear on refresh.":"Reconnecting to chat…"}</p>
     <div className="mw-chat">
       {w.messages.map((msg,i)=><div key={i}><strong>{msg.name}</strong> {msg.text}</div>)}<div ref={end}/>
     </div>
@@ -67,7 +67,7 @@ function Panel({w}:{w:WorldState}) {
     case "map":return <Directory w={w}/>;
     case "chat":return <Chat w={w}/>;
     case "people":return <>
-      <p>District {w.hud.pose.district+1} · {w.online?"Live":"Reconnecting"}</p>
+      <p>{w.hud.pose.room ? "In this studio" : "District "+(w.hud.pose.district+1)} · {w.online?"Live":"Reconnecting"}</p>
       <div className="mw-row">{p.profile.name}<small>You</small></div>
       {w.people.map(player=><div key={player.id} className="mw-row">
         <span>{player.profile.name}</span>
@@ -98,14 +98,14 @@ export function Panels({w}:{w:WorldState}) {
     const el=dialog.current;
     if (!panel || !el) return;
     el.showModal();
-    if(panel==="map"||panel==="chat")el.querySelector<HTMLInputElement>("input:not([type=file])")?.focus();
+    if((panel==="map"&&!matchMedia("(pointer: coarse)").matches)||panel==="chat")el.querySelector<HTMLInputElement>("input:not([type=file])")?.focus();
     return ()=>el.close();
   },[panel]);
-  if(!panel) return null;
+  if(!panel || panel==="furnish") return null;
   return <dialog className={"mw-panel mw-"+panel+"-panel"} ref={dialog} onCancel={e=>{e.preventDefault();close();}}
     onClick={e=>{if(e.target===dialog.current)close();}} aria-labelledby="world-heading">
     <div>
-      <div className="mw-panel-top"><h2 id="world-heading">{titles[panel]}</h2><button className="mw-icon" onClick={close} aria-label="Close"><IconX/></button></div>
+      <div className="mw-panel-top"><h2 id="world-heading">{panel==="chat" && w.hud.pose.room ? "Studio chat" : titles[panel]}</h2><button className="mw-icon" onClick={close} aria-label="Close"><IconX/></button></div>
       <div className="mw-body"><Panel w={w}/></div>
     </div>
   </dialog>;

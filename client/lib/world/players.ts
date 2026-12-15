@@ -32,7 +32,7 @@ function peer(player: Player) {
     root:actor.root,
     move(next:Pose) {target=next;},
     update(t:number,dt:number,local:Pose) {
-      actor.root.visible = target.district === local.district && distance(target,local) < 54;
+      actor.root.visible = target.district === local.district && target.room === local.room && distance(target,local) < 54;
       if(!actor.root.visible) return;
       const blend = distance(pose,target)>5 ? 1 : ease(16,dt);
       pose.x += (target.x-pose.x)*blend;

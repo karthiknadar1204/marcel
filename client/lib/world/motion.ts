@@ -1,5 +1,5 @@
 import { buildings, spawn } from "./layout";
-import type { Obstacle, Point, Pose } from "./types";
+import { poseSchema, type Obstacle, type Point, type Pose } from "./types";
 
 export type Input = { forward: number; right: number; boost: boolean; jump: boolean; brake: boolean };
 export const idle: Input = { forward: 0, right: 0, boost: false, jump: false, brake: false };
@@ -20,6 +20,7 @@ function blocked(x: number, z: number, r: number, boxes: Obstacle[]) {
 export class Motion {
   pose: Pose;
   heading: number;
+  room: Obstacle[] | null = null;
   private rise = 0;
   private direction: number;
 
@@ -30,6 +31,7 @@ export class Motion {
   }
 
   private free(x: number, z: number, mode: Pose["mode"]) {
+    if(this.room) return Math.abs(x) <= 5.55 && z >= -4.18 && z <= 4.6 && !blocked(x,z,0.32,this.room);
     const edge = Math.max(Math.abs(x), Math.abs(z));
     if (mode === "boat") return edge >= 72 && edge <= 103;
     const r = radius[mode];
@@ -45,18 +47,20 @@ export class Motion {
         if (this.free(x, z, mode)) return { x, z };
       }
     }
+    if (this.room) return { x:0, z:3.5 };
     return mode === "boat" ? { x: 0, z: 76 } : { x: spawn.x, z: spawn.z };
   }
 
   teleport(target: Pose) {
     const {x, z} = this.nearest(target, target.mode);
-    this.pose = { ...target, x, z, speed: 0, y: target.mode === "boat" ? -0.18 : 0 };
-    this.heading = this.direction = target.yaw;
+    this.pose = poseSchema.parse({ ...target, x, z, speed: 0, y: target.mode === "boat" ? -0.18 : 0 });
+    this.heading = this.room ? Math.PI : target.yaw;
+    this.direction=target.yaw;
     this.rise = 0;
   }
 
   change(mode: Pose["mode"]) {
-    if (mode === this.pose.mode) return;
+    if (this.room || mode === this.pose.mode) return;
     const next = { ...this.pose, mode, emote: "", yaw: this.heading } satisfies Pose;
     if (mode === "boat") Object.assign(next, { x: 0, z: 76, yaw: Math.PI / 2 });
     if (this.pose.mode === "boat") Object.assign(next, { x: 0, z: 65, yaw: Math.PI });
@@ -90,7 +94,7 @@ export class Motion {
         this.direction = this.heading + Math.atan2(-right, forward);
         p.yaw = wrap(p.yaw + wrap(this.direction - p.yaw) * ease(skate ? 10 : 21, dt));
       }
-      const speed = skate ? (boost ? 13 : 8.8) : (boost ? 8 : 4.3);
+      const speed = this.room ? 3.1 : skate ? (boost ? 13 : 8.8) : (boost ? 8 : 4.3);
       p.speed += (amount * speed - p.speed) * ease(skate ? 7 : 20, dt);
       if (p.speed < 0.01) p.speed = 0;
       if (jump && p.y <= 0) this.rise = 6.4;

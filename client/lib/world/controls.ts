@@ -35,7 +35,7 @@ export class Controls {
       const dx = e.clientX - p.x;
       const dy = e.clientY - p.y;
       p.distance += Math.hypot(dx,dy);
-      motion.heading = wrap(motion.heading - dx * 0.005);
+      if(!motion.room) motion.heading = wrap(motion.heading - dx * 0.005);
       this.pitch = clamp(this.pitch + dy * 0.004, -0.17, 1.22);
       p.x = e.clientX;
       p.y = e.clientY;

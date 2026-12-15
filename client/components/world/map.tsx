@@ -54,7 +54,7 @@ export function Directory({w}:{w:WorldState}) {
         <button key={label} aria-pressed={tab===label} onClick={()=>{setTab(label);setQuery("");}}>{label}</button>)}</div>
       <div className="mw-scroll">
         {tab==="Places" ? places.filter(p=>p.name.toLowerCase().includes(filter)).map((p,i)=>
-          <button className="mw-row" key={p.name} onClick={()=>w.go({...spawn,...p,yaw:p.z>20?0:Math.PI,district:w.hud.pose.district})}>
+          <button className="mw-row" key={p.name} onClick={()=>w.go({...spawn,x:p.x,z:p.z,yaw:p.yaw ?? (p.z>20?0:Math.PI),district:w.hud.pose.district})}>
             <span className="mw-tile" style={{backgroundColor:i%2?"#2e8791":"#4371bb"}}><IconMapPin/></span>
             <span>{p.name}</span><IconArrowUpRight/></button>) :
         list.map(s=><button className="mw-row" key={s.slug} onClick={()=>w.openStudio(s)}>

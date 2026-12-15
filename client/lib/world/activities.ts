@@ -23,7 +23,7 @@ export const places = [
   { name:"Fountain Square", x:0, z:9 },
   { name:"North Arcade", x:-10, z:-48.5 },
   { name:"Marcel Café", x:10, z:-48.5 },
-  { name:"Ferris wheel", x:30, z:-51 },
+  { name:"Ferris wheel", x:45, z:-52, yaw:-2.11 },
   { name:"Lighthouse", x:-60, z:-57 },
   { name:"West Gardens", x:-55, z:5 },
   { name:"East Park", x:55, z:4 },

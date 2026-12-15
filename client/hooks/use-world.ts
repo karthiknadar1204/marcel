@@ -3,12 +3,12 @@ import { createAudio } from "@/lib/world/audio";
 import { displayTime, souvenirs } from "@/lib/world/activities";
 import { directory, directoryData } from "@/lib/world/directory";
 import { createGame, initialHud, type Game } from "@/lib/world/engine";
-import { arrival, lots } from "@/lib/world/layout";
+import { arrival, lots, spawn } from "@/lib/world/layout";
 import { connectWorld } from "@/lib/world/live";
 import { localProgress, restore, restingPose, saveRemote, visitorId, type Progress } from "@/lib/world/progress";
 import type { Player, Pose, Studio, World } from "@/lib/world/types";
 
-export type Panel = "map" | "studio" | "design" | "avatar" | "menu" | "games" | "chat" | "gestures" | "people" | "fish" | "rides" | null;
+export type Panel = "furnish" | "map" | "studio" | "design" | "avatar" | "menu" | "games" | "chat" | "gestures" | "people" | "fish" | "rides" | null;
 type Message = { id:string; name:string; text:string };
 export type WorldState=ReturnType<typeof useWorld>;
 
@@ -28,7 +28,7 @@ export function useWorld(world:World|null, target:string, origin:string) {
     return saved;
   });
   const [panel,setPanel]=useState<Panel>(()=>{
-    if(project && me?.projects.some(p=>p.id===project) && !world?.studios.some(s=>s.projectId===project)) return "design";
+    if(project && !history.state?.worldArrival && me?.projects.some(p=>p.id===project) && !world?.studios.some(s=>s.projectId===project)) return "design";
     return me && progress.draft && sessionStorage.getItem("marcel:world:publish") ? "design" : null;
   });
   const [selected,setSelected]=useState<string>("");
@@ -55,7 +55,16 @@ export function useWorld(world:World|null, target:string, origin:string) {
   function patch(next: Partial<Progress>) {setProgress(old=>({...old,...next}));}
   function close(){setPanel(null);canvas.current?.focus({preventScroll:true});}
   function openStudio(s:Studio) {setSelected(s.slug);setPanel("studio");}
-  function go(pose:Pose) { game.current?.go(pose); setHud(h=>({...h,pose})); close(); }
+  function go(target:Pose) {
+    game.current?.go(target);
+    const pose=restingPose(game.current?.motion.pose ?? target);
+    patch({pose});
+    setHud(h=>({...h,pose}));
+    close();
+  }
+  function enter(studio:Studio) {
+    go({...spawn,z:3.5,room:studio.slug,district:Math.floor(studio.slot/lots.length)});
+  }
   function visit(s:Studio) {
     go(arrival(s.slot));
     if(failed) openStudio(s);
@@ -123,8 +132,8 @@ export function useWorld(world:World|null, target:string, origin:string) {
     }
     game.current=runtime;
     runtime?.pause(!!panel);
-    if(target) {
-      if(!studios.some(s=>s.slug===target)) toast("Studio unavailable. Explore the city instead.");
+    if(target || project) {
+      if(target && !studios.some(s=>s.slug===target)) toast("Studio unavailable. Explore the city instead.");
       else history.replaceState({...history.state,worldArrival:true},"");
     }
     sessionStorage.removeItem("marcel:world:publish");
@@ -133,7 +142,7 @@ export function useWorld(world:World|null, target:string, origin:string) {
       join:player=>runtime?.players.join(player),
       leave:id=>runtime?.players.leave(id),
       move:(id,pose)=>runtime?.players.move(id,pose),
-      chat,change:(active,players)=>{setOnline(active);setPeople(players);},refresh:update,
+      chat,resetChat:()=>setMessages([]),change:(active,players)=>{setOnline(active);setPeople(players);},refresh:update,
     });
     live.current=socket;
     const resume=()=>{ if(!progress.muted) sound.toggle(true); };
@@ -170,5 +179,5 @@ export function useWorld(world:World|null, target:string, origin:string) {
   useEffect(()=>{save(true,false);},[progress]);
   function focus(){canvas.current?.focus({preventScroll:true});}
   return { canvas, runtime:()=>game.current, sound:()=>audio.current, focus, progress,patch,me:data?.me,project,online,people,studios,visitor,
-    hud,toast,notice,panel,setPanel,close,selected,setSelected,openStudio,go,visit,refresh,failed,messages,send,mute,offline:!data };
+    hud,toast,notice,panel,setPanel,close,selected,setSelected,openStudio,go,visit,enter,refresh,failed,messages,send,mute,offline:!data };
 }

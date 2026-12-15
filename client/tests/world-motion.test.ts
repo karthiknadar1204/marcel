@@ -53,3 +53,23 @@ test("cars stay on land, boats stay at sea, disembarking returns to shore", () =
   assert.equal(motion.pose.z,65);
   assert.equal(motion.pose.y,0);
 });
+
+test("movement in a studio follows the camera, respects the walls and avoids furniture on restore",()=>{
+  const motion=new Motion(spawn,[]);
+  motion.room=[{x:0,z:0,w:2,d:2}];
+  motion.teleport({...spawn,room:"studio-a",x:0,z:0,yaw:0});
+  assert.ok(Math.max(Math.abs(motion.pose.z),Math.abs(motion.pose.x))>=1.32);
+  assert.equal(motion.heading,Math.PI);
+  motion.change("car");
+  assert.equal(motion.pose.mode,"walk");
+  move(motion,walk,3);
+  assert.ok(motion.pose.z>=1.32);
+  move(motion,{...idle,right:1},4);
+  move(motion,walk,6);
+  assert.ok(motion.pose.x>5.45 && motion.pose.x<=5.55);
+  assert.ok(motion.pose.z>=-4.18 && motion.pose.z<-4);
+  assert.equal(motion.pose.room,"studio-a");
+  motion.room=null;
+  motion.teleport({...spawn,...{name:"Fountain Square"}});
+  assert.deepEqual(motion.pose,spawn);
+});

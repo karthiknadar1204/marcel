@@ -30,7 +30,7 @@ export function useShortcuts(w:WorldState) {
       case "KeyV": w.setPanel("avatar");break;
       case "KeyR": w.setPanel("rides");break;
       case "KeyE": w.setPanel("gestures");break;
-      case "Escape": w.setPanel("menu");break;
+      case "Escape": e.preventDefault();w.setPanel("menu");break;
       case "Enter": e.preventDefault();w.setPanel("chat");break;
       case "Digit1": case "Digit2": case "Digit3": case "Digit4":
         ride(w,rides[Number(e.code.slice(-1))-1].mode);break;
@@ -56,7 +56,7 @@ export function Touch({w}:{w:WorldState}) {
     controls.stick(x/r,-y/r);
   }
   return <div className="mw-touch">
-    <button className="mw-stick" aria-label="Movement joystick" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);move(e);}}
+    <button className="mw-stick" aria-label="Movement joystick" onPointerDown={e=>{if(w.progress.tutorial)w.patch({tutorial:false});e.currentTarget.setPointerCapture(e.pointerId);move(e);}}
       onPointerMove={move} onLostPointerCapture={()=>{
         if(knob.current) knob.current.style.transform="";
         const controls=w.runtime()?.controls;

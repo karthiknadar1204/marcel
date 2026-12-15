@@ -7,17 +7,34 @@ import Link from "next/link";
 import { useWorld, type WorldState } from "@/hooks/use-world";
 import { circuit, displayTime, locationName, souvenirs } from "@/lib/world/activities";
 import { nearSlot } from "@/lib/world/engine";
-import { isPick, record } from "@/lib/world/directory";
+import { isPick, record, updateStudio } from "@/lib/world/directory";
 import { lots } from "@/lib/world/layout";
-import type { World } from "@/lib/world/types";
+import { defaultFurniture } from "@/lib/world/interior/furniture";
+import { Furnish } from "./furnish";
+import type { Studio, World } from "@/lib/world/types";
 import { Touch, useShortcuts, rides } from "./controls";
 import { MapArt, StudioIcon } from "./map";
 import { Panels } from "./panels";
 
+function Decorator({w,studio}:{w:WorldState;studio:Studio}) {
+  const runtime=w.runtime();
+  useEffect(()=>{
+    runtime?.decorate(true);
+    return ()=>runtime?.decorate(false);
+  },[runtime]);
+  return <Furnish studio={studio} initial={studio.furniture ?? defaultFurniture} close={w.close}
+    onPreview={items=>runtime?.layout(items)} onSave={async items=>{
+      await updateStudio("/"+studio.slug,"PATCH",{furniture:items});
+      await w.refresh();
+      w.close();
+      w.toast("Layout saved");
+    }}/>;
+}
+
 function Proximity({w}:{w:WorldState}) {
   const {pose}=w.hud;
   const slot=nearSlot(pose);
-  const studio=slot===undefined ? null : w.studios.find(s=>s.slot===slot+pose.district*lots.length);
+  const studio=pose.room ? w.studios.find(s=>s.slug===pose.room) : slot===undefined ? null : w.studios.find(s=>s.slot===slot+pose.district*lots.length);
   const [dismissed,setDismissed]=useState("");
   const seen=useRef("");
   useEffect(()=>{
@@ -27,10 +44,16 @@ function Proximity({w}:{w:WorldState}) {
     if(!isPick(studio)) void record(studio,w.visitor,"visit").catch(()=>{});
   },[studio,w.visitor]);
   if(w.panel) return null;
+  if(pose.room && studio) return <section className="mw-near mw-glass mw-indoor">
+    <button className="mw-row" onClick={()=>w.openStudio(studio)}><StudioIcon studio={studio}/><span>{studio.name}<small>View project</small></span><IconChevronRight/></button>
+    {studio.mine && <button className="mw-primary" onClick={()=>w.setPanel("furnish")}>Decorate</button>}
+    <button className="mw-secondary" aria-label="Leave studio" onClick={()=>w.visit(studio)}>Leave</button>
+  </section>;
   if(studio && studio.slug!==dismissed) return <section className="mw-near mw-glass">
     <button className="mw-row" onClick={()=>w.openStudio(studio)}>
       <StudioIcon studio={studio}/><span>{studio.name}<small>{studio.slug==="private-draft"?"Private preview":new URL(studio.url).hostname}</small></span><IconChevronRight/>
     </button>
+    {studio.slug!=="private-draft" && <button className="mw-primary" aria-label="Enter studio" onClick={()=>w.enter(studio)}>Enter</button>}
     <button className="mw-icon" onClick={()=>setDismissed(studio.slug)} aria-label="Dismiss studio"><IconX/></button>
   </section>;
   if(!w.progress.tutorial) return null;
@@ -57,18 +80,20 @@ export default function Experience({world,target,origin}:{world:World|null;targe
   useShortcuts(w);
   const {canvas}=w;
   const {pose}=w.hud;
+  const inside=w.studios.find(s=>s.slug===pose.room);
   const ride=rides.find(r=>r.mode===pose.mode);
   const Vehicle=pose.mode==="walk"?IconCar:ride?.icon ?? IconCar;
   const chat=w.messages.at(-1);
   return <main className="mw" aria-label="Marcel World">
     <canvas className="mw-scene" ref={canvas} tabIndex={0} aria-label="Port Marcel. Move with WASD or arrows, drag to look around. M opens map, Escape opens menu."/>
+    {w.panel==="furnish" && inside?.mine ? <Decorator key={inside.slug} w={w} studio={inside}/> : <>
     {w.failed && <div className="mw-unavailable"><p>3D view unavailable. You can still browse projects on the map.</p>
       <button className="mw-primary" onClick={()=>w.setPanel("map")}>Browse projects</button></div>}
     <header className="mw-header">
       <div className="mw-cluster">
         <div className="mw-brand mw-glass"><Link href={w.me?"/"+w.me.workspaceSlug:"/"} aria-label="Back to Marcel"><span className="marcel-mark"/></Link>
           <strong>Marcel World</strong>
-          <button onClick={()=>w.setPanel("people")} title="Players in this district">
+          <button onClick={()=>w.setPanel("people")} title={inside?"Players in this studio":"Players in this district"}>
             <i className={w.online?"is-online":""}/>{w.online?<>{w.people.length+1}<span> online</span></>:"Solo"}
           </button>
         </div>
@@ -81,29 +106,30 @@ export default function Experience({world,target,origin}:{world:World|null;targe
       </nav>
     </header>
     <Activity w={w}/>
-    <div className="mw-location">
+    {!inside && <div className="mw-location">
       <button className="mw-radar" onClick={()=>w.setPanel("map")} aria-label="World map" title="World map (M)">
         <MapArt w={w} full={false}/><span>N</span>
       </button>
       <button className="mw-place mw-glass" onClick={()=>w.setPanel("map")}><IconMap size={15}/>{locationName(pose)}</button>
-    </div>
+    </div>}
     <Touch w={w}/>
     {!w.hud.race && <Proximity w={w}/>}
     <div className="mw-dock mw-glass">
-      <button onClick={()=>w.setPanel("avatar")} title="Your avatar (V)"><IconUser/><span>Avatar</span></button>
-      <button onClick={()=>w.setPanel("rides")} title="Switch ride (R)"><Vehicle/><span>{pose.mode==="walk"?"Rides":ride?.label}</span></button>
-      <button onClick={()=>w.setPanel("games")} title="Activities (G)"><IconDeviceGamepad2/><span>Play</span></button>
-      <button onClick={()=>w.setPanel("chat")} title="Chat (Enter)"><IconMessageCircle/><span>Chat</span></button>
+      <button aria-label="Avatar" onClick={()=>w.setPanel("avatar")} title="Your avatar (V)"><IconUser/><span>Avatar</span></button>
+      <button aria-label="Rides" onClick={()=>w.setPanel("rides")} title="Switch ride (R)"><Vehicle/><span>{pose.mode==="walk"?"Rides":ride?.label}</span></button>
+      <button aria-label="Play" onClick={()=>w.setPanel("games")} title="Activities (G)"><IconDeviceGamepad2/><span>Play</span></button>
+      <button aria-label="Chat" onClick={()=>w.setPanel("chat")} title="Chat (Enter)"><IconMessageCircle/><span>Chat</span></button>
       <button onClick={()=>w.setPanel("gestures")} aria-label="Emotes" title="Emotes (E)"><IconDots/></button>
     </div>
     <div className="mw-side">
       {pose.mode!=="walk" && <button className="mw-speed mw-glass" onClick={()=>w.runtime()?.ride("walk")} title="Return to walking">{Math.round(Math.abs(pose.speed)*3.6)} km/h <IconX size={16}/></button>}
-      <button className="mw-icon mw-glass" aria-label="Switch camera" aria-pressed={w.hud.first} title="Switch camera (F)" onClick={()=>{w.runtime()?.camera();w.focus();}}><IconCamera/></button>
+      {!inside && <button className="mw-icon mw-glass" aria-label="Switch camera" aria-pressed={w.hud.first} title="Switch camera (F)" onClick={()=>{w.runtime()?.camera();w.focus();}}><IconCamera/></button>}
       <button className="mw-icon mw-glass" aria-label="Online players" title="Online players" onClick={()=>w.setPanel("people")}><IconUsers/></button>
     </div>
     {chat && chat.id!=="self" && !w.panel && <button className="mw-bubble mw-glass" key={w.messages.length} onClick={()=>w.setPanel("chat")}>
       <b>{chat.name}</b> {chat.text}</button>}
     {w.notice && <div role="status" className="mw-toast"><IconCheck size={16}/>{w.notice}</div>}
     <Panels w={w}/>
+    </>}
   </main>;
 }

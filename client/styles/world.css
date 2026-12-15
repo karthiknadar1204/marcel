@@ -148,3 +148,11 @@
 }
 @media(max-width:390px){.mw-brand strong{font-size:0}.mw-brand strong::after{content:"World";font-size:14px}.mw-brand .marcel-mark{width:18px;}}
 @media(max-height:540px) {.mw-place,.mw-tutorial,.mw-side button:last-child{display:none}.mw-near{bottom:75px}.mw-location{top:68px;bottom:auto}.mw-radar{width:87px}}
+
+.mw-near .mw-row span { overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }
+.mw-near button.mw-primary,.mw-near button.mw-secondary { min-height:34px;padding:0 12px;font-size:13px; }
+.mw-near.mw-indoor { width:min(435px,95%);gap:6px;padding-right:12px; }
+@media(max-width:420px){
+  .mw-indoor .mw-row svg,.mw-indoor .mw-row small {display:none;}
+  .mw-near.mw-indoor {gap:4px;padding:7px;}
+}

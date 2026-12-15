@@ -43,3 +43,15 @@ test("time trial only advances in sequence and stops at finish",()=>{
   visit(1);
   assert.equal(race.elapsed,circuit.length+1);
 });
+
+test("a newer device save wins during an interrupted sync and account changes are respected",()=>{
+  const account = {id:"1",name:"Builder",workspaceSlug:"builder-1000",projects:[],profile:null,pose:spawn,saved:[],savedAt:35};
+  const local = restore(account,null,null,"66dd");
+  local.pose={...spawn,room:"example",z:3};
+  local.saved=["example"];
+  local.savedAt=37;
+  assert.deepEqual(restore(account,null,local,"66dd"),local);
+  const newer=restore({...account,savedAt:39},null,local,"66dd");
+  assert.equal(newer.pose.room,undefined);
+  assert.deepEqual(newer.saved,[]);
+});

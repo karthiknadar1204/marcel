@@ -18,5 +18,5 @@ export function WorldLoader({target,origin}:{target:string; origin:string}) {
     directoryData().then(value=>{if(current) setWorld(value);}).catch(()=>{if(current) setWorld(null);}).finally(()=>clearTimeout(fallback));
     return ()=>{current=false;clearTimeout(fallback);};
   },[]);
-  return world===undefined ? <Loading/> : <Experience key={world?.me?.id ?? "visitor"} world={world} target={target} origin={origin} />;
+  return world===undefined ? <Loading/> : <Experience key={world ? world.me?.id ?? "visitor" : "offline"} world={world} target={target} origin={origin} />;
 }

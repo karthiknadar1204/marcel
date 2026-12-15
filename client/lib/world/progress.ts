@@ -67,6 +67,7 @@ export function restore(me: World["me"], guest: Progress | null, local: Progress
 export function saveRemote(userId:string,initial:Progress) {
   let stamp=initial.savedAt ?? 0;
   let last="";
+  let lastDraft: Progress["draft"] | undefined;
   let synced=0;
   let sending=0;
   return async (next:Progress,cloud:boolean,final:boolean) => {
@@ -75,10 +76,11 @@ export function saveRemote(userId:string,initial:Progress) {
     const encoded=JSON.stringify(update);
     if (encoded!==last) {
       stamp=Math.max(stamp+1,Date.now());
-      last=encoded;
+    }
+    if(last!==encoded || lastDraft!==next.draft) {
       if(!persist(userId,{...next,savedAt:stamp})) return false;
-    } else if(localProgress(userId)?.draft?.slug!==next.draft?.slug) {
-      persist(userId,{...next,savedAt:stamp});
+      last=encoded;
+      lastDraft=next.draft;
     }
     if(!cloud || userId==="guest" || stamp<=synced || sending===stamp && !final) return true;
     const savedAt=stamp;
