@@ -35,9 +35,11 @@ export async function releaseTarget(tx: Transaction, projectId: string, deployme
 
 type Filters = Pick<HistoryQuery, 'q' | 'environment' | 'status' | 'days'>;
 
-export function recentDeployments(projectId: string, limit: number, offset: number, filters: Filters) {
+export async function recentDeployments(projectId: string, limit: number, offset: number, filters: Filters) {
   const { q, environment, status, days } = filters;
-  return db.select(summary).from(deployments).where(and(
+  const rows = await db.select({
+    ...summary, start: buildJobs.buildStartedAt, finish: buildJobs.buildFinishedAt,
+  }).from(deployments).leftJoin(buildJobs, eq(buildJobs.deploymentId, deployments.id)).where(and(
     eq(deployments.projectId, projectId),
     environment && eq(deployments.environment, environment),
     status && eq(deployments.status, status),
@@ -45,6 +47,9 @@ export function recentDeployments(projectId: string, limit: number, offset: numb
     q ? sql`strpos(lower(concat_ws(' ', ${deployments.branch}, ${deployments.commitSha}, ${deployments.commitMessage})), lower(${q})) > 0` : undefined,
   ))
     .orderBy(desc(deployments.createdAt), desc(deployments.id)).limit(limit).offset(offset);
+  return rows.map(({ start, finish, ...row }) => start && finish
+    ? { ...row, buildDurationMs: finish.getTime() - start.getTime() }
+    : row);
 }
 
 export function latestForProject(limit: number) {
