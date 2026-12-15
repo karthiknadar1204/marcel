@@ -47,31 +47,37 @@ export const profile = z.strictObject({
   name: text(24), color, hair: color, skin: color, style: text(32), photo: image,
 });
 
+const tilt = z.number().min(-7).max(7);
+const rampHeight = z.number().min(-1).max(16);
+const indoorPose = indoors.extend({
+  y: z.number().min(-1).max(5),
+  speed: z.number().min(-10).max(30),
+});
 const position = z.strictObject({
-  x: z.number().min(-105).max(105),
+  x: z.number().min(-105).max(250),
   z: z.number().min(-105).max(105),
   yaw: z.number().min(-1e6).max(1e6),
+  pitch: tilt.optional(), roll: tilt.optional(),
+  speed: z.number().min(-10).max(48),
   emote: z.enum(['', 'wave', 'dance', 'sit', 'cheer']),
-  district,
+  district, room: z.literal('').optional(),
 });
 export const pose = z.discriminatedUnion('mode', [
-  position.extend({
-    mode: z.enum(['walk', 'skate', 'car', 'boat']),
-    y: z.number().min(-1).max(5),
-    speed: z.number().min(-10).max(30),
-    room: room.optional(),
-  }).refine(p => !p.room || indoors.safeParse(p).success),
+  position.extend({ mode: z.enum(['walk', 'skate', 'car']), y: rampHeight, room: room.optional() }),
+  position.extend({ mode: z.literal('boat'), y: z.number().min(-1).max(5), room: room.optional() }),
+  position.extend({ mode: z.literal('surf'), y: rampHeight }),
+  position.extend({ mode: z.enum(['plane', 'helicopter']), y: z.number().min(-1).max(72) }),
   position.extend({
     mode: z.literal('glide'),
     y: z.number().min(0).max(42),
     speed: z.number().min(0).max(28),
-    room: z.literal('').optional(),
   }),
-]);
+]).refine(p => !p.room || indoorPose.safeParse(p).success);
 
 const progress = z.strictObject({
   collected: z.array(z.int().nonnegative()).max(4096),
   best: z.number().nonnegative(), fish: z.int().nonnegative(),
+  stuntBest: z.int().nonnegative().optional(), flightBest: z.number().nonnegative().optional(),
   night: z.boolean(), muted: z.boolean(), tutorial: z.boolean(),
 });
 

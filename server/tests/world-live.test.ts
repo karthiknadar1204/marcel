@@ -64,6 +64,12 @@ test('real sockets share poses, profile updates and chat only with their own dis
     const airborne = { ...pose, y: 36.5, mode: 'glide', speed: 28 } as const;
     a.send({ type: 'move', pose: airborne });
     expect(await b.next()).toEqual({ type: 'move', id: welcome.id, pose: airborne });
+    for (const mode of ['plane', 'helicopter', 'surf', 'skate', 'car'] as const) {
+      const y = mode === 'plane' || mode === 'helicopter' ? 72 : 15;
+      const stunt = { ...pose, mode, y, x: 215, pitch: -1.25, roll: 6.2, speed: 48 };
+      a.send({ type: 'move', pose: stunt });
+      expect(await b.next()).toEqual({ type: 'move', id: welcome.id, pose: stunt });
+    }
     a.send({ type: 'chat', text: 'Hi!' });
     expect(await b.next()).toEqual({ type: 'chat', id: welcome.id, text: 'Hi!' });
     const updated = { ...profile, name: 'Mira' };

@@ -66,6 +66,29 @@ test('gliding has separate height and speed limits, and requires an outdoor posi
   }
 });
 
+test('outdoor jumps, flight and stunts respect each vehicle’s bounds', () => {
+  const maximum = { ...position, x: 250, z: 105, speed: 48, pitch: -7, roll: 7 };
+  const limits = { walk: 16, skate: 16, car: 16, surf: 16, boat: 5, plane: 72, helicopter: 72 };
+  for (const [mode, y] of Object.entries(limits)) {
+    const high = { ...maximum, mode, y };
+    expect(pose.safeParse(high).success).toBeTrue();
+    expect(pose.safeParse({ ...high, y: y + 0.1 }).success).toBeFalse();
+    const low = { ...high, x: -105, z: -105, speed: -10, y: -1, pitch: 7, roll: -7 };
+    expect(pose.safeParse(low).success).toBeTrue();
+    expect(pose.safeParse({ ...low, y: -1.1 }).success).toBeFalse();
+  }
+  for (const change of [
+    { x: 250.1 }, { x: -105.1 }, { z: -105.1 }, { z: 105.1 }, { speed: 48.1 }, { speed: -10.1 },
+    { pitch: -7.1 }, { pitch: 7.1 }, { roll: -7.1 }, { roll: 7.1 },
+  ]) expect(pose.safeParse({ ...maximum, ...change }).success).toBeFalse();
+  const inside = { ...position, room: 'lounge', x: 2 };
+  for (const mode of ['glide', 'plane', 'helicopter', 'surf']) {
+    expect(pose.safeParse({ ...inside, mode }).success).toBeFalse();
+  }
+  expect(pose.safeParse({ ...inside, speed: 31 }).success).toBeFalse();
+  expect(pose.safeParse({ ...inside, y: 6 }).success).toBeFalse();
+});
+
 test('studio interiors enforce allowed furniture, floor bounds and room slugs', () => {
   const full = { furniture: [...layout, ...layout, ...layout] };
   expect(studioPatch.parse(full)).toEqual(full);
@@ -188,6 +211,29 @@ test.skipIf(!process.env.TEST_BRANCH)('glide state survives a reload and stale t
     expect((await other.send('PUT', '/me', { pose: airborne })).status).toBe(400);
     expect((await other.get()).me.pose).toEqual(position);
     expect((await player.get()).me.pose).toEqual(airborne);
+  } finally {
+    await cleanup();
+  }
+}, 60000);
+
+test.skipIf(!process.env.TEST_BRANCH)('existing saves can add flight and stunt records without losing progress', async () => {
+  const { makeActor, cleanup } = await actors();
+  try {
+    const player = await makeActor();
+    const previous = { userId: player.id, profile: avatar, pose: position, saved: [], progress, savedAt: Date.now() };
+    expect((await player.send('PUT', '/me', previous)).status).toBe(200);
+    expect((await player.get()).me.progress).toEqual(progress);
+    const records = { ...progress, flightBest: 23.791, stuntBest: 530 };
+    const flight = { ...position, mode: 'plane', x: 231, y: 62.1, pitch: -0.71, roll: 5.9, speed: 47 };
+    const next = { ...previous, pose: flight, savedAt: Date.now(), progress: records };
+    expect((await player.send('PUT', '/me', next)).status).toBe(200);
+    for (const invalid of [{ flightBest: -0.1 }, { stuntBest: 10.1 }, { stuntBest: -1 }]) {
+      const response = await player.send('PUT', '/me', { ...next, progress: { ...records, ...invalid } });
+      expect(response.status).toBe(400);
+    }
+    const restored = (await player.get()).me;
+    expect(restored.pose).toEqual(flight);
+    expect(restored.progress).toEqual(records);
   } finally {
     await cleanup();
   }
