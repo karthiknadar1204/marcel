@@ -1,0 +1,85 @@
+import { MathUtils } from 'three'
+import type { Pose } from '../types'
+import type { Avatar } from './avatar'
+
+const { sin, cos, atan2, acos, abs, min, hypot } = Math
+const { damp, clamp } = MathUtils
+
+export class Motion {
+  private stride = 0
+  private walking = 0
+  private dancing = 0
+  private waving = 0
+  private cheering = 0
+  private jumping = 0
+  private sitting = 0
+  private travelling = 0
+
+  animate(actor: Avatar, pose: Pose, t: number, dt: number, turn: number) {
+    const { speed, mode, emote } = pose
+    const { hips, chest, head, legs, eyes } = actor
+    const drive = mode === 'car' || mode === 'boat'
+    const skate = mode === 'skate'
+    const idle = mode === 'walk' && abs(speed) < 0.3
+    const run = clamp((abs(speed) - 4) / 4, 0, 1)
+
+    this.travelling = damp(this.travelling, min(1, abs(speed) * 0.33), 16, dt)
+    this.walking = damp(this.walking, mode === 'walk' ? min(1, abs(speed) * 0.57) : 0, 17, dt)
+    this.jumping = damp(this.jumping, !drive && pose.y > 0.045 ? 1 : 0, 18, dt)
+    this.dancing = damp(this.dancing, idle && emote === 'dance' ? 1 : 0, 12, dt)
+    this.waving = damp(this.waving, !drive && emote === 'wave' ? 1 : 0, 15, dt)
+    this.cheering = damp(this.cheering, !drive && emote === 'cheer' ? 1 : 0, 15, dt)
+    this.sitting = damp(this.sitting, idle && emote === 'sit' ? 1 : 0, 13, dt)
+    this.stride += dt * (7 + min(8, abs(speed)) * 1.28) * this.walking
+
+    const { stride, dancing, waving, cheering, jumping, sitting, travelling } = this
+    const walk = this.walking * (1 - jumping)
+    const bounce = sin(9 * t)
+    const dance = sin(4.5 * t) * dancing
+    const push = skate ? travelling * sin(5.9 * t) : 0
+    const breath = sin(2.46 * t)
+    const hop = cheering * Math.max(0, bounce)
+    const reach = sin(stride) * (0.262 + 0.067 * run) * walk
+    const hipsY = 0.767 - reach * reach * 0.9 - (0.036 + 0.011 * bounce) * dancing
+      - sitting * 0.65 + hop * 0.075 + (skate ? 0.092 - abs(push) * 0.044 : 0)
+
+    hips.position.set(0.049 * dance + 0.017 * walk * sin(stride), drive ? 0.54 : hipsY, drive ? -0.345 : 0)
+    hips.rotation.set(0, skate ? -1.31 : 0, drive ? 0 : -0.085 * turn * travelling)
+    chest.rotation.set(
+      drive ? -0.035 : (0.077 + 0.128 * run) * walk + 0.058 * dancing * bounce - 0.17 * sitting + 0.016 * breath + 0.086 * jumping,
+      skate ? 0.47 + 0.084 * push : -0.168 * sin(stride) * walk + 0.47 * dance,
+      -dance * 0.18 - 0.05 * waving - 0.048 * walk * cos(stride),
+    )
+    head.rotation.set(
+      -0.82 * chest.rotation.x + 0.023 * sin(t * 1.83) - hop * 0.16,
+      (skate ? 0.795 : 0) - chest.rotation.y * 0.52 + 0.115 * sin(1.22 * t) * (1 - travelling) + turn * 0.18,
+      dance * 0.136 - waving * 0.071,
+    )
+    eyes.scale.y = 1 - 0.91 * Math.pow(Math.max(0, cos(1.75 * t)), 960)
+
+    for (const { side, shoulder, elbow, thigh, knee, ankle } of legs) {
+      const swing = sin(stride) * side
+      const lift = Math.max(0, cos(stride) * side) * walk
+      const pushFoot = skate && side < 0
+      const forward = reach * side + (skate ? side * 0.121 : 0) + jumping * side * 0.144 + sitting * 0.63
+      const height = 0.112 + lift * (0.137 + 0.115 * run) + jumping * (0.17 + 0.076 * side)
+        + (skate ? 0.134 : 0) - (pushFoot ? 0.088 * abs(push) : 0)
+      const drop = hipsY - height
+      const bend = acos(min(1, hypot(drop, forward) / 0.66))
+      const angle = -atan2(forward, drop) - bend
+      thigh.rotation.x = drive ? -1.32 : angle
+      thigh.rotation.z = drive ? side * 0.177 : side * (0.083 * dancing + 0.33 * sitting + (skate ? 0.37 : 0))
+      knee.rotation.x = drive ? 1.046 : bend * 2
+      ankle.rotation.set(drive ? -0.26 : -angle - bend * 2 + 0.225 * lift - 0.96 * sitting, skate ? side * 0.275 : 0, -thigh.rotation.z)
+
+      const wave = side < 0 ? waving : 0
+      const raise = wave + cheering
+      const sway = dance * side
+      shoulder.rotation.x = drive ? -1.365 : swing * walk * (0.67 + 0.268 * run) + 0.112 - 0.37 * dance - 0.39 * sitting
+      shoulder.rotation.z = drive ? -side * 0.18 : side * (0.102 + breath * 0.018 + jumping * 0.79 + 0.154 * walk
+        + 2.31 * raise + 0.583 * dancing + 0.415 * sway + (skate ? 0.629 + push * side * 0.129 : 0))
+      elbow.rotation.x = drive ? -0.383 : -0.18 - walk * (0.395 + 0.529 * run) - 0.72 * jumping - 0.745 * dancing - 0.976 * sitting
+      elbow.rotation.z = drive ? -side * 0.101 : side * (raise * 0.439 + wave * 0.61 * sin(t * 12) + 0.488 * sway + hop * 0.2)
+    }
+  }
+}
