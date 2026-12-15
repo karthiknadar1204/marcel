@@ -1,91 +1,92 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {arrival, lots, spawn} from "../lib/world/layout";
+import { arrival, lots, spawn } from "../lib/world/layout";
 import { Motion, idle } from "../lib/world/motion";
 
 const walk = { ...idle, forward: 1 };
 function move(motion: Motion, input: typeof walk, seconds: number) {
-  for (let i=0; i<Math.round(seconds*120); i++) motion.step(input,1/120,false,false);
+  for (let i = 0; i < Math.round(seconds * 120); i++) motion.step(input, 1 / 120, false, false);
 }
 
 test("walking and strafing follow the camera and slide around obstacles", () => {
-  const motion = new Motion(spawn, [{x:0,z:0,w:6,d:6}]);
-  move(motion,walk,3);
+  const motion = new Motion(spawn, [{ x: 0, z: 0, w: 6, d: 6 }]);
+  move(motion, walk, 3);
   assert.ok(motion.pose.z >= 3.34 && motion.pose.z < 3.4);
-  move(motion,{...walk,right:1},2);
+  move(motion, { ...walk, right: 1 }, 2);
   assert.ok(motion.pose.x > 4 && motion.pose.z < 2);
 });
 
 test("every studio has a reachable entrance in every district", () => {
-  for (const district of [0,3,98]) for (const lot of lots) {
-    const start = arrival(lot.slot + district * lots.length);
-    const motion = new Motion(start,[]);
-    assert.deepEqual(motion.pose,start);
-    assert.equal(start.district,district);
-    move(motion,walk,2);
-    const gap = Math.abs(motion.pose.z - lot.z);
-    assert.ok(gap > 5.33 && gap < 5.5);
-  }
+  for (const district of [0, 3, 98])
+    for (const lot of lots) {
+      const start = arrival(lot.slot + district * lots.length);
+      const motion = new Motion(start, []);
+      assert.deepEqual(motion.pose, start);
+      assert.equal(start.district, district);
+      move(motion, walk, 2);
+      const gap = Math.abs(motion.pose.z - lot.z);
+      assert.ok(gap > 5.33 && gap < 5.5);
+    }
 });
 
 test("jump lands, gestures cancel on move and a skate ride accelerates", () => {
-  const motion = new Motion(spawn,[]);
+  const motion = new Motion(spawn, []);
   motion.act("wave");
-  move(motion,{...walk,jump:true},0.25);
+  move(motion, { ...walk, jump: true }, 0.25);
   assert.ok(motion.pose.y > 0.8);
-  assert.equal(motion.pose.emote,"");
-  move(motion,idle,1);
-  assert.equal(motion.pose.y,0);
+  assert.equal(motion.pose.emote, "");
+  move(motion, idle, 1);
+  assert.equal(motion.pose.y, 0);
   motion.change("skate");
-  move(motion,{...walk,boost:true},1);
+  move(motion, { ...walk, boost: true }, 1);
   assert.ok(motion.pose.speed > 12);
 });
 
 test("cars stay on land, boats stay at sea, disembarking returns to shore", () => {
-  const motion = new Motion({...spawn,x:55},[]);
+  const motion = new Motion({ ...spawn, x: 55 }, []);
   motion.change("car");
-  move(motion,{...walk,boost:true},5);
+  move(motion, { ...walk, boost: true }, 5);
   assert.ok(motion.pose.z > -69 && motion.pose.z < -67);
   motion.change("boat");
-  move(motion,walk,11);
+  move(motion, walk, 11);
   assert.ok(motion.pose.x <= 103 && motion.pose.x > 102 && motion.pose.z >= 72);
   motion.change("walk");
-  assert.equal(motion.pose.z,65);
-  assert.equal(motion.pose.y,0);
+  assert.equal(motion.pose.z, 65);
+  assert.equal(motion.pose.y, 0);
 });
 
-test("movement in a studio follows the camera, respects the walls and avoids furniture on restore",()=>{
-  const motion=new Motion(spawn,[]);
-  motion.room=[{x:0,z:0,w:2,d:2}];
-  motion.teleport({...spawn,room:"studio-a",x:0,z:0,yaw:0});
-  assert.ok(Math.max(Math.abs(motion.pose.z),Math.abs(motion.pose.x))>=1.32);
-  assert.equal(motion.heading,Math.PI);
+test("movement in a studio follows the camera, respects the walls and avoids furniture on restore", () => {
+  const motion = new Motion(spawn, []);
+  motion.room = [{ x: 0, z: 0, w: 2, d: 2 }];
+  motion.teleport({ ...spawn, room: "studio-a", x: 0, z: 0, yaw: 0 });
+  assert.ok(Math.max(Math.abs(motion.pose.z), Math.abs(motion.pose.x)) >= 1.32);
+  assert.equal(motion.heading, Math.PI);
   motion.change("car");
-  assert.equal(motion.pose.mode,"walk");
-  move(motion,walk,3);
-  assert.ok(motion.pose.z>=1.32);
-  move(motion,{...idle,right:1},4);
-  move(motion,walk,6);
-  assert.ok(motion.pose.x>5.45 && motion.pose.x<=5.55);
-  assert.ok(motion.pose.z>=-4.18 && motion.pose.z<-4);
-  assert.equal(motion.pose.room,"studio-a");
-  motion.room=null;
-  motion.teleport({...spawn,...{name:"Fountain Square"}});
-  assert.deepEqual(motion.pose,spawn);
+  assert.equal(motion.pose.mode, "walk");
+  move(motion, walk, 3);
+  assert.ok(motion.pose.z >= 1.32);
+  move(motion, { ...idle, right: 1 }, 4);
+  move(motion, walk, 6);
+  assert.ok(motion.pose.x > 5.45 && motion.pose.x <= 5.55);
+  assert.ok(motion.pose.z >= -4.18 && motion.pose.z < -4);
+  assert.equal(motion.pose.room, "studio-a");
+  motion.room = null;
+  motion.teleport({ ...spawn, ...{ name: "Fountain Square" } });
+  assert.deepEqual(motion.pose, spawn);
 });
 
-test("gliders take off before accelerating, clear roofs and land safely from the sea",()=>{
-  const motion=new Motion(spawn,[]);
+test("gliders take off before accelerating, clear roofs and land safely from the sea", () => {
+  const motion = new Motion(spawn, []);
   motion.change("glide");
-  move(motion,walk,0.3);
-  assert.ok(motion.pose.y>0 && motion.pose.y<17);
-  assert.equal(motion.pose.z,spawn.z);
-  move(motion,{...walk,boost:true},7);
-  assert.ok(motion.pose.y>36 && motion.pose.y<=42);
-  assert.equal(motion.pose.z,-103);
-  motion.teleport({...motion.pose});
-  assert.ok(motion.pose.y>36);
+  move(motion, walk, 0.3);
+  assert.ok(motion.pose.y > 0 && motion.pose.y < 17);
+  assert.equal(motion.pose.z, spawn.z);
+  move(motion, { ...walk, boost: true }, 7);
+  assert.ok(motion.pose.y > 36 && motion.pose.y <= 42);
+  assert.equal(motion.pose.z, -103);
+  motion.teleport({ ...motion.pose });
+  assert.ok(motion.pose.y > 36);
   motion.change("walk");
-  assert.equal(motion.pose.y,0);
-  assert.ok(motion.pose.z>=-65);
+  assert.equal(motion.pose.y, 0);
+  assert.ok(motion.pose.z >= -65);
 });

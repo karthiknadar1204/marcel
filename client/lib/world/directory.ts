@@ -11,27 +11,38 @@ const picks = [
 ] as const;
 
 export const showcase: Studio[] = picks.map(([slot, name, url, description, color]) => ({
-  slot, name, url, description, color, category: "City pick", slug: "pick-" + new URL(url).hostname.split(".")[0],
-  mine: false, hosted: false, verified: false, visits: 0, clicks: 0, projectId: null,
+  slot,
+  name,
+  url,
+  description,
+  color,
+  category: "City pick",
+  slug: "pick-" + new URL(url).hostname.split(".")[0],
+  mine: false,
+  hosted: false,
+  verified: false,
+  visits: 0,
+  clicks: 0,
+  projectId: null,
 }));
 
 export function isPick(s: Studio) {
-  return showcase.some(p => p.slug === s.slug && p.url === s.url && !s.mine);
+  return showcase.some((p) => p.slug === s.slug && p.url === s.url && !s.mine);
 }
 
 export function directory(studios: Studio[], draft: Studio | null) {
   const items = [...studios];
   if (draft) {
     let slot = 0;
-    const occupied = new Set(studios.map(s => s.slot));
+    const occupied = new Set(studios.map((s) => s.slot));
     while (occupied.has(slot)) slot++;
     items.push({ ...draft, slot });
   }
-  const used = new Set(items.map(s => s.slot));
-  const domains = new Set(items.map(s => new URL(s.url).hostname));
+  const used = new Set(items.map((s) => s.slot));
+  const domains = new Set(items.map((s) => new URL(s.url).hostname));
   for (const pick of showcase) {
-    if (domains.has(new URL(pick.url).hostname) || items.some(s => s.slug === pick.slug)) continue;
-    const slot = used.has(pick.slot) ? lots.find(l => !used.has(l.slot))?.slot : pick.slot;
+    if (domains.has(new URL(pick.url).hostname) || items.some((s) => s.slug === pick.slug)) continue;
+    const slot = used.has(pick.slot) ? lots.find((l) => !used.has(l.slot))?.slot : pick.slot;
     if (slot === undefined) break;
     used.add(slot);
     items.push({ ...pick, slot });
@@ -41,7 +52,15 @@ export function directory(studios: Studio[], draft: Studio | null) {
 
 export function cleanUrl(raw: string) {
   const url = URL.parse(/^\w+:\/\//.test(raw.trim()) ? raw.trim() : "https://" + raw.trim());
-  if (!url || url.protocol !== "https:" || url.username || url.password || url.port || !url.hostname.includes(".") || /^[\d.]+$/.test(url.hostname)) {
+  if (
+    !url ||
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.port ||
+    !url.hostname.includes(".") ||
+    /^[\d.]+$/.test(url.hostname)
+  ) {
     throw new Error("Enter a public HTTPS website address.");
   }
   return url.origin + url.pathname.replace(/\/+$/, "");
@@ -49,7 +68,9 @@ export function cleanUrl(raw: string) {
 
 export async function request(path: string, method: string, body?: unknown) {
   const response = await fetch("/api/world" + path, {
-    method, cache: "no-store", signal: AbortSignal.timeout(12000),
+    method,
+    cache: "no-store",
+    signal: AbortSignal.timeout(12000),
     ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
   const data = await response.json().catch(() => null);
@@ -62,10 +83,10 @@ export async function directoryData() {
 }
 
 export async function updateStudio(path: string, method: string, body: unknown) {
-  return studioSchema.parse((await request("/studios" + path,method,body)).studio);
+  return studioSchema.parse((await request("/studios" + path, method, body)).studio);
 }
 
 export async function record(studio: Studio, visitor: string, kind: "visit" | "click" | "report") {
   if (isPick(studio) || studio.slug === "private-draft") return;
-  await request("/studios/" + encodeURIComponent(studio.slug) + "/event", "POST", {visitor, kind});
+  await request("/studios/" + encodeURIComponent(studio.slug) + "/event", "POST", { visitor, kind });
 }

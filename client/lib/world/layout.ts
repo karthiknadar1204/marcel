@@ -4,7 +4,10 @@ export type Lot = Point & { slot: number; dir: 1 | -1 };
 
 export const lots: Lot[] = [-21, 21, -42, 42].flatMap((z, row) =>
   [-10, 10, -21, 21, -32, 32, -43, 43].map((x, i) => ({
-    slot: row * 8 + i, x, z, dir: z < 0 ? 1 : -1,
+    slot: row * 8 + i,
+    x,
+    z,
+    dir: z < 0 ? 1 : -1,
   })),
 );
 
@@ -23,11 +26,12 @@ export function distance(a: Point, b: Point) {
 }
 
 export function arrival(slot: number): Pose {
-  const {x, z, dir} = lots[slot % lots.length];
+  const { x, z, dir } = lots[slot % lots.length];
   return { ...spawn, x, z: z + dir * 8.5, yaw: dir === 1 ? Math.PI : 0, district: Math.floor(slot / lots.length) };
 }
 
 export function inDistrict(studios: Studio[], district: number) {
-  return studios.filter(s => Math.floor(s.slot / lots.length) === district)
-    .map(s => ({ ...s, slot: s.slot % lots.length }));
+  return studios
+    .filter((s) => Math.floor(s.slot / lots.length) === district)
+    .map((s) => ({ ...s, slot: s.slot % lots.length }));
 }

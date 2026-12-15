@@ -1,54 +1,65 @@
 import * as T from "three";
 
 export function atmosphere(scene: T.Scene) {
-  const sky = new T.SphereGeometry(350,32,24);
+  const sky = new T.SphereGeometry(350, 32, 24);
   const color = new T.Color();
   const pos = sky.attributes.position;
   const colors = new T.BufferAttribute(new Float32Array(pos.count * 3), 3);
-  sky.setAttribute("color",colors);
-  const material = new T.MeshBasicMaterial({side:T.BackSide, vertexColors:true, fog:false, depthWrite:false});
-  const dome = new T.Mesh(sky,material);
+  sky.setAttribute("color", colors);
+  const material = new T.MeshBasicMaterial({
+    side: T.BackSide,
+    vertexColors: true,
+    fog: false,
+    depthWrite: false,
+  });
+  const dome = new T.Mesh(sky, material);
   dome.renderOrder = -10;
   const sun = new T.DirectionalLight();
-  sun.position.set(-30,55,24);
+  sun.position.set(-30, 55, 24);
   const fill = new T.HemisphereLight();
-  const haze = new T.Fog(0xd9ebed,48,185);
+  const haze = new T.Fog(0xd9ebed, 48, 185);
   scene.fog = haze;
-  scene.add(sun,fill,dome);
+  scene.add(sun, fill, dome);
 
   const stars = new T.BufferGeometry();
   const points = [];
-  for (let i=0;i<450;i++) {
-    const theta = i*2.39996, y = i/450, radius = Math.sqrt(1-y*y);
-    points.push(240*radius*Math.cos(theta),240*y,240*radius*Math.sin(theta));
+  for (let i = 0; i < 450; i++) {
+    const theta = i * 2.39996,
+      y = i / 450,
+      radius = Math.sqrt(1 - y * y);
+    points.push(240 * radius * Math.cos(theta), 240 * y, 240 * radius * Math.sin(theta));
   }
-  stars.setAttribute("position",new T.Float32BufferAttribute(points,3));
-  const twinkle = new T.PointsMaterial({size:0.95, fog:false, color:0xfff6de});
-  const field = new T.Points(stars,twinkle);
+  stars.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+  const twinkle = new T.PointsMaterial({ size: 0.95, fog: false, color: 0xfff6de });
+  const field = new T.Points(stars, twinkle);
   dome.add(field);
 
-  const clouds = new T.InstancedMesh(new T.DodecahedronGeometry(1,0),new T.MeshBasicMaterial({color:0xfff9ef, fog:false}),48);
+  const clouds = new T.InstancedMesh(
+    new T.DodecahedronGeometry(1, 0),
+    new T.MeshBasicMaterial({ color: 0xfff9ef, fog: false }),
+    48,
+  );
   const matrix = new T.Matrix4();
-  for(let i=0;i<12;i++) {
-    const a = i*2.4;
-    for (let j=0;j<4;j++) {
-      const scale = 4 + Math.sin(i+3*j)*2;
-      matrix.makeScale(1.7*scale, scale*0.68, scale);
-      matrix.setPosition(129*Math.cos(a)+j*5, 20+i%4*9+Math.sin(j*4+i)*2, 129*Math.sin(a));
-      clouds.setMatrixAt(i*4+j,matrix);
+  for (let i = 0; i < 12; i++) {
+    const a = i * 2.4;
+    for (let j = 0; j < 4; j++) {
+      const scale = 4 + Math.sin(i + 3 * j) * 2;
+      matrix.makeScale(1.7 * scale, scale * 0.68, scale);
+      matrix.setPosition(129 * Math.cos(a) + j * 5, 20 + (i % 4) * 9 + Math.sin(j * 4 + i) * 2, 129 * Math.sin(a));
+      clouds.setMatrixAt(i * 4 + j, matrix);
     }
   }
   scene.add(clouds);
 
-  function setNight(night:boolean) {
+  function setNight(night: boolean) {
     field.visible = night;
     clouds.visible = !night;
     haze.color.set(night ? 0x444373 : 0xd9ebed);
     const zenith = new T.Color(night ? 0x101534 : 0x49a4ef);
-    for (let i=0;i<pos.count;i++) {
-      const height = Math.max(0,pos.getY(i)/350);
-      color.copy(haze.color).lerp(zenith,Math.min(1,Math.sqrt(height*1.8)));
-      colors.setXYZ(i,color.r,color.g,color.b);
+    for (let i = 0; i < pos.count; i++) {
+      const height = Math.max(0, pos.getY(i) / 350);
+      color.copy(haze.color).lerp(zenith, Math.min(1, Math.sqrt(height * 1.8)));
+      colors.setXYZ(i, color.r, color.g, color.b);
     }
     colors.needsUpdate = true;
     sun.color.set(night ? 0xafaaff : 0xfff3dc);
@@ -58,11 +69,20 @@ export function atmosphere(scene: T.Scene) {
     fill.intensity = night ? 0.95 : 1.9;
   }
 
-  return {setNight,update(position:T.Vector3, time:number) {
-    dome.position.copy(position);
-    clouds.rotation.y = time*0.002;
-  }, dispose(){
-    sky.dispose(); material.dispose(); stars.dispose(); twinkle.dispose();
-    clouds.dispose(); clouds.geometry.dispose(); clouds.material.dispose();
-  }};
+  return {
+    setNight,
+    update(position: T.Vector3, time: number) {
+      dome.position.copy(position);
+      clouds.rotation.y = time * 0.002;
+    },
+    dispose() {
+      sky.dispose();
+      material.dispose();
+      stars.dispose();
+      twinkle.dispose();
+      clouds.dispose();
+      clouds.geometry.dispose();
+      clouds.material.dispose();
+    },
+  };
 }

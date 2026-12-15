@@ -19,9 +19,9 @@ export type Hud = {
   heading: number;
   fps: number;
   first: boolean;
-  race: { elapsed:number; index:number } | null;
+  race: { elapsed: number; index: number } | null;
 };
-export const initialHud: Hud = { pose:spawn,heading:spawn.yaw, fps:0,first:false,race:null };
+export const initialHud: Hud = { pose: spawn, heading: spawn.yaw, fps: 0, first: false, race: null };
 type Events = {
   move: (pose: Pose, now: number) => void;
   hud: (state: Hud) => void;
@@ -32,191 +32,259 @@ type Events = {
 };
 export type Game = ReturnType<typeof createGame>;
 
-export function createGame(canvas:HTMLCanvasElement, initial:Progress, studios:Studio[], events:Events) {
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
-  const scene=new T.Scene();
-  const sky=atmosphere(scene);
-  const camera=new ChaseCamera();
-  const city=createCity(scene,inDistrict(studios,initial.pose.district));
-  const room=studioRoom();
-  const crowd=createCrowd(scene);
-  const actor=createActor(initial.profile);
-  const players=createPlayers();
-  const items=markers(scene);
-  const motion = new Motion(initial.pose,city.obstacles);
+export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios: Studio[], events: Events) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    powerPreference: "high-performance",
+  });
+  const scene = new T.Scene();
+  const sky = atmosphere(scene);
+  const camera = new ChaseCamera();
+  const city = createCity(scene, inDistrict(studios, initial.pose.district));
+  const room = studioRoom();
+  const crowd = createCrowd(scene);
+  const actor = createActor(initial.profile);
+  const players = createPlayers();
+  const items = markers(scene);
+  const motion = new Motion(initial.pose, city.obstacles);
   const abort = new AbortController();
   const ray = new T.Raycaster();
-  const boxes=buildings.map(({x,z,w,d})=>new T.Box3(
-    new T.Vector3(x-w/2,0,z-d/2), new T.Vector3(x+w/2,5.8,z+d/2),
-  ));
-  function pick(x:number,y:number) {
-    if(motion.room) return;
+  const boxes = buildings.map(
+    ({ x, z, w, d }) =>
+      new T.Box3(new T.Vector3(x - w / 2, 0, z - d / 2), new T.Vector3(x + w / 2, 5.8, z + d / 2)),
+  );
+  function pick(x: number, y: number) {
+    if (motion.room) return;
     const rect = canvas.getBoundingClientRect();
-    ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera.lens);
-    const point=new T.Vector3();
-    let min=motion.pose.mode==="glide"?150:55, id=-1;
-    for (const [i,box] of boxes.entries()) {
-      if(!ray.ray.intersectBox(box,point)) continue;
-      const dist=point.distanceTo(camera.lens.position);
-      if(dist<min) {id=i; min=dist;}
+    ray.setFromCamera(
+      new T.Vector2((2 * (x - rect.left)) / rect.width - 1, 1 - (2 * (y - rect.top)) / rect.height),
+      camera.lens,
+    );
+    const point = new T.Vector3();
+    let min = motion.pose.mode === "glide" ? 150 : 55,
+      id = -1;
+    for (const [i, box] of boxes.entries()) {
+      if (!ray.ray.intersectBox(box, point)) continue;
+      const dist = point.distanceTo(camera.lens.position);
+      if (dist < min) {
+        id = i;
+        min = dist;
+      }
     }
-    if (id>=0) events.pick(id);
+    if (id >= 0) events.pick(id);
   }
-  const controls=new Controls(canvas,motion,pick,abort.signal);
+  const controls = new Controls(canvas, motion, pick, abort.signal);
 
   sky.setNight(initial.night);
-  let collected=initial.collected;
-  let race: TimeTrial|null=null;
-  function travel(target:Pose) {
-    const old=motion.pose.district;
-    const studio=target.room && target.room!=="private-draft" ? studios.find(s=>s.slug===target.room) : undefined;
-    motion.room=room.prepare(studio);
-    if(studio) {
-      camera.first=false;
+  let collected = initial.collected;
+  let race: TimeTrial | null = null;
+  function travel(target: Pose) {
+    const old = motion.pose.district;
+    const studio =
+      target.room && target.room !== "private-draft" ? studios.find((s) => s.slug === target.room) : undefined;
+    motion.room = room.prepare(studio);
+    if (studio) {
+      camera.first = false;
       actor.setFirstPerson(false);
-      room.attach(actor.root,players.root);
-      motion.teleport({...target,mode:"walk",district:Math.floor(studio.slot/lots.length)});
+      room.attach(actor.root, players.root);
+      motion.teleport({ ...target, mode: "walk", district: Math.floor(studio.slot / lots.length) });
     } else {
-      scene.add(actor.root,players.root);
+      scene.add(actor.root, players.root);
       motion.teleport(target.room ? spawn : target);
     }
-    if(old!==motion.pose.district) city.setStudios(inDistrict(studios,motion.pose.district));
-    race=null;
-    controls.pitch=0.37;
-    controls.zoom=1;
-    camera.reset=true;
+    if (old !== motion.pose.district) city.setStudios(inDistrict(studios, motion.pose.district));
+    race = null;
+    controls.pitch = 0.37;
+    controls.zoom = 1;
+    camera.reset = true;
   }
   travel(initial.pose);
-  let pixelRatio=Math.min(window.devicePixelRatio,1.6);
-  let frames=0, fps=0, lastMeasure=0;
-  const resize=()=>{
-    const w=canvas.clientWidth,h=canvas.clientHeight;
-    if(!w || !h) return;
-    renderer.setPixelRatio(Math.min(pixelRatio,Math.sqrt(3200000/(w*h))));
-    renderer.setSize(w,h,false);
-    camera.lens.aspect=w/h;
+  let pixelRatio = Math.min(window.devicePixelRatio, 1.6);
+  let frames = 0,
+    fps = 0,
+    lastMeasure = 0;
+  const resize = () => {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
+    renderer.setPixelRatio(Math.min(pixelRatio, Math.sqrt(3200000 / (w * h))));
+    renderer.setSize(w, h, false);
+    camera.lens.aspect = w / h;
     camera.lens.updateProjectionMatrix();
   };
-  const observer=new ResizeObserver(resize);
+  const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   resize();
-  canvas.addEventListener("webglcontextlost",events.lost,{signal:abort.signal});
+  canvas.addEventListener("webglcontextlost", events.lost, { signal: abort.signal });
 
-  let frame=0, elapsed=0, last=0, hudTime=0, accumulator=0;
+  let frame = 0,
+    elapsed = 0,
+    last = 0,
+    hudTime = 0,
+    accumulator = 0;
   let lastHud: Hud | undefined;
-  const step=1/120;
-  function update(now:number) {
-    const dt=last ? Math.min(0.1,(now-last)/1000) : 1/60;
-    last=now;
-    elapsed+=dt;
-    accumulator+=dt;
-    while(accumulator>=step) {
-      motion.step(controls.input(),step,controls.orbiting,camera.first);
-      accumulator-=step;
+  const step = 1 / 120;
+  function update(now: number) {
+    const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
+    last = now;
+    elapsed += dt;
+    accumulator += dt;
+    while (accumulator >= step) {
+      motion.step(controls.input(), step, controls.orbiting, camera.first);
+      accumulator -= step;
     }
-    const p=motion.pose;
+    const p = motion.pose;
     if (race && !controls.paused) {
-      race.tick(p,dt);
-      if (race.finished) { events.finish(race.elapsed); race=null; }
+      race.tick(p, dt);
+      if (race.finished) {
+        events.finish(race.elapsed);
+        race = null;
+      }
     }
-    actor.update(p,elapsed,dt);
-    players.update(elapsed,dt,p);
+    actor.update(p, elapsed, dt);
+    players.update(elapsed, dt, p);
     if (motion.room) {
-      room.update(elapsed,dt,p,canvas.clientWidth,canvas.clientHeight,controls.zoom);
-      renderer.render(room.scene,room.lens);
+      room.update(elapsed, dt, p, canvas.clientWidth, canvas.clientHeight, controls.zoom);
+      renderer.render(room.scene, room.lens);
     } else {
-    for (let i=0; i<souvenirs.length; i++) {
-      if (p.y>3 || collected.includes(i) || distance(p,souvenirs[i])>1.7) continue;
-      collected=[...collected,i];
-      events.collect(i);
+      for (let i = 0; i < souvenirs.length; i++) {
+        if (p.y > 3 || collected.includes(i) || distance(p, souvenirs[i]) > 1.7) continue;
+        collected = [...collected, i];
+        events.collect(i);
+      }
+      camera.follow(motion, controls, dt);
+      sky.update(camera.lens.position, elapsed);
+      crowd.update(elapsed, dt, actor.root.position);
+      city.update(elapsed, dt, actor.root.position);
+      items.update(elapsed, collected, race?.index ?? -1);
+      renderer.render(scene, camera.lens);
     }
-    camera.follow(motion,controls,dt);
-    sky.update(camera.lens.position,elapsed);
-    crowd.update(elapsed,dt,actor.root.position);
-    city.update(elapsed,dt,actor.root.position);
-    items.update(elapsed,collected,race?.index ?? -1);
-    renderer.render(scene,camera.lens);
-    }
-    events.move(p,now);
-    if(!lastMeasure) lastMeasure=now;
+    events.move(p, now);
+    if (!lastMeasure) lastMeasure = now;
     frames++;
-    if(now-lastMeasure>1500) {
-      fps=Math.round(frames*1000/(now-lastMeasure));
-      frames=0;
-      lastMeasure=now;
-      const ratio=fps<43 ? Math.max(0.7,pixelRatio-0.18) : fps>56 ? Math.min(window.devicePixelRatio,1.6,pixelRatio+0.06) : pixelRatio;
-      if(ratio!==pixelRatio) {pixelRatio=ratio;resize();}
+    if (now - lastMeasure > 1500) {
+      fps = Math.round((frames * 1000) / (now - lastMeasure));
+      frames = 0;
+      lastMeasure = now;
+      const ratio =
+        fps < 43
+          ? Math.max(0.7, pixelRatio - 0.18)
+          : fps > 56
+            ? Math.min(window.devicePixelRatio, 1.6, pixelRatio + 0.06)
+            : pixelRatio;
+      if (ratio !== pixelRatio) {
+        pixelRatio = ratio;
+        resize();
+      }
     }
-    if(now-hudTime>=90) {
-      hudTime=now;
-      const prev=lastHud?.pose;
-      if (!lastHud || !prev || p.x!==prev.x || p.z!==prev.z || p.mode!==prev.mode || p.yaw!==prev.yaw ||
-          p.room!==prev.room || p.district!==prev.district || p.speed!==prev.speed || motion.heading!==lastHud.heading ||
-          fps!==lastHud.fps || camera.first!==lastHud.first || race || lastHud.race) {
-        lastHud={pose:{...p},heading:motion.heading,fps,first:camera.first,race:race && {elapsed:race.elapsed,index:race.index}};
+    if (now - hudTime >= 90) {
+      hudTime = now;
+      const prev = lastHud?.pose;
+      if (
+        !lastHud ||
+        !prev ||
+        p.x !== prev.x ||
+        p.z !== prev.z ||
+        p.mode !== prev.mode ||
+        p.yaw !== prev.yaw ||
+        p.room !== prev.room ||
+        p.district !== prev.district ||
+        p.speed !== prev.speed ||
+        motion.heading !== lastHud.heading ||
+        fps !== lastHud.fps ||
+        camera.first !== lastHud.first ||
+        race ||
+        lastHud.race
+      ) {
+        lastHud = {
+          pose: { ...p },
+          heading: motion.heading,
+          fps,
+          first: camera.first,
+          race: race && { elapsed: race.elapsed, index: race.index },
+        };
         events.hud(lastHud);
       }
     }
-    frame=requestAnimationFrame(update);
+    frame = requestAnimationFrame(update);
   }
   function visibility() {
     cancelAnimationFrame(frame);
     controls.clear();
-    last=frames=lastMeasure=0;
-    if(!document.hidden) frame=requestAnimationFrame(update);
+    last = frames = lastMeasure = 0;
+    if (!document.hidden) frame = requestAnimationFrame(update);
   }
-  document.addEventListener("visibilitychange",visibility,{signal:abort.signal});
-  frame=requestAnimationFrame(update);
+  document.addEventListener("visibilitychange", visibility, { signal: abort.signal });
+  frame = requestAnimationFrame(update);
   return {
-    motion, controls, players, setProfile:actor.setProfile, setNight:sky.setNight,
+    motion,
+    controls,
+    players,
+    setProfile: actor.setProfile,
+    setNight: sky.setNight,
     snapshot() {
-      if(motion.room) renderer.render(room.scene,room.lens);
-      else renderer.render(scene,camera.lens);
-      return new Promise<Blob>((resolve,reject)=>canvas.toBlob(
-        blob=>blob ? resolve(blob) : reject(new Error("No image available")), "image/png"
-      ));
+      if (motion.room) renderer.render(room.scene, room.lens);
+      else renderer.render(scene, camera.lens);
+      return new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No image available"))), "image/png"),
+      );
     },
-    pause(active:boolean) { controls.paused=active; controls.clear(); },
+    pause(active: boolean) {
+      controls.paused = active;
+      controls.clear();
+    },
     setStudios(next: Studio[]) {
-      studios=next;
-      city.setStudios(inDistrict(next,motion.pose.district));
-      if(!motion.room) return;
-      const studio=studios.find(s=>s.slug===motion.pose.room);
-      if(!studio) {travel(spawn);return;}
-      const obstacles=room.prepare(studio);
-      if(motion.room!==obstacles){
-        motion.room=obstacles;
+      studios = next;
+      city.setStudios(inDistrict(next, motion.pose.district));
+      if (!motion.room) return;
+      const studio = studios.find((s) => s.slug === motion.pose.room);
+      if (!studio) {
+        travel(spawn);
+        return;
+      }
+      const obstacles = room.prepare(studio);
+      if (motion.room !== obstacles) {
+        motion.room = obstacles;
         motion.teleport(motion.pose);
       }
     },
-    go:travel,
-    decorate(editing:boolean) {
+    go: travel,
+    decorate(editing: boolean) {
       room.edit(editing);
-      actor.root.visible=players.root.visible=!editing;
-      if(!editing) motion.teleport(motion.pose);
+      actor.root.visible = players.root.visible = !editing;
+      if (!editing) motion.teleport(motion.pose);
     },
-    layout(items:Furniture[]){room.layout(items);},
-    ride(mode:Pose["mode"]) {
-      if(motion.room) {
-        const studio=studios.find(s=>s.slug===motion.pose.room);
+    layout(items: Furniture[]) {
+      room.layout(items);
+    },
+    ride(mode: Pose["mode"]) {
+      if (motion.room) {
+        const studio = studios.find((s) => s.slug === motion.pose.room);
         travel(studio ? arrival(studio.slot) : spawn);
       }
-      race=null;
+      race = null;
       motion.change(mode);
-      camera.reset=true;
+      camera.reset = true;
     },
-    act(emote:Pose["emote"]) { race=null; motion.act(emote); },
+    act(emote: Pose["emote"]) {
+      race = null;
+      motion.act(emote);
+    },
     startRace() {
-      this.go({...startingLine,district:motion.pose.district});
-      race=new TimeTrial();
+      this.go({ ...startingLine, district: motion.pose.district });
+      race = new TimeTrial();
     },
-    stopRace() { race=null; },
+    stopRace() {
+      race = null;
+    },
     camera() {
-      if(motion.room) return;
-      camera.first=!camera.first;
-      controls.pitch=camera.first?0.42:0.37;
+      if (motion.room) return;
+      camera.first = !camera.first;
+      controls.pitch = camera.first ? 0.42 : 0.37;
       actor.setFirstPerson(camera.first);
-      camera.reset=true;
+      camera.reset = true;
     },
     dispose() {
       cancelAnimationFrame(frame);
@@ -234,6 +302,6 @@ export function createGame(canvas:HTMLCanvasElement, initial:Progress, studios:S
   };
 }
 
-export function nearSlot(p:Pose) {
-  return lots.find(l => Math.abs(p.x-l.x)<5.3 && Math.abs(p.z-l.z-l.dir*6.6)<3.3)?.slot;
+export function nearSlot(p: Pose) {
+  return lots.find((l) => Math.abs(p.x - l.x) < 5.3 && Math.abs(p.z - l.z - l.dir * 6.6) < 3.3)?.slot;
 }

@@ -1,7 +1,13 @@
 import { z } from "zod";
 
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
-export const photoSchema = z.union([z.literal(""), z.string().max(49152).regex(/^data:image\/(jpeg|png);base64,[a-zA-Z0-9+/=]+$/)]);
+export const photoSchema = z.union([
+  z.literal(""),
+  z
+    .string()
+    .max(49152)
+    .regex(/^data:image\/(jpeg|png);base64,[a-zA-Z0-9+/=]+$/),
+]);
 export const profileSchema = z.object({
   name: z.string().trim().min(1).max(24),
   color,
@@ -24,14 +30,14 @@ export const poseSchema = z.object({
 });
 
 export const furnitureSchema = z.object({
-  kind:z.enum(["desk","sofa","plant","shelf","lamp","table","rug","chair"]),
-  x:z.number().min(-6).max(6),
-  z:z.number().min(-5).max(5),
-  turn:z.int().min(0).max(3),
+  kind: z.enum(["desk", "sofa", "plant", "shelf", "lamp", "table", "rug", "chair"]),
+  x: z.number().min(-6).max(6),
+  z: z.number().min(-5).max(5),
+  turn: z.int().min(0).max(3),
 });
 export type Furniture = z.infer<typeof furnitureSchema>;
 export const studioSchema = z.object({
-  furniture:z.array(furnitureSchema).max(24).nullish(),
+  furniture: z.array(furnitureSchema).max(24).nullish(),
   slug: z.string(),
   slot: z.int().nonnegative(),
   name: z.string(),
@@ -45,26 +51,34 @@ export const studioSchema = z.object({
   hosted: z.boolean(),
   projectId: z.string().nullable(),
   verified: z.boolean(),
-  ownership: z.object({name: z.string(), value: z.string()}).nullish(),
+  ownership: z.object({ name: z.string(), value: z.string() }).nullish(),
   banner: z.string().optional(),
 });
 
 export const worldSchema = z.object({
   studios: z.array(studioSchema),
-  me: z.object({
-    id: z.string(),
-    name: z.string(),
-    workspaceSlug: z.string(),
-    profile: profileSchema.nullable(),
-    pose: poseSchema.nullable(),
-    saved: z.array(z.string()),
-    savedAt:z.number().optional(),
-    progress: z.object({
-      collected:z.array(z.number()),best:z.number(),fish:z.number(),
-      night:z.boolean(),muted:z.boolean(),tutorial:z.boolean(),
-    }).nullish(),
-    projects: z.array(z.object({ id: z.string(), name: z.string(), url: z.string() })),
-  }).nullable(),
+  me: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      workspaceSlug: z.string(),
+      profile: profileSchema.nullable(),
+      pose: poseSchema.nullable(),
+      saved: z.array(z.string()),
+      savedAt: z.number().optional(),
+      progress: z
+        .object({
+          collected: z.array(z.number()),
+          best: z.number(),
+          fish: z.number(),
+          night: z.boolean(),
+          muted: z.boolean(),
+          tutorial: z.boolean(),
+        })
+        .nullish(),
+      projects: z.array(z.object({ id: z.string(), name: z.string(), url: z.string() })),
+    })
+    .nullable(),
 });
 
 export type Profile = z.infer<typeof profileSchema>;

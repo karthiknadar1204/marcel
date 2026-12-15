@@ -9,6 +9,6 @@ export default defineConfig({
   use: {
     baseURL: process.env.WORLD_TEST_URL ?? "http://localhost:3000",
     channel: process.env.WORLD_BROWSER_CHANNEL,
-    launchOptions:{args:["--enable-webgl","--enable-unsafe-swiftshader"]},
+    launchOptions: { args: ["--enable-webgl", "--enable-unsafe-swiftshader"] },
   },
 });
