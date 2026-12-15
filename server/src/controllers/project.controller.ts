@@ -16,6 +16,10 @@ export const projectDetails: ProjectHandler = async c => {
   return c.json(await projects.getProject(c.get('userId'), c.req.param('id')));
 };
 
+export const projectDomains: ProjectHandler = async c => {
+  return c.json(await projects.getDomains(c.get('userId'), c.req.param('id')));
+};
+
 export const history: ProjectHandler = async c => {
   const query = historyQuery.safeParse(c.req.query());
   if (!query.success) return c.json({ error: 'Invalid history page.' }, 400);

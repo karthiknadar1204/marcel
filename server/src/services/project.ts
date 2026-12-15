@@ -14,7 +14,7 @@ import { ServiceError } from '../errors/service-error';
 import { inspectSource } from './framework';
 import { resolveRepository } from './github';
 import { GitHubSource, installationSource, sourceError } from './github-source';
-import { productionState, releaseHistory } from '../repositories/production';
+import { branchDomains, productionState, releaseHistory } from '../repositories/production';
 import { projectSourceDirectory } from './source-files';
 
 export async function listProjects(userId: string, query: ProjectQuery) {
@@ -43,6 +43,13 @@ export async function getProject(userId: string, id: string) {
     productionState(project),
   ]);
   return { ...project, variables, deployments, production, automaticBuilds: !!process.env.MARCEL_HOSTING_STACK && project.connected };
+}
+
+export async function getDomains(userId: string, id: string) {
+  const project = await findProjectName(userId, id);
+  if (!project) throw new ServiceError(404, 'Project not found.');
+  const [production, branches] = await Promise.all([productionState(project), branchDomains(id)]);
+  return { production, branches };
 }
 
 export async function getHistory(userId: string, id: string, query: HistoryQuery) {

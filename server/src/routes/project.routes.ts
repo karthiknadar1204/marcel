@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { deploymentStream } from '../controllers/deployment-stream.controller';
 import { cancelDeployment, createDeployment, deploymentDetails, updateProduction } from '../controllers/deployment.controller';
-import { archive, createProject, deleteProject, history, listProjects, projectDetails, updateProject } from '../controllers/project.controller';
+import { archive, createProject, deleteProject, history, listProjects, projectDetails, projectDomains, updateProject } from '../controllers/project.controller';
 import { projectBodyLimit, projectErrorHandler, validateMutation, validateProjectId } from '../middleware/project';
 import { requireSession, type SessionEnv } from '../middleware/session';
 
@@ -14,6 +14,7 @@ projectRoutes.onError(projectErrorHandler);
 
 projectRoutes.get('/', listProjects);
 projectRoutes.get('/:id', projectDetails);
+projectRoutes.get('/:id/domains', projectDomains);
 projectRoutes.get('/:id/history', history);
 projectRoutes.post('/:id/production', updateProduction);
 projectRoutes.post('/:id/deployments', createDeployment);

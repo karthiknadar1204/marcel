@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db, type Transaction } from '../config/db';
-import { deployments, productionReleases, productionRoutes, projects, user } from '../models';
+import { branchRoutes, deployments, productionReleases, productionRoutes, projects, user } from '../models';
 import { previewUrl, productionHost } from '../config/preview';
 import { routeVersion } from '../integrations/aws/runtime';
 import { productionDomain } from '../integrations/aws/cdn';
@@ -78,6 +78,13 @@ export async function productionState(project: Project) {
     current: route?.current ?? null, autoAssign: route?.autoAssign ?? true,
     revision: route?.revision ?? 0, pendingId: route?.pendingId ?? null,
   };
+}
+
+export async function branchDomains(projectId: string) {
+  const rows = await db.select({
+    branch: branchRoutes.branch, host: branchRoutes.host, deploymentId: branchRoutes.deploymentId,
+  }).from(branchRoutes).where(eq(branchRoutes.projectId, projectId)).orderBy(branchRoutes.branch);
+  return rows.flatMap(({ host, ...row }) => host ? [{ ...row, url: previewUrl(host) }] : []);
 }
 
 export function releaseHistory(projectId: string, offset: number, limit: number) {
