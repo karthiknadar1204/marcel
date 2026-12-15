@@ -5,7 +5,7 @@
 .runtime-view svg, .runtime-nav svg, .runtime-detail svg { width: 16px; height: 16px; flex-shrink: 0; stroke-width: 1.65; }
 .rt-heading, .rt-toolbar, .metric-filters, .rt-more, .runtime-toggle, .runtime-nav > a,
 .runtime-filters header, .runtime-filters summary, .rt-request-title, .rt-facts > div, .rt-started,
-.runtime-detail h3, .rt-logs header, .metric-card > a, .metric-card > div, .runtime-histogram figcaption {
+.runtime-detail h3, .rt-logs header, .metric-card > header, .metric-card > div, .runtime-histogram figcaption {
   display: flex; align-items: center; gap: .55rem;
 }
 .rt-heading { margin-bottom: 1.1rem; gap: 1rem; }

@@ -47,6 +47,7 @@ export type Metrics = {
   timeout: number;
   clientErrors: number;
   invocations: number;
+  timed: number;
   p50: number | null;
   p95: number | null;
   memory: number | null;
@@ -61,3 +62,12 @@ export type Stats = {
   series: (Metrics & { bucket: number })[];
 };
 export type RuntimePage = { rows: RuntimeRow[]; next: string | null; stats: Stats | null };
+
+export type CdnMetrics = { state: "unconfigured" } | {
+  state: "ready";
+  start: number;
+  end: number;
+  reported: boolean;
+  total: number;
+  series: { timestamp: number; total: number }[];
+};

@@ -18,13 +18,13 @@ const MetricsGrid = dynamic(() => import("@/components/runtime/metrics").then(m 
 
 function Loading({ metrics }: { metrics: boolean }) {
   return <div className={metrics ? "metric-grid" : "rt-loading"} role="status" aria-label="Loading runtime data">
-    {Array.from({ length: metrics ? 6 : 10 }, (_, i) => <Skeleton key={i} className={metrics ? "h-56" : "h-7"} />)}
+    {Array.from({ length: metrics ? 8 : 10 }, (_, i) => <Skeleton key={i} className={metrics ? "h-56" : "h-7"} />)}
   </div>;
 }
 
 type Props = { id: string; workspace: string; view: View; releases?: ReleaseOption[] };
 export function RuntimeView({ id, workspace, view, releases }: Props) {
-  const { query, params, endpoint, live, setLive, offline, refresh, stats, rows, error, more, isValidating } = useRuntime(id, view);
+  const { query, params, endpoint, live, setLive, offline, refresh, stats, cdn, rows, error, more, isValidating } = useRuntime(id, view);
   const root = `/${workspace}/projects/${id}`;
   const metrics = view === "observability";
   const traces = view === "traces";
@@ -56,7 +56,7 @@ export function RuntimeView({ id, workspace, view, releases }: Props) {
     {error ? <div className="rt-empty" role="alert">Couldn’t load {title.toLowerCase()}.
       <Button variant="outline" onClick={resetFilters}>Reset filters</Button><Button onClick={() => refresh()}>Retry</Button>
     </div> : !stats ? <Loading metrics={metrics} /> : metrics ?
-      <MetricsGrid stats={stats} root={root} filters={query.toString()} /> :
+      <MetricsGrid cdn={cdn} stats={stats} root={root} filters={query.toString()} /> :
       <>
         {!traces && <Histogram stats={stats} />}
         <RuntimeRows rows={rows} traces={traces} spans={spans} query={query.get("q") ?? ""} />
