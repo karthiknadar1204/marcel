@@ -106,4 +106,3 @@ export function randomSequence(seed: number) {
     return state / 4294967296
   }
 }
-

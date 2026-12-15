@@ -82,4 +82,3 @@ export function createActor(initial: Profile) {
 
   return { root, update, setProfile, setFirstPerson, dispose }
 }
-

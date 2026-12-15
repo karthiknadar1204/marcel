@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { directoryData } from "@/lib/world/directory";
 import type { World } from "@/lib/world/types";
 
@@ -17,12 +17,15 @@ const Experience = dynamic(() => import("./world"), { ssr: false, loading: Loadi
 
 export function WorldLoader({ target, origin }: { target: string; origin: string }) {
   const [world, setWorld] = useState<World | null>();
+  const initialRequest = useRef<Promise<World> | null>(null);
   useEffect(() => {
     let current = true;
     const fallback = window.setTimeout(() => {
       if (current) setWorld(null);
     }, 4600);
-    directoryData()
+    void import("./world");
+    initialRequest.current ??= directoryData();
+    initialRequest.current
       .then((value) => {
         if (current) setWorld(value);
       })
