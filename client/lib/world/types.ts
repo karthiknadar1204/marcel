@@ -14,11 +14,11 @@ export const profileSchema = z.object({
 export const poseSchema = z.object({
   room: z.string().max(80).optional(),
   x: z.number().min(-105).max(105),
-  y: z.number().min(-1).max(5),
+  y: z.number().min(-1).max(42),
   z: z.number().min(-105).max(105),
   yaw: z.number(),
   speed: z.number().min(-10).max(30),
-  mode: z.enum(["walk", "car", "skate", "boat"]),
+  mode: z.enum(["walk", "car", "skate", "boat", "glide"]),
   emote: z.enum(["", "dance", "wave", "sit", "cheer"]),
   district: z.int().min(0).max(99),
 });

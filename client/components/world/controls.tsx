@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, type PointerEvent } from "react";
-import { IconArrowBigUp, IconCar, IconRun, IconSkateboard, IconSpeedboat, IconWalk } from "@tabler/icons-react";
+import { IconArrowBigUp, IconCar, IconPlaneTilt, IconRun, IconSkateboard, IconSpeedboat, IconWalk } from "@tabler/icons-react";
 import type { WorldState } from "@/hooks/use-world";
 import type { Pose } from "@/lib/world/types";
 
@@ -8,11 +8,13 @@ export const rides = [
   {mode:"skate",label:"Skate",icon:IconSkateboard},
   {mode:"car",label:"Drive",icon:IconCar},
   {mode:"boat",label:"Boat",icon:IconSpeedboat},
+  {mode:"glide",label:"Glide",icon:IconPlaneTilt},
 ] as const;
 
 export function ride(w:WorldState,mode:Pose["mode"]) {
   w.runtime()?.ride(mode);
   w.close();
+  if(mode==="glide") w.toast(matchMedia("(pointer: coarse)").matches ? "Push forward to fly. Tap the speed to land." : "W to fly · A and D to steer · 1 to land");
   if(mode==="car") w.toast("Steer with A and D. Space brakes.");
   if(mode==="boat") w.toast("Choose Walk to return to the harbour.");
 }
@@ -32,7 +34,7 @@ export function useShortcuts(w:WorldState) {
       case "KeyE": w.setPanel("gestures");break;
       case "Escape": e.preventDefault();w.setPanel("menu");break;
       case "Enter": e.preventDefault();w.setPanel("chat");break;
-      case "Digit1": case "Digit2": case "Digit3": case "Digit4":
+      case "Digit1": case "Digit2": case "Digit3": case "Digit4": case "Digit5":
         ride(w,rides[Number(e.code.slice(-1))-1].mode);break;
     }
   });

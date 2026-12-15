@@ -6,9 +6,9 @@ export const idle: Input = { forward: 0, right: 0, boost: false, jump: false, br
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
-export const isVehicle = (mode: Pose["mode"]) => mode === "boat" || mode === "car";
+export const isVehicle = (mode: Pose["mode"]) => mode === "boat" || mode === "car" || mode === "glide";
 
-const radius = { walk: 0.34, skate: 0.45, car: 1.5, boat: 1.5 };
+const radius = { walk: 0.34, skate: 0.45, car: 1.5, boat: 1.5, glide: 0 };
 
 function blocked(x: number, z: number, r: number, boxes: Obstacle[]) {
   for (const box of boxes) {
@@ -33,6 +33,7 @@ export class Motion {
   private free(x: number, z: number, mode: Pose["mode"]) {
     if(this.room) return Math.abs(x) <= 5.55 && z >= -4.18 && z <= 4.6 && !blocked(x,z,0.32,this.room);
     const edge = Math.max(Math.abs(x), Math.abs(z));
+    if(mode==="glide") return edge<=103;
     if (mode === "boat") return edge >= 72 && edge <= 103;
     const r = radius[mode];
     return edge < 70 - r && !blocked(x, z, r, buildings) && !blocked(x, z, r, this.obstacles);
@@ -51,9 +52,23 @@ export class Motion {
     return mode === "boat" ? { x: 0, z: 76 } : { x: spawn.x, z: spawn.z };
   }
 
+  private fly(input:Input,dt:number,orbiting:boolean,first:boolean) {
+    const p=this.pose;
+    const altitude=28 + Math.max(p.speed,0)*0.38;
+    p.y += (altitude-p.y)*ease(p.y<24 ? 2.1 : 1.15,dt);
+    if(Math.abs(p.y-altitude)<0.002)p.y=altitude;
+    const throttle=input.brake || p.y<17 ? 0 : Math.max(0,input.forward)*(input.boost ? 28 : 16);
+    p.speed+=(throttle-p.speed)*ease(input.brake || input.forward<0 ? 5.5 : 2.8,dt);
+    if(Math.abs(p.speed-throttle)<0.01)p.speed=throttle;
+    p.yaw=wrap(p.yaw-input.right*1.72*dt);
+    p.x=clamp(p.x+Math.sin(p.yaw)*p.speed*dt,-103,103);
+    p.z=clamp(p.z+Math.cos(p.yaw)*p.speed*dt,-103,103);
+    if(!orbiting)this.heading=wrap(this.heading+wrap(p.yaw-this.heading)*ease(first?22:6,dt));
+  }
+
   teleport(target: Pose) {
     const {x, z} = this.nearest(target, target.mode);
-    this.pose = poseSchema.parse({ ...target, x, z, speed: 0, y: target.mode === "boat" ? -0.18 : 0 });
+    this.pose = poseSchema.parse({ ...target, x, z, speed: 0, y: target.mode === "glide" ? Math.max(0,target.y) : target.mode === "boat" ? -0.18 : 0 });
     this.heading = this.room ? Math.PI : target.yaw;
     this.direction=target.yaw;
     this.rise = 0;
@@ -63,7 +78,11 @@ export class Motion {
     if (this.room || mode === this.pose.mode) return;
     const next = { ...this.pose, mode, emote: "", yaw: this.heading } satisfies Pose;
     if (mode === "boat") Object.assign(next, { x: 0, z: 76, yaw: Math.PI / 2 });
-    if (this.pose.mode === "boat") Object.assign(next, { x: 0, z: 65, yaw: Math.PI });
+    if (this.pose.mode === "glide" && mode!=="boat") {
+      next.x=clamp(next.x,-65,65);
+      next.z=clamp(next.z,-65,65);
+    }
+    if (this.pose.mode === "boat" && mode!=="glide") Object.assign(next, { x: 0, z: 65, yaw: Math.PI });
     this.teleport(next);
   }
 
@@ -76,6 +95,7 @@ export class Motion {
   step(input: Input, dt: number, orbiting: boolean, firstPerson: boolean) {
     const p = this.pose;
     const { forward, right, boost, jump } = input;
+    if(p.mode==="glide")return this.fly(input,dt,orbiting,firstPerson);
     if (isVehicle(p.mode)) {
       const boat = p.mode === "boat";
       const top = boat ? 17 : 25;

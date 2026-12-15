@@ -33,7 +33,7 @@ function Decorator({w,studio}:{w:WorldState;studio:Studio}) {
 
 function Proximity({w}:{w:WorldState}) {
   const {pose}=w.hud;
-  const slot=nearSlot(pose);
+  const slot=pose.mode==="glide"?undefined:nearSlot(pose);
   const studio=pose.room ? w.studios.find(s=>s.slug===pose.room) : slot===undefined ? null : w.studios.find(s=>s.slot===slot+pose.district*lots.length);
   const [dismissed,setDismissed]=useState("");
   const seen=useRef("");
@@ -43,7 +43,7 @@ function Proximity({w}:{w:WorldState}) {
     seen.current=studio.slug;
     if(!isPick(studio)) void record(studio,w.visitor,"visit").catch(()=>{});
   },[studio,w.visitor]);
-  if(w.panel) return null;
+  if(w.panel || pose.mode==="glide") return null;
   if(pose.room && studio) return <section className="mw-near mw-glass mw-indoor">
     <button className="mw-row" onClick={()=>w.openStudio(studio)}><StudioIcon studio={studio}/><span>{studio.name}<small>View project</small></span><IconChevronRight/></button>
     {studio.mine && <button className="mw-primary" onClick={()=>w.setPanel("furnish")}>Decorate</button>}
@@ -84,7 +84,7 @@ export default function Experience({world,target,origin}:{world:World|null;targe
   const ride=rides.find(r=>r.mode===pose.mode);
   const Vehicle=pose.mode==="walk"?IconCar:ride?.icon ?? IconCar;
   const chat=w.messages.at(-1);
-  return <main className="mw" aria-label="Marcel World">
+  return <main className="mw" data-racing={!!w.hud.race} aria-label="Marcel World">
     <canvas className="mw-scene" ref={canvas} tabIndex={0} aria-label="Port Marcel. Move with WASD or arrows, drag to look around. M opens map, Escape opens menu."/>
     {w.panel==="furnish" && inside?.mine ? <Decorator key={inside.slug} w={w} studio={inside}/> : <>
     {w.failed && <div className="mw-unavailable"><p>3D view unavailable. You can still browse projects on the map.</p>
@@ -128,7 +128,7 @@ export default function Experience({world,target,origin}:{world:World|null;targe
     </div>
     {chat && chat.id!=="self" && !w.panel && <button className="mw-bubble mw-glass" key={w.messages.length} onClick={()=>w.setPanel("chat")}>
       <b>{chat.name}</b> {chat.text}</button>}
-    {w.notice && <div role="status" className="mw-toast"><IconCheck size={16}/>{w.notice}</div>}
+    {w.notice && !w.hud.race && <div role="status" className="mw-toast"><IconCheck size={16}/>{w.notice}</div>}
     <Panels w={w}/>
     </>}
   </main>;

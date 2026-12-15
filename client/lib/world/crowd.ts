@@ -43,7 +43,7 @@ function resident(scene: Scene, route: Route) {
   const pose: Pose = { ...spawn, mode, y: mode === "boat" ? -0.18 : 0 };
   const length = path.getLength();
   const point = new Vector2(), ahead = new Vector2();
-  const horizon = { walk: 36, skate: 41, car: 66, boat: 92 }[mode];
+  const horizon = { walk: 36, skate: 41, car: 66, boat: 92, glide: 110 }[mode];
   const direction = Math.sign(speed);
   let phase = start;
   let waveUntil = -10;

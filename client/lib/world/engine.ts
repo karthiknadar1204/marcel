@@ -54,7 +54,7 @@ export function createGame(canvas:HTMLCanvasElement, initial:Progress, studios:S
     const rect = canvas.getBoundingClientRect();
     ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera.lens);
     const point=new T.Vector3();
-    let min=55, id=-1;
+    let min=motion.pose.mode==="glide"?150:55, id=-1;
     for (const [i,box] of boxes.entries()) {
       if(!ray.ray.intersectBox(box,point)) continue;
       const dist=point.distanceTo(camera.lens.position);
@@ -126,7 +126,7 @@ export function createGame(canvas:HTMLCanvasElement, initial:Progress, studios:S
       renderer.render(room.scene,room.lens);
     } else {
     for (let i=0; i<souvenirs.length; i++) {
-      if (collected.includes(i) || distance(p,souvenirs[i])>1.7) continue;
+      if (p.y>3 || collected.includes(i) || distance(p,souvenirs[i])>1.7) continue;
       collected=[...collected,i];
       events.collect(i);
     }

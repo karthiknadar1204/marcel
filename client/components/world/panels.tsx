@@ -33,7 +33,7 @@ function ControlsPanel({w}:{w:WorldState}) {
     </div>
     <h3>Controls</h3>
     <div className="mw-keys">
-      {["WASD / arrows","Move and steer","Shift","Run or boost","Space","Jump or brake","Drag / scroll","Look around or zoom","1  2  3  4","Walk, skate, drive, boat","M / F","Map or camera","Enter / E","Chat or emotes","Esc","Menu or close"].map(k=><span key={k}>{k}</span>)}
+      {["WASD / arrows","Move and steer","Shift","Run or boost","Space","Jump or brake","Drag / scroll","Look around or zoom","1  2  3  4  5","Walk, skate, drive, boat, glide","M / F","Map or camera","Enter / E","Chat or emotes","Esc","Menu or close"].map(k=><span key={k}>{k}</span>)}
     </div>
     <p>{w.hud.fps} FPS · {w.me?"Account progress":"Saved on this browser"} · {w.online?"Connected":"Solo mode"}</p>
     {w.offline && <button className="mw-secondary" onClick={w.refresh}>Reconnect projects</button>}
@@ -83,7 +83,7 @@ function Panel({w}:{w:WorldState}) {
     </>;
     case "rides":return <>
       {rides.map((r,i)=><button key={r.mode} className="mw-row" onClick={()=>ride(w,r.mode)}><r.icon/><span>{r.label}</span><kbd>{i+1}</kbd></button>)}
-      <p>Boats launch at the harbour. Choose Walk to go ashore.</p>
+      <p>Boats launch at the harbour. Choose Walk to go ashore or land your glider.</p>
     </>;
     case "gestures":return <>{(["wave","dance","sit","cheer"] as const).map(action=>
       <button className="mw-row" key={action} onClick={()=>{w.runtime()?.act(action);w.close();}}>{action[0].toUpperCase()+action.slice(1)}<IconChevronRight/></button>)}

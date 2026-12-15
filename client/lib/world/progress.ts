@@ -99,5 +99,5 @@ export function saveRemote(userId:string,initial:Progress) {
 }
 
 export function restingPose(pose: Pose): Pose {
-  return { ...pose, speed: 0, y: pose.mode === "boat" ? -0.18 : 0 };
+  return { ...pose, speed: 0, y: pose.mode === "glide" ? pose.y : pose.mode === "boat" ? -0.18 : 0 };
 }

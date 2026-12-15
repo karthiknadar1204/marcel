@@ -73,3 +73,19 @@ test("movement in a studio follows the camera, respects the walls and avoids fur
   motion.teleport({...spawn,...{name:"Fountain Square"}});
   assert.deepEqual(motion.pose,spawn);
 });
+
+test("gliders take off before accelerating, clear roofs and land safely from the sea",()=>{
+  const motion=new Motion(spawn,[]);
+  motion.change("glide");
+  move(motion,walk,0.3);
+  assert.ok(motion.pose.y>0 && motion.pose.y<17);
+  assert.equal(motion.pose.z,spawn.z);
+  move(motion,{...walk,boost:true},7);
+  assert.ok(motion.pose.y>36 && motion.pose.y<=42);
+  assert.equal(motion.pose.z,-103);
+  motion.teleport({...motion.pose});
+  assert.ok(motion.pose.y>36);
+  motion.change("walk");
+  assert.equal(motion.pose.y,0);
+  assert.ok(motion.pose.z>=-65);
+});
