@@ -1,0 +1,41 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "dc939dbc-203a-4802-aea7-d4ab6096652e",
+  "prevIds": [
+    "214eb6f2-a22e-4e7d-a02f-ecc14c4748e0"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "build_job_status"
+      ],
+      "writes": [
+        "s|enum|public.build_job_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"build_job_status\"]",
+      "set": {
+        "values": [
+          "queued",
+          "running",
+          "prepared",
+          "succeeded",
+          "failed",
+          "canceled"
+        ]
+      }
+    }
+  ]
+}

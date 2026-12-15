@@ -1,0 +1,1 @@
+ALTER TYPE "build_job_status" ADD VALUE 'prepared' BEFORE 'succeeded';

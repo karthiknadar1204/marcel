@@ -143,7 +143,7 @@ export const deploymentEvents = pgTable('deployment_events', {
   createdAt: createdAt(),
 }, table => [primaryKey({ columns: [table.deploymentId, table.sequence] })]);
 
-export const buildJobStatus = pgEnum('build_job_status', ['queued', 'running', 'succeeded', 'failed', 'canceled']);
+export const buildJobStatus = pgEnum('build_job_status', ['queued', 'running', 'prepared', 'succeeded', 'failed', 'canceled']);
 
 export const buildJobs = pgTable('build_jobs', {
   deploymentId: uuid('deployment_id').primaryKey().references(() => deployments.id, { onDelete: 'cascade' }),
