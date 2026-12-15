@@ -2,7 +2,7 @@ import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { dirname, join, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { storage } from '../integrations/aws/storage';
 import type { Execution } from '../repositories/build-execution';
 
@@ -12,12 +12,12 @@ const inputs = ['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'pnp
 export async function cacheKey(job: Execution, directory: string) {
   const { projectId, repositoryId, root, environment, branch, variables, installCommand, buildCommand, outputDirectory, settings } = job;
   if (!settings || !installCommand) return;
-  const base = join(directory, String(job.attempts));
+  const base = resolve(directory, String(job.attempts));
   const hash = createHash('sha256').update(JSON.stringify([
     repositoryId, root, environment, branch, installCommand, buildCommand, outputDirectory, settings.node,
     variables.map(v => [v.key, v.encryptedValue]).sort(),
   ]));
-  let folder = join(base, root);
+  let folder = resolve(base, root);
   if (folder !== base && !folder.startsWith(base + sep)) throw new Error('Invalid build cache root.');
   for (;;) {
     for (const name of inputs) {

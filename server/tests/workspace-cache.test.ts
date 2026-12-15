@@ -35,6 +35,13 @@ test.skipIf(!image || !process.env.TEST_S3_CACHE)('Node 24 builds a nested works
     }));
     await writeFile(join(site, 'lint.js'), "if (process.versions.node.split('.')[0] !== '24') process.exit(1)");
     await writeFile(join(site, 'build.js'), "const fs=require('fs'); fs.mkdirSync('dist'); fs.writeFileSync('dist/index.html', require('ui'));");
+    const topLevel = { ...job, root: './' };
+    const initial = await cacheKey(topLevel, directory);
+    expect(initial).toBeDefined();
+    await writeFile(join(root, '.npmrc'), 'audit=false');
+    expect(await cacheKey(topLevel, directory)).not.toBe(initial);
+    await rm(join(root, '.npmrc'));
+    expect(await cacheKey(topLevel, directory)).toBe(initial);
     Key = await cacheKey(job, directory);
     for (const change of [{ branch: 'main' }, { environment: 'production' as const }, { projectId: crypto.randomUUID() },
       { variables: [{ key: 'TEST', encryptedValue: crypto.randomUUID() }] }]) {
