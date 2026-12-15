@@ -4,7 +4,7 @@ import { IconChevronDown } from "@tabler/icons-react";
 import {
   Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger,
 } from "@/components/ui/popover";
-import { SignOut } from "./sign-out";
+import { SignOut } from "@/components/auth/sign-out";
 
 export function AccountMenu({ name, email }: { name: string; email: string }) {
   const initials = (name.trim() || email).split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("");

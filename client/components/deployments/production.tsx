@@ -1,9 +1,9 @@
 import { IconArrowUpRight, IconGitBranch, IconHistory } from "@tabler/icons-react";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
-import type { Deployment, Production } from "@/lib/projects";
+import type { Deployment, Production } from "@/types/projects";
 import { ReleaseAction } from "./release-action";
-import { BuildProgress } from "./deployments/[deploymentId]/build-progress";
+import { BuildProgress } from "./build-progress";
 
 type Props = { workspace: string; projectId: string; production: Production; deployment?: Deployment };
 

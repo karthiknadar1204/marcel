@@ -1,0 +1,78 @@
+import {
+  IconArrowRight, IconBook2, IconBrandGithub, IconCircleCheck, IconGitBranch, IconWorld,
+} from "@tabler/icons-react";
+import Image from "next/image";
+import Link from "next/link";
+import { Suspense } from "react";
+import { buttonVariants } from "@/components/ui/button";
+import { getLinkedProviders } from "@/lib/api/session";
+import { ConnectionSkeleton, ProjectListSkeleton } from "@/components/workspace/workspace-skeletons";
+import { WorkspaceProjects } from "@/components/projects/projects-list";
+import { WorkspaceDeployments } from "@/components/deployments/deployment-summary";
+
+async function ProviderConnection({ provider }: { provider: "google" | "github" }) {
+  const providers = await getLinkedProviders();
+  if (!providers) return <span className="connection-state">Unavailable</span>;
+  return providers.includes(provider)
+    ? <span className="connection-state is-connected"><IconCircleCheck aria-hidden="true" /> Connected</span>
+    : <span className="connection-state">Not connected</span>;
+}
+
+export function WorkspaceOverview({ workspace, page }: { workspace: string; page: number }) {
+  return (
+    <>
+      <div className="workspace-titlebar">
+        <h1>Workspace overview</h1>
+        <Link className="guide-link" href="/#workflow"><IconBook2 aria-hidden="true" /> Deployment guide</Link>
+      </div>
+      <div className="overview-grid">
+        <section className="project-section" aria-label="Projects">
+          <Suspense key={page} fallback={<ProjectListSkeleton section="projects" />}>
+            <WorkspaceProjects workspace={workspace} page={page}>
+              <h2 className="section-name" id="projects-title">Projects</h2>
+              <div className="first-project workspace-panel">
+                <div className="pipeline-diagram" aria-hidden="true">
+                  <span className="diagram-node"><IconGitBranch /></span>
+                  <span className="diagram-trace" />
+                  <span className="diagram-node diagram-core"><span className="marcel-mark" /></span>
+                  <span className="diagram-trace" />
+                  <span className="diagram-node"><IconWorld /></span>
+                </div>
+                <div className="first-project-copy">
+                  <h3>Start your first project</h3>
+                  <p>Choose a Git repository to bring your code into Marcel.</p>
+                  <Link className={buttonVariants({ className: "import-action" })} href={`/${workspace}/import`}>
+                    Import project <IconArrowRight aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+            </WorkspaceProjects>
+          </Suspense>
+        </section>
+        <div className="overview-details">
+          <section aria-labelledby="connections-title">
+            <h2 className="section-name" id="connections-title">Connections</h2>
+            <ul className="connection-list workspace-panel">
+              <li>
+                <span className="provider-symbol"><Image src="/google.svg" width={18} height={18} alt="" /></span>
+                <div><h3>Google</h3><p>Account sign-in</p></div>
+                <Suspense fallback={<ConnectionSkeleton />}><ProviderConnection provider="google" /></Suspense>
+              </li>
+              <li>
+                <span className="provider-symbol"><IconBrandGithub aria-hidden="true" /></span>
+                <div><h3>GitHub</h3><p><Link href={`/${workspace}/import`}>Repository access</Link></p></div>
+                <Suspense fallback={<ConnectionSkeleton />}><ProviderConnection provider="github" /></Suspense>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="deployments-title">
+            <h2 className="section-name" id="deployments-title">Recent deployments</h2>
+            <Suspense fallback={<ProjectListSkeleton section="deployments" />}>
+              <WorkspaceDeployments workspace={workspace} page={page} />
+            </Suspense>
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}

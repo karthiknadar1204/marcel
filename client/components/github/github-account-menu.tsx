@@ -10,8 +10,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import { connectGitHub } from "@/lib/social-auth";
-import type { GitHubSelection } from "@/lib/github-types";
-import { RepositoryFieldsSkeleton } from "../workspace-skeletons";
+import type { GitHubSelection } from "@/types/github";
+import { RepositoryFieldsSkeleton } from "@/components/workspace/workspace-skeletons";
 
 export function RepositoryPanel({ selection, path, children }: { selection: GitHubSelection; path: string; children: ReactNode }) {
   const router = useRouter();

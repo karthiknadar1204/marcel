@@ -8,9 +8,9 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
-import { DeploymentExample } from "./deployment-example";
-import { Wordmark } from "./wordmark";
-import "./landing.css";
+import { DeploymentExample } from "@/components/landing/deployment-example";
+import { Wordmark } from "@/components/wordmark";
+import "@/styles/landing.css";
 
 const repository = "https://github.com/karthiknadar1204/marcel";
 

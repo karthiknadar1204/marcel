@@ -7,10 +7,10 @@ import { Spinner } from "@/components/ui/spinner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { variableName } from "@/lib/env-import";
-import type { Project } from "@/lib/projects";
-import type { Repository } from "@/lib/github-types";
-import { SourcePicker, useSource } from './source-picker';
-import { saveProject } from "../project-actions";
+import type { Project } from "@/types/projects";
+import type { Repository } from "@/types/github";
+import { SourcePicker, useSource } from "@/components/github/source-picker";
+import { saveProject } from "@/actions/projects";
 import { EnvironmentFields, type VariableRow } from "./environment-fields";
 
 type SetupProps = { workspace: string } & (

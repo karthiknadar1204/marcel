@@ -5,8 +5,8 @@ import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { targetLabels, type DeploymentEnvironment } from "@/lib/projects";
-import { deployProject } from "../../project-actions";
+import { targetLabels, type DeploymentEnvironment } from "@/types/projects";
+import { deployProject } from "@/actions/deployments";
 
 type Target = DeploymentEnvironment | "staged";
 const options: { value: Target; label: string }[] = [

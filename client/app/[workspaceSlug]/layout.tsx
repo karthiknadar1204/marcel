@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import "./workspace.css";
+import "@/styles/workspace.css";
 
 export const metadata: Metadata = { title: "Workspace overview | Marcel", robots: { index: false } };
 

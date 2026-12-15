@@ -1,8 +1,8 @@
 import { IconChevronRight, IconGitBranch, IconHistory } from "@tabler/icons-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { targetLabels, type DeploymentSummary } from "@/lib/projects";
-import { getProjects } from "@/lib/session";
+import { targetLabels, type DeploymentSummary } from "@/types/projects";
+import { getProjects } from "@/lib/api/projects";
 
 export function DeploymentStatus({ status }: Pick<DeploymentSummary, "status">) {
   return <Badge variant="outline" className="deployment-status" data-status={status}>

@@ -5,7 +5,7 @@ import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { targetLabels, type Variable, type VariableTarget } from "@/lib/projects";
+import { targetLabels, type Variable, type VariableTarget } from "@/types/projects";
 import { Textarea } from "@/components/ui/textarea";
 import { parseEnv } from "@/lib/env-import";
 

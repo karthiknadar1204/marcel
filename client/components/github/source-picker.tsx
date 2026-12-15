@@ -9,7 +9,7 @@ import {
   Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxTrigger,
 } from "@/components/ui/combobox";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Commit, SourceDetails } from "@/lib/projects";
+import type { Commit, SourceDetails } from "@/types/projects";
 
 type Page<T> = { items: T[]; more: boolean };
 const options = { revalidateOnFocus: false, shouldRetryOnError: false, revalidateFirstPage: false };

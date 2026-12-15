@@ -10,10 +10,10 @@ import {
   Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem,
   ComboboxList, ComboboxTrigger, ComboboxValue,
 } from "@/components/ui/combobox";
-import { ProjectSetup } from "./project-setup";
-import { ProjectSetupSkeleton } from "../workspace-skeletons";
+import { ProjectSetup } from "@/components/projects/project-setup";
+import { ProjectSetupSkeleton } from "@/components/workspace/workspace-skeletons";
 import { connectGitHub } from "@/lib/social-auth";
-import type { GitHubSelection, Repository, RepositoryPage } from "@/lib/github-types";
+import type { GitHubSelection, Repository, RepositoryPage } from "@/types/github";
 
 export function ConnectGitHub({ path, mode }: { path: string; mode: "connect" | "reconnect" }) {
   const [pending, setPending] = useState(false);

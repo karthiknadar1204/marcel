@@ -2,11 +2,11 @@ import { IconArrowLeft } from "@tabler/icons-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/session";
-import { SessionUnavailable } from "../session-unavailable";
-import { Wordmark } from "../wordmark";
-import { ProviderButtons } from "./provider-buttons";
-import "../auth.css";
+import { getSession } from "@/lib/api/session";
+import { SessionUnavailable } from "@/components/auth/session-unavailable";
+import { Wordmark } from "@/components/wordmark";
+import { ProviderButtons } from "@/components/auth/provider-buttons";
+import "@/styles/auth.css";
 
 export const metadata: Metadata = { title: "Sign in | Marcel" };
 

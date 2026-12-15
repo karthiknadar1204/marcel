@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireUser, sessionUnavailableResponse } from "@/lib/session";
+import { requireUser, sessionUnavailableResponse } from "@/lib/api/session";
 
 export async function GET() {
   const user = await requireUser("/login");

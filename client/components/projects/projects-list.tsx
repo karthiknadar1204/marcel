@@ -2,8 +2,8 @@ import { IconArrowUpRight, IconFolder, IconPlus } from "@tabler/icons-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
-import { getProjects } from "@/lib/session";
-import { DeploymentStatus } from "./deployment-summary";
+import { getProjects } from "@/lib/api/projects";
+import { DeploymentStatus } from "@/components/deployments/deployment-summary";
 
 export async function WorkspaceProjects({ workspace, page, children }: { workspace: string; page: number; children: ReactNode }) {
   const result = await getProjects(page);

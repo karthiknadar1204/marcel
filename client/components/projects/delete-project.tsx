@@ -6,7 +6,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { deleteProject } from "../../project-actions";
+import { deleteProject } from "@/actions/projects";
 
 export function DeleteProject({ workspace, id, name }: { workspace: string; id: string; name: string }) {
   const [error, setError] = useState("");

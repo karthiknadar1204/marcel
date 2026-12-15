@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getGitHubInstallation, requireUser, sessionUnavailableResponse } from "@/lib/session";
+import { getGitHubInstallation } from "@/lib/api/github";
+import { requireUser, sessionUnavailableResponse } from "@/lib/api/session";
 
 const accountCookie = "marcel.github-import";
 const cookiePath = "/dashboard/import";

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import type { WorkspaceUser } from "@/lib/session";
-import { Wordmark } from "../wordmark";
+import type { WorkspaceUser } from "@/lib/api/session";
+import { Wordmark } from "@/components/wordmark";
 import { AccountMenu } from "./account-menu";
 
 export function Workspace({ children, user }: { children: React.ReactNode; user: WorkspaceUser }) {

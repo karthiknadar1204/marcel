@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { Wordmark } from "./wordmark";
-import "./auth.css";
+import { Wordmark } from "@/components/wordmark";
+import "@/styles/auth.css";
 
 export function SessionUnavailable() {
   const router = useRouter();

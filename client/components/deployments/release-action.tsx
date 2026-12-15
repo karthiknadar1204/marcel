@@ -8,8 +8,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import type { Production, ProductionAction } from "@/lib/projects";
-import { updateProduction } from "../../project-actions";
+import type { Production, ProductionAction } from "@/types/projects";
+import { updateProduction } from "@/actions/deployments";
 
 type Props = {
   workspace: string;
