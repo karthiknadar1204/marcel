@@ -157,34 +157,34 @@ export function BotAnalytics() {
   </section>;
 
   return <section className="card relative mt-6 shadow-none" aria-label="Crawler traffic">
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-5">
-      <div role="group" aria-label="Crawler category" className="flex max-w-full flex-wrap gap-1 rounded-2xl bg-stone-100/70 p-1">
+    <div className="relative flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-5">
+      <div role="group" aria-label="Crawler category" className="grid w-full grid-cols-2 gap-1 rounded-xl bg-stone-100/70 p-1 sm:flex sm:w-auto sm:flex-wrap">
         {GROUPS.filter(g => g.key !== 'other' || (options?.counts.other ?? 0) > 0).map(g => <button key={g.key}
           aria-pressed={active === g.key} onClick={() => { setActive(g.key); setSelectedBots(null); setSelectedPages(null); setMenu(null); }}
-          className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${active === g.key ? 'bg-white text-ink shadow-sm ring-1 ring-stone-200' : 'text-stone-500 hover:text-ink'}`}>
+          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:gap-2 sm:px-3 sm:text-sm ${active === g.key ? 'bg-stone-200 text-ink shadow-sm ring-1 ring-stone-300' : 'text-stone-500 hover:text-ink'}`}>
           <CategoryIcon type={g.key} />{g.label}<span className="tabular-nums text-stone-400">{options ? fmtNumber(options.counts[g.key]) : '—'}</span>
         </button>)}
       </div>
-      <div ref={controls} className="relative ml-auto flex items-center gap-2" role="group" aria-label="Crawler breakdown">
+      <div ref={controls} className="ml-auto flex items-center gap-1" role="group" aria-label="Crawler breakdown">
         <button ref={crawlerButton} aria-pressed={view === 'crawlers'} aria-expanded={menu === 'crawlers'} aria-haspopup="dialog" onClick={() => open('crawlers')}
           title={view === 'crawlers' ? 'Filter crawlers' : 'Group by crawlers'}
-          className={`inline-flex items-center gap-2 rounded-xl border border-dashed px-3 py-2 text-sm font-medium ${view === 'crawlers' ? 'border-stone-400 text-ink' : 'border-transparent text-stone-400 hover:text-ink'}`}>
+          className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${view === 'crawlers' ? 'border-stone-300 bg-stone-100 text-ink' : 'border-transparent text-stone-500 hover:bg-stone-50 hover:text-ink'}`}>
           <CategoryIcon type="robot" /> Crawlers{selectedBots !== null && <span className="text-xs text-stone-400">{selectedBots.length}</span>}
         </button>
         <button ref={pagesButton} aria-pressed={view === 'pages'} aria-expanded={menu === 'pages'} aria-haspopup="dialog" onClick={() => open('pages')}
           title={view === 'pages' ? 'Filter pages' : 'Group by pages'}
-          className={`rounded-xl border border-dashed px-3 py-2 text-sm font-medium ${view === 'pages' ? 'border-stone-400 text-ink' : 'border-transparent text-stone-400 hover:text-ink'}`}>Pages{selectedPages !== null && <span className="ml-2 text-xs text-stone-400">{selectedPages.length}</span>}</button>
-        {menu && <div role="dialog" aria-label={menu === 'pages' ? 'Page filters' : 'Crawler filters'} className="absolute right-0 top-full z-30 mt-3 w-[min(360px,calc(100vw-48px))] overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl">
-          <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3 text-sm font-medium"><span>{menu === 'pages' ? 'Filter pages' : 'Filter crawlers'}</span><button aria-label="Close filters" onClick={() => setMenu(null)} className="px-2 text-stone-400">×</button></div>
-          {menu === 'pages' && <div className="border-b border-stone-100 p-3"><input aria-label="Search pages" placeholder="Search (llms.txt, /blog/*)" className="w-full rounded-lg bg-stone-50 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-stone-300" value={search} onChange={e => setSearch(e.target.value)} /></div>}
-          <div className="max-h-72 overflow-y-auto p-2">{filteredOptions.map(o => <label key={o.name} className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-stone-50">
+          className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${view === 'pages' ? 'border-stone-300 bg-stone-100 text-ink' : 'border-transparent text-stone-500 hover:bg-stone-50 hover:text-ink'}`}>Pages{selectedPages !== null && <span className="ml-2 text-xs text-stone-400">{selectedPages.length}</span>}</button>
+        {menu && <div role="dialog" aria-label={menu === 'pages' ? 'Page filters' : 'Crawler filters'} className="absolute right-4 top-full z-30 mt-2 w-[calc(100%-2rem)] max-w-[360px] overflow-hidden rounded-xl border border-stone-300 bg-stone-50 text-ink shadow-elevated sm:right-5">
+          <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3 text-sm font-medium"><span>{menu === 'pages' ? 'Filter pages' : 'Filter crawlers'}</span><button aria-label="Close filters" onClick={() => setMenu(null)} className="rounded px-2 text-stone-400 hover:bg-stone-100 hover:text-ink">×</button></div>
+          {menu === 'pages' && <div className="border-b border-stone-100 p-3"><input aria-label="Search pages" placeholder="Search (llms.txt, /blog/*)" className="input" value={search} onChange={e => setSearch(e.target.value)} /></div>}
+          <div className="max-h-72 overflow-y-auto p-2">{filteredOptions.map(o => <label key={o.name} className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-stone-100">
             <input type="checkbox" aria-label={o.name} checked={menuSelected === null || menuSelected.includes(o.name)} onChange={() => toggle(o.name, menuSelected, menuOptions.map(o => o.name), setMenuSelected)} className="h-4 w-4 shrink-0 accent-stone-700" />
             {menu === 'crawlers' && <CrawlerIcon name={o.name} size={18} />}
             <span className="min-w-0 flex-1 break-all text-sm font-medium">{o.name}</span><span className="text-sm tabular-nums text-stone-400">{fmtNumber(o.requests)}</span>
           </label>)}{filteredOptions.length === 0 && <p className="p-4 text-sm text-stone-400">No matching {menu === 'pages' ? 'pages' : 'crawlers'}.</p>}</div>
-          <div className="flex items-center justify-between border-t border-stone-100 px-4 py-3 text-sm text-stone-500"><button onClick={() => setMenuSelected([])}>Clear all</button>
+          {menuOptions.length > 0 && <div className="flex items-center justify-between border-t border-stone-200 px-4 py-3 text-sm text-stone-600"><button onClick={() => setMenuSelected([])}>Clear all</button>
             <span className="text-xs text-stone-400">{menu === 'pages' ? `${filteredOptions.length} ${filteredOptions.length === 1 ? 'page' : 'pages'}` : `${menuSelected?.length ?? menuOptions.length} selected`}</span>
-            <button onClick={() => setMenuSelected(null)}>All {menuOptions.length}</button></div>
+            <button onClick={() => setMenuSelected(null)}>All {menuOptions.length}</button></div>}
         </div>}
       </div>
     </div>
@@ -199,10 +199,12 @@ export function BotAnalytics() {
             </div>
             {content.rows.length ? <div className="h-[300px] sm:h-[350px]">
               <ResponsiveContainer width="100%" height="100%" initialDimension={{width: 700, height: 320}}><LineChart data={content.series} margin={{ top: 10, right: 12, left: -12, bottom: 8 }}>
-                <CartesianGrid vertical={false} stroke="#e7e5e4" strokeDasharray="4 5" />
-                <XAxis dataKey="bucket" tickFormatter={b => bucketLabel(b, data.range.granularity)} tick={{ fill: '#a8a29e', fontSize: 12 }} axisLine={false} tickLine={false} minTickGap={30} />
-                <YAxis domain={[0, 'auto']} allowDecimals={false} tick={{ fill: '#a8a29e', fontSize: 12 }} axisLine={false} tickLine={false} width={45} />
-                <Tooltip labelFormatter={b => bucketLabel(String(b), data.range.granularity)} contentStyle={{ borderRadius: 12, borderColor: '#e7e5e4', fontSize: 13 }} />
+                <CartesianGrid vertical={false} stroke="var(--color-stone-200)" strokeDasharray="4 5" />
+                <XAxis dataKey="bucket" tickFormatter={b => bucketLabel(b, data.range.granularity)} tick={{ fill: 'var(--color-stone-500)', fontSize: 12 }} axisLine={false} tickLine={false} minTickGap={30} />
+                <YAxis domain={[0, 'auto']} allowDecimals={false} tick={{ fill: 'var(--color-stone-500)', fontSize: 12 }} axisLine={false} tickLine={false} width={45} />
+                <Tooltip labelFormatter={b => bucketLabel(String(b), data.range.granularity)} cursor={{ stroke: 'var(--color-stone-400)' }}
+                  contentStyle={{ backgroundColor: 'var(--color-stone-50)', borderRadius: 12, borderColor: 'var(--color-stone-300)', fontSize: 13 }}
+                  itemStyle={{ color: 'var(--color-ink)' }} />
                 {content.lines.map(c => <Line key={c.key} name={c.name} dataKey={c.key} type="monotone" stroke={c.color} strokeWidth={2} dot={content.series.length === 1} activeDot={{ r: 4 }} {...anim.line} />)}
               </LineChart></ResponsiveContainer>
             </div> : <div className="flex h-[300px] flex-col items-center justify-center rounded-2xl bg-stone-50/60 p-8 text-center sm:h-[350px]">{all && all.total.requests === 0 ? <><h3 className="font-medium">No crawler traffic reported</h3><p className="mt-2 max-w-md text-sm text-stone-400">Most crawlers don’t run JavaScript, so the tracking script can’t see them. Your website’s server has to report them.{shared ? '' : <> If you haven’t set that up, the code is in <button className="text-stone-600 underline underline-offset-2" onClick={() => navigate(`/site/${site.id}/settings`)}>Settings &amp; install → Bot analytics</button>.</>}</p></>
@@ -213,7 +215,7 @@ export function BotAnalytics() {
               aria-label={`Only ${c.name}`} onClick={() => view === 'crawlers' ? setSelectedBots(selectedBots?.length === 1 && selectedBots[0] === c.name ? null : [c.name]) : setSelectedPages(selectedPages?.length === 1 && selectedPages[0] === c.name ? null : [c.name])}
               className="relative flex w-full items-center gap-3 overflow-hidden px-4 py-4 text-left transition-colors hover:bg-stone-50">
               <span className="absolute inset-y-1 left-0 rounded-r-xl opacity-[0.08]" style={{ width: `${100 * c.requests / content.rows[0].requests}%`, backgroundColor: c.color }} />
-              {view === 'crawlers' && <span aria-hidden="true" className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border bg-white text-sm font-semibold" style={{ borderColor: c.color }}><CrawlerIcon name={c.name} /></span>}
+              {view === 'crawlers' && <span aria-hidden="true" className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border bg-stone-100 text-sm font-semibold" style={{ borderColor: c.color }}><CrawlerIcon name={c.name} /></span>}
               <span className="relative min-w-0 flex-1 break-all font-medium">{c.name}</span><span className="relative font-semibold tabular-nums">{fmtNumber(c.requests)}</span>
             </button>)}{!content.rows.length && <p className="p-6 text-sm text-stone-400">No matching {view}.</p>}</div>
           </div>

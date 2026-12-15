@@ -109,11 +109,8 @@ export function botWhere(site: Site, range: { from: number; to: number }, f: { b
     if (values === undefined) continue;
     if (!Array.isArray(values) || values.length > 100 || values.some(v => typeof v !== 'string' || v.length > 500))
       throw new BotFilterError('Invalid bot filters');
-    if (!values.length) where += ' AND 0';
-    else {
-      where += ` AND ${column} IN (SELECT value FROM jsonb_array_elements_text(?::jsonb))`;
-      params.push(JSON.stringify(values));
-    }
+    where += ` AND ${column} IN (SELECT value FROM jsonb_array_elements_text(?::jsonb))`;
+    params.push(JSON.stringify(values));
   }
   if (f.group) {
     if (!Object.hasOwn(BOT_GROUPS, f.group)) throw new BotFilterError('Invalid bot category');

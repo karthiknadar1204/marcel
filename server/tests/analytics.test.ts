@@ -147,6 +147,9 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
     await request(imported,'DELETE');
     expect((await get('overview')).current).toMatchObject({visitors:1,pageviews:2,revenue:3700});
     expect((await get('bots')).total.requests).toBe(1);
+    for (const filter of ['bot_names', 'page_paths']) {
+      expect((await get('bots?' + filter + '=%5B%5D')).total.requests).toBe(0);
+    }
     expect((await get('breakdown?dim=page&filters='+encodeURIComponent(JSON.stringify({goal:'signup'})))).length).toBe(2);
     expect((await get('overview?period=24h')).series.some((point:{visitors:number})=>point.visitors===1)).toBeTrue();
     const {share_token} = await request(path+'/share','POST',{enabled:true});
