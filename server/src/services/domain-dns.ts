@@ -6,7 +6,7 @@ import type { domains } from '../models';
 export type Domain = typeof domains.$inferSelect;
 
 function ownership(row: Pick<Domain, 'hostname' | 'token'>) {
-  return { name: '_marcel.' + row.hostname, value: 'marcel-verification=' + row.token };
+  return { name: '_marcel.' + row.hostname.replace(/^\*\./, ''), value: 'marcel-verification=' + row.token };
 }
 
 export function domainDetails(row: Domain) {

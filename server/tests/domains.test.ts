@@ -13,6 +13,9 @@ import { verifyOwnership } from '../src/services/domain-dns';
 test('normalizes hostnames, rejects invalid targets and prohibits arbitrary redirect URLs', () => {
   const add = (hostname: string) => domainRequest.safeParse({ action: 'add', hostname, mode: 'cloudfront' });
   expect(add(' WWW.Example.COM. ').data).toMatchObject({ hostname: 'www.example.com' });
+  expect(add('*.EXAMPLE.COM').data).toMatchObject({ hostname: '*.example.com' });
+  expect(add('*.co.uk').success).toBe(false);
+  expect(add('foo.*.example.com').success).toBe(false);
   expect(add('bücher.de').data).toMatchObject({ hostname: 'xn--bcher-kva.de' });
   for (const bad of ['co.uk', 'localhost', '127.0.0.1', 'example.com/path', 'https://example.com', 'project.cloudfront.net',
     'a.lambda-url.ap-southeast-2.on.aws', 'foo..com', 'foo.com@other.com', 'foo.com:443']) {
@@ -66,6 +69,7 @@ test.skipIf(!process.env.TEST_MARCEL_FEATURES)('project domain API enforces owne
     expect((await post(add, other.headers)).status).toBe(404);
     expect((await post(add, headers)).status).toBe(200);
     expect((await post(add, headers)).status).toBe(409);
+    expect((await post({ ...add, hostname: '*.' + hostname }, headers)).status).toBe(422);
     const [domain] = await read();
     expect(domain).toMatchObject({ active: false, verified: false, target: null, ownership: { name: '_marcel.' + hostname } });
     expect((await post({ action: 'check', id: domain.id }, headers)).status).toBe(422);

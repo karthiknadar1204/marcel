@@ -1,11 +1,21 @@
-import { and, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { db, type Transaction } from '../config/db';
 import { ServiceError } from '../errors/service-error';
-import { domains, productionRoutes } from '../models';
+import { domains, productionRoutes, projects } from '../models';
 import { lockProject } from './project';
 
 export function projectDomains(projectId: string) {
   return db.select().from(domains).where(eq(domains.projectId, projectId)).orderBy(desc(domains.primary), domains.createdAt);
+}
+
+export function pendingDomains() {
+  return db.select({ id: domains.id, projectId: domains.projectId, userId: projects.userId })
+    .from(domains).innerJoin(projects, eq(domains.projectId, projects.id))
+    .where(or(eq(domains.removing, true), and(
+      isNotNull(domains.tenantId), sql`${domains.verifiedAt} > now() - interval '72 hours'`,
+      or(inArray(domains.tls, ['pending', 'pending-validation', 'issued']),
+        and(eq(domains.tls, 'active'), eq(domains.routing, false))),
+    )));
 }
 
 export async function lockDomains(tx: Transaction, userId: string, projectId: string) {

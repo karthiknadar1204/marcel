@@ -1,6 +1,7 @@
 "use client";
 
 import { IconCircleCheck, IconClock, IconRefresh, IconTrash } from "@tabler/icons-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { changeDomain } from "@/actions/domain";
 import { DomainLink } from "@/components/deployments/domain-link";
@@ -23,21 +24,23 @@ function status(domain: CustomDomain) {
 type Props = { workspace: string; projectId: string; domain: CustomDomain; primary?: string };
 
 export function DomainRow({ workspace, projectId, domain, primary }: Props) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const { id, hostname, active, removing, verified } = domain;
-  const waiting = removing || (verified && domain.target && !active && ["pending", "pending-validation", "issued"].includes(domain.tls));
+  const wildcard = hostname.startsWith("*.");
+  const waiting = removing || (verified && domain.target && !active && ["pending", "pending-validation", "issued", "active"].includes(domain.tls));
 
   useEffect(() => {
     if (!waiting || error || pending || open) return;
     const timer = setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      start(async () => setError(await changeDomain(workspace, projectId, { action: "check", id })));
+      router.refresh();
     }, 30000);
     return () => clearInterval(timer);
-  }, [waiting, error, pending, open, workspace, projectId, id]);
+  }, [waiting, error, pending, open, router]);
 
   function apply(input: DomainChange) {
     setError("");
@@ -53,14 +56,14 @@ export function DomainRow({ workspace, projectId, domain, primary }: Props) {
   return <article className="workspace-panel custom-domain" aria-label={hostname}>
     <header>
       <div className="custom-identity">
-        {active ? <DomainLink url={`https://${hostname}`} /> : <strong>{hostname}</strong>}
+        {active && !wildcard ? <DomainLink url={`https://${hostname}`} /> : <strong>{hostname}</strong>}
         {domain.primary && <span>Primary</span>}
       </div>
       <div className="custom-controls">
         <Button variant="outline" size="sm" disabled={pending} onClick={() => apply({ action: "check", id })}>
           {pending ? <Spinner /> : <IconRefresh />}{verified ? "Refresh" : "Verify"}
         </Button>
-        {active && !domain.primary && <Button variant="outline" size="sm" disabled={pending}
+        {active && !wildcard && !domain.primary && <Button variant="outline" size="sm" disabled={pending}
           onClick={() => apply({ action: "primary", id })}>Make primary</Button>}
         {!removing && <Dialog open={open} onOpenChange={next => { if (!pending) setOpen(next); }}>
           <DialogTrigger render={<Button disabled={pending} size="icon-sm" variant="ghost" aria-label={`Remove ${hostname}`} />}>
@@ -85,7 +88,7 @@ export function DomainRow({ workspace, projectId, domain, primary }: Props) {
       {status(domain)}{active && " · HTTPS"}{message && <span> · {message}</span>}
     </div>
     {!active && <Records domain={domain} />}
-    {!domain.primary && (domain.redirect || (active && primary)) && <label>
+    {!wildcard && !domain.primary && (domain.redirect || (active && primary)) && <label>
       Redirect to {primary || "primary domain"} (308)
       <Switch disabled={pending} checked={domain.redirect}
         onCheckedChange={enabled => apply({ action: "redirect", id, enabled })} />

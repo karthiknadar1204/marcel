@@ -3,6 +3,7 @@ import {
   GetDistributionTenantCommand, GetManagedCertificateDetailsCommand, UpdateDistributionTenantCommand,
   VerifyDnsConfigurationCommand,
 } from '@aws-sdk/client-cloudfront';
+import { wildcardCertificate } from '../../config/wildcard';
 import { ServiceError } from '../../errors/service-error';
 import type { domains } from '../../models/domain';
 import { cdn } from './cdn';
@@ -25,10 +26,12 @@ async function findTenant(row: Domain) {
 }
 
 async function createTenant(row: Domain) {
+  const Arn = wildcardCertificate(row.hostname);
   const DistributionId = await ensureTemplate(row.projectId);
   const result = await cdn.send(new CreateDistributionTenantCommand({
     Name: name(row), DistributionId, Domains: [{ Domain: row.hostname }], Enabled: true, OnDomainTakeover: 'reject',
-    ManagedCertificateRequest: { PrimaryDomainName: row.hostname, ValidationTokenHost: row.mode },
+    Customizations: Arn ? { Certificate: { Arn } } : undefined,
+    ManagedCertificateRequest: Arn ? undefined : { PrimaryDomainName: row.hostname, ValidationTokenHost: row.mode },
   }));
   return { tenant: result.DistributionTenant!, etag: result.ETag };
 }
@@ -39,15 +42,15 @@ export async function refreshTenant(row: Domain) {
   const [group, dns, certificate] = await Promise.all([
     cdn.send(new GetConnectionGroupCommand({ Identifier: tenant.ConnectionGroupId! })),
     cdn.send(new VerifyDnsConfigurationCommand({ Identifier: Id, Domain: row.hostname })),
-    cdn.send(new GetManagedCertificateDetailsCommand({ Identifier: Id })).catch(error => {
+    row.hostname.startsWith('*.') ? undefined : cdn.send(new GetManagedCertificateDetailsCommand({ Identifier: Id })).catch(error => {
       if (error.name !== 'EntityNotFound') throw error;
     }),
   ]);
   const details = certificate?.ManagedCertificateDetails;
   const validation = details?.ValidationTokenDetails?.find(item => item.Domain === row.hostname);
   const deployed = tenant.Status?.toLowerCase() === 'deployed';
-  const arn = details?.CertificateArn;
-  let tls: string = details?.CertificateStatus ?? 'pending';
+  const arn = details?.CertificateArn ?? tenant.Customizations?.Certificate?.Arn;
+  let tls: string = details?.CertificateStatus ?? (arn ? 'issued' : 'pending');
   if (deployed && tls === 'issued' && arn) {
     if (tenant.Customizations?.Certificate?.Arn !== arn) {
       await cdn.send(new UpdateDistributionTenantCommand({

@@ -1,4 +1,7 @@
 import app from './app';
+import { scheduleDomainChecks } from './workers/domain-checks';
+
+scheduleDomainChecks();
 
 export default {
   port: 3004,

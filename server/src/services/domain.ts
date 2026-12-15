@@ -1,5 +1,6 @@
 import { Resolver } from 'node:dns/promises';
 import { eq } from 'drizzle-orm';
+import { wildcardCertificate } from '../config/wildcard';
 import { db, type Transaction } from '../config/db';
 import { ServiceError } from '../errors/service-error';
 import { publishRedirects } from '../integrations/aws/domain-routing';
@@ -65,9 +66,10 @@ async function updateDomain(tx: Transaction, row: Domain, rows: Domain[], input:
     if (!row.verifiedAt) throw new ServiceError(409, 'Verify DNS ownership first.');
     await requireProduction(tx, projectId);
     Object.assign(row, await cloud(refreshTenant(row)));
-    if (domainDetails(row).active && !rows.some(item => item.primary)) row.primary = true;
+    if (!row.hostname.startsWith('*.') && domainDetails(row).active && !rows.some(item => item.primary)) row.primary = true;
     return save(tx, row);
   }
+  if (row.hostname.startsWith('*.')) throw new ServiceError(409, 'Choose a specific hostname for the primary domain or a redirect.');
   if (input.action === 'redirect') {
     if (input.enabled && (!domainDetails(row).active || row.primary || !redirectConfig(rows).target)) {
       throw new ServiceError(409, 'Redirects require two connected domains. Choose a primary domain first.');
@@ -92,8 +94,9 @@ export async function manageDomain(userId: string, projectId: string, input: Dom
     await db.transaction(async tx => {
       if (input.action === 'add') {
         const rows = await lockDomains(tx, userId, projectId);
+        wildcardCertificate(input.hostname);
         if (rows.length >= 30) throw new ServiceError(422, 'A project can have up to 30 custom domains.');
-        await tx.insert(domains).values({ projectId, hostname: input.hostname, mode: input.mode });
+        await tx.insert(domains).values({ projectId, hostname: input.hostname, mode: input.hostname.startsWith('*.') ? 'cloudfront' : input.mode });
         return;
       }
       const { row, rows } = await lockDomain(tx, userId, projectId, input.id);
