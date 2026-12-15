@@ -1,7 +1,8 @@
-import { IconArrowLeft, IconBrandGithub, IconCircleCheck, IconGitBranch } from "@tabler/icons-react";
+import { IconArrowLeft, IconArrowUpRight, IconBrandGithub, IconCircleCheck, IconGitBranch } from "@tabler/icons-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { buttonVariants } from "@/components/ui/button";
 import { targetLabels } from "@/lib/projects";
 import { getDeployment, requireWorkspaceUser } from "@/lib/session";
 import { Workspace } from "../../../../workspace";
@@ -27,24 +28,34 @@ export default async function DeploymentPage({ params }: PageProps<"/[workspaceS
 async function DeploymentDetails({ path, projectId, deploymentId }: { path: string; projectId: string; deploymentId: string }) {
   const deployment = await getDeployment(projectId, deploymentId);
   if (!deployment) return <p role="alert" className="repo-notice">Couldn’t load this deployment. <a href={`${path}/deployments/${deploymentId}`}>Try again</a></p>;
-  const { repository, commitSha, branch, status, environment } = deployment;
+  const { repository, commitSha, branch, status, environment, previewUrl, buildStartedAt, buildFinishedAt } = deployment;
 
   return <>
     <Link className="guide-link" href={path}><IconArrowLeft aria-hidden="true" />{deployment.projectName}</Link>
-    <div className="project-heading">
+    <div className="project-heading deployment-heading">
       <h1>Deployment details</h1>
       <DeploymentStatus status={status} />
+      {previewUrl && <a className={buttonVariants({ className: "visit-preview" })} href={previewUrl} target="_blank" rel="noreferrer">
+        Visit <IconArrowUpRight aria-hidden="true" />
+      </a>}
     </div>
     <dl className="workspace-panel project-facts">
+      {previewUrl && <div><dt>Preview URL</dt><dd>
+        <a className="preview-url" href={previewUrl} target="_blank" rel="noreferrer">{new URL(previewUrl).host}</a>
+      </dd></div>}
       <div><dt>Environment</dt><dd>{targetLabels[environment]}</dd></div>
       <div><dt>Created</dt><dd><DeploymentTime createdAt={deployment.createdAt} /></dd></div>
+      {buildStartedAt && buildFinishedAt && <div><dt>Build duration</dt><dd>{duration(buildStartedAt, buildFinishedAt)}</dd></div>}
+      {status === "publishing" && <div><dt>Preview</dt><dd aria-live="polite">
+        <BuildProgress label="Publishing files and checking the preview…" />
+      </dd></div>}
       {(status === "queued" || status === "preparing" || status === "building") &&
         <div><dt>{status === "building" ? "Build" : "Source files"}</dt><dd aria-live="polite">
           <BuildProgress label={status === "queued" ? "Waiting for a worker" : status === "building"
             ? "Running isolated build…" : deployment.sourcePrepared ? "Waiting for a builder" : "Fetching and verifying source…"} />
         </dd></div>}
       {deployment.outputBytes && <div><dt>Build output</dt><dd>
-        <IconCircleCheck aria-hidden="true" />{formatSize(deployment.outputBytes)} · Staged for publishing
+        <IconCircleCheck aria-hidden="true" />{formatSize(deployment.outputBytes)}
       </dd></div>}
       {deployment.failureReason && <div><dt>Failure reason</dt><dd role="alert">{deployment.failureReason}</dd></div>}
       <div><dt>Git repository</dt><dd><IconBrandGithub aria-hidden="true" />{repository}</dd></div>
@@ -67,6 +78,11 @@ async function DeploymentDetails({ path, projectId, deploymentId }: { path: stri
       {deployment.outputDirectory && <div><dt>Output directory</dt><dd><code>{deployment.outputDirectory}</code></dd></div>}
     </dl>
   </>;
+}
+
+function duration(start: string, end: string) {
+  const seconds = Math.round((Date.parse(end) - Date.parse(start)) / 1000);
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
 function formatSize(bytes: number) {

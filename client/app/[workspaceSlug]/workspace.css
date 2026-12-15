@@ -224,6 +224,9 @@
 .project-list a > svg, .project-facts svg { width: 16px; height: 16px; flex: none; color: var(--ws-muted); }
 .project-heading { margin: .9rem 0 1.65rem; flex-wrap: wrap; }
 .project-heading .edit-project { margin-left: auto; }
+.project-heading .visit-preview { margin-left: auto; padding-inline: 1rem; }
+.preview-url { min-width: 0; color: #fafafa; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #555; }
+.preview-url:hover { text-decoration-color: currentColor; }
 .project-heading h1 { margin: 0; overflow-wrap: anywhere; }
 .project-facts { margin-bottom: 1.7rem; }
 .project-facts > div { display: grid; grid-template-columns: minmax(9rem, 1fr) 2fr; gap: .5rem 1rem; padding: 1rem 1.3rem; font-size: .9rem; }
@@ -286,6 +289,8 @@
 }
 
 @media (max-width: 540px) {
+  .deployment-heading h1 { width: 100%; }
+  .deployment-heading .visit-preview { min-height: 2.5rem; }
   .picker-heading { flex-wrap: wrap; }
   .picker-tools { display: grid; }
   .picker-account { margin-left: 0; }

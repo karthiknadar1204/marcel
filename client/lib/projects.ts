@@ -42,6 +42,9 @@ export type Deployment = DeploymentSummary & Pick<SourceDetails, "framework" | "
   root: string;
   sourcePrepared: boolean;
   buildStartedAt: string | null;
+  buildFinishedAt: string | null;
+  finishedAt: string | null;
+  previewUrl: string | null;
   buildLog: string;
   outputBytes: number | null;
   failureReason: string | null;
