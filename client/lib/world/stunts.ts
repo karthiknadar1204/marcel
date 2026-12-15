@@ -65,8 +65,9 @@ export class Stunts {
       return;
     } else if (input.jump && !this.trick && this.velocity > -3.6) {
       const axis = Math.abs(input.right) > 0.18 ? "roll" : "pitch";
+      const landingHeight = surfing ? 1.32 : ground;
       const duration = clamp(
-        ((this.velocity + Math.sqrt(this.velocity ** 2 + 34 * Math.max(0, p.y - ground))) / 17) * 0.88,
+        ((this.velocity + Math.sqrt(this.velocity ** 2 + 34 * Math.max(0, p.y - landingHeight))) / 17) * 0.88,
         0.31,
         0.67,
       );

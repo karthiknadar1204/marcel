@@ -129,7 +129,7 @@ export function Directory({ w }: { w: WorldState }) {
           <IconSearch size={18} />
           <input
             aria-label="Search the map"
-            placeholder="Search the map"
+            placeholder={tab === "Places" ? "Search places" : "Search projects"}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />

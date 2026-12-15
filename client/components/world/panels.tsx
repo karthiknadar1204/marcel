@@ -10,6 +10,7 @@ import { Fishing } from "./fishing";
 import { AvatarEditor } from "./avatar";
 import { Directory } from "./map";
 import { ride, rides, launchStunts } from "./controls";
+import { airport } from "@/lib/world/geography";
 
 const titles = {
   map: "World map",
@@ -222,10 +223,7 @@ function Panel({ w }: { w: WorldState }) {
     case "games":
       return (
         <>
-          <button
-            className="mw-row"
-            onClick={() => w.go({ ...spawn, x: 136, z: 31, district: w.hud.pose.district })}
-          >
+          <button className="mw-row" onClick={() => w.go({ ...spawn, ...airport, district: w.hud.pose.district })}>
             <span>
               Marcel Airport<small>Visit the terminal, runway and helipad</small>
             </span>

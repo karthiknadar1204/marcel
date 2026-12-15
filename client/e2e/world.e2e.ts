@@ -128,3 +128,91 @@ test("on a phone the movement stick, the race timer and the map stay accessible"
     await page.close();
   }
 });
+
+test("exiting a moving car resets its camera, controls and saved ride", async ({ page }) => {
+  await page.goto("/world");
+  await ready(page);
+  await page.keyboard.press("3");
+  await page.keyboard.press("f");
+  await expect(button(page, "Switch camera")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.down("w");
+  await expect(page.locator(".mw-speed")).toContainText(/[1-9]\d* km\/h/);
+  await page.keyboard.press("e");
+  await page.keyboard.up("w");
+  await expect(button(page, "Exit car")).toHaveCount(0);
+  await expect(button(page, "Switch camera")).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("3");
+  await button(page, "Exit car").click();
+  await expect(page.locator(".mw-speed")).toHaveCount(0);
+  await page.reload();
+  await ready(page);
+  await expect(page.locator(".mw-dock")).toContainText("Rides");
+  await expect(page.locator(".mw-speed")).toHaveCount(0);
+});
+
+test("explore projects opens a studio and can continue to the next published project", async ({ page }) => {
+  await page.goto("/world");
+  await ready(page);
+  await button(page, "Explore projects").click();
+  const list = page.locator(".mw-results .mw-row").filter({ hasNotText: "Private preview" });
+  await list.first().click();
+  const url = await page.getByRole("link", { name: "Visit website" }).getAttribute("href");
+  await button(page, "Enter studio").click();
+  const link = page.getByRole("link", { name: "Visit site", exact: true });
+  await expect(link).toHaveAttribute("href", url!);
+  await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  const title = await page.locator(".mw-indoor .mw-row").innerText();
+  await button(page, "Next project").click();
+  await expect(page.locator(".mw-indoor .mw-row")).not.toHaveText(title);
+  const next = await link.getAttribute("href");
+  await page.reload();
+  await ready(page);
+  await expect(link).toHaveAttribute("href", next!);
+  await button(page, "Leave studio").click();
+  await expect(button(page, "Enter studio")).toBeVisible();
+});
+
+test("a flight starts at the airport, restores at altitude and returns to walking", async ({ page }) => {
+  await page.goto("/world");
+  await ready(page);
+  await button(page, "Play").click();
+  await page.locator(".mw-body").getByText("Marcel Airport").click();
+  await button(page, "Fly plane").click();
+  await page.keyboard.down("w");
+  await expect(page.locator(".mw-speed")).toContainText(/· [1-9]\d m$/);
+  await page.keyboard.up("w");
+  await page.reload();
+  await ready(page);
+  await expect(button(page, "Exit plane")).toBeVisible();
+  await expect(page.locator(".mw-speed")).toContainText(/· [1-9]\d m$/);
+  await page.keyboard.press("7");
+  await page.keyboard.down("q");
+  await expect(page.locator(".mw-speed")).toContainText(/· [1-9]\d m$/);
+  await page.keyboard.up("q");
+  await page.keyboard.down("c");
+  await expect(page.locator(".mw-speed")).toContainText("· 0 m");
+  await page.keyboard.up("c");
+  await button(page, "Exit helicopter").click();
+  await expect(page.locator(".mw-speed")).toHaveCount(0);
+  await expect(page.locator(".mw-near")).toContainText("Helipad");
+});
+
+test("the stunt park launches the player and surf tricks persist across refresh", async ({ page }) => {
+  await page.goto("/world");
+  await ready(page);
+  await button(page, "Play").click();
+  await page.locator(".mw-body").getByText("Stunt park").click();
+  await page.keyboard.down("w");
+  await expect(page.locator(".mw-toast")).toContainText("Ramp jump");
+  await page.keyboard.up("w");
+  await page.keyboard.press("8");
+  await expect(button(page, "Go ashore")).toBeVisible();
+  await page.keyboard.press("Space", { delay: 140 });
+  await page.keyboard.press("Space", { delay: 60 });
+  await expect(page.locator(".mw-toast")).toContainText("Front flip");
+  await button(page, "Go ashore").click();
+  await page.reload();
+  await ready(page);
+  await button(page, "Play").click();
+  await expect(page.locator(".mw-body")).toContainText("Best trick");
+});
