@@ -3,6 +3,7 @@ import type { Pose } from '../types'
 import { helicopter, plane } from './aircraft'
 import { cockpit } from './cockpit'
 import { glide } from './glider'
+import { carDetails } from './garage'
 import { Model, Part, shade } from './model'
 import { surf } from './surf'
 
@@ -20,8 +21,41 @@ function steeringWheel(body: Part) {
   body.tube(chrome, [0, 0.915, 0.15], [0.127, 0.016, 0.127], [-1.18, 0, 0])
 }
 
+function bodywork(body: Part, color: string) {
+  const { trim } = carDetails(color)
+  if (trim === 'sprint') {
+    for (const side of sides) body.box(tire, [side * 0.517, 0.862, -1.56], [0.056, 0.248, 0.111])
+    body.rounded(tire, [0, 1.004, -1.566], [1.611, 0.063, 0.28], [-0.063, 0, 0])
+    for (const side of sides) body.box(color, [side * 0.798, 1.012, -1.568], [0.043, 0.132, 0.309])
+  }
+  if (trim === 'rally') {
+    for (const side of sides) {
+      body.rounded(tire, [side * 0.644, 1.243, -0.636], [0.061, 1.079, 0.073], [-0.154, 0, 0])
+      body.rounded(tire, [side * 0.644, 1.36, 0.358], [0.061, 0.934, 0.068], [-0.277, 0, 0])
+      body.rounded(tire, [side * 0.237, 0.57, 1.8], [0.223, 0.219, 0.08])
+      body.tube('#ffee91', [side * 0.237, 0.57, 1.852], [0.191, 0.038, 0.191], [Math.PI / 2, 0, 0])
+    }
+    body.rounded(cream, [0, 1.786, -0.16], [1.437, 0.108, 1.13])
+    body.rounded(tire, [0, 1.862, -0.23], [1.211, 0.064, 0.741])
+    body.oval(color, [0, 1.918, -0.23], [0.873, 0.231, 0.542])
+  }
+  if (trim === 'cab') {
+    for (const side of sides) {
+      body.rod(tire, 0.05, [side * 0.606, 0.915, -0.78], [side * 0.565, 1.779, -0.695])
+      body.rod(tire, 0.05, [side * 0.606, 1.005, 0.38], [side * 0.565, 1.779, 0.134])
+      for (let i = 0; i < 9; i++) {
+        body.box(i % 2 ? tire : cream, [side * 0.804, 0.645, i * 0.124 - 0.527], [0.017, 0.095, 0.125])
+      }
+    }
+    body.rounded(tire, [0, 1.784, -0.261], [1.349, 0.098, 1.163])
+    body.rounded(cream, [0, 1.91, -0.242], [0.546, 0.177, 0.212])
+    for (let i = -2; i <= 2; i++) body.box(tire, [i * 0.079, 1.91, -0.242], [0.043, 0.078, 0.219])
+  }
+}
+
 function car(model: Model, color: string) {
   const body = model.body
+  bodywork(body, color)
   const wheels: Part[] = []
   const trim = shade(color, 0.56)
   body.hull(tire, [[0.166, 1.37, 3.14, 0], [0.24, 1.567, 3.451, 0]])

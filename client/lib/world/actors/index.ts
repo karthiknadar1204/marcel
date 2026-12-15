@@ -22,13 +22,14 @@ function enclosed(mode: Pose['mode']) {
   return mode === 'plane' || mode === 'helicopter'
 }
 
-export function createActor(initial: Profile) {
+export function createActor(initial: Profile, occupied = true) {
   const root = new Group()
   const contact = shadow()
   const motion = new Motion()
   let profile = initial
   let person = avatar(profile)
   let mode: Pose['mode'] = 'walk'
+  let carColor: string | undefined
   let ride: ReturnType<typeof vehicle> | undefined
   let turn = 0
   let lastYaw: number | undefined
@@ -38,26 +39,31 @@ export function createActor(initial: Profile) {
   function setMode(next: Pose['mode']) {
     ride?.dispose()
     mode = next
-    person.mesh.visible = !firstPerson && !enclosed(mode)
+    person.mesh.visible = occupied && !firstPerson && !enclosed(mode)
     const view = firstPerson && enclosed(mode) ? 'cockpit' : mode
-    ride = view === 'walk' ? undefined : vehicle(view, profile.color)
+    const paint = view === 'car' && carColor ? carColor : profile.color
+    ride = view === 'walk' ? undefined : vehicle(view, paint)
     if (ride) root.add(ride.mesh)
   }
 
   function setProfile(next: Profile) {
     if (profile.color === next.color && profile.hair === next.hair && profile.skin === next.skin &&
       profile.style === next.style && profile.photo === next.photo) return
-    const repaint = profile.color !== next.color && mode !== 'walk'
+    const repaint = profile.color !== next.color && mode !== 'walk' && !carColor
     profile = next
     person.dispose()
     person = avatar(profile)
     root.add(person.mesh)
-    person.mesh.visible = !firstPerson && !enclosed(mode)
+    person.mesh.visible = occupied && !firstPerson && !enclosed(mode)
     if (repaint) setMode(mode)
   }
 
   function update(pose: Pose, elapsed: number, dt: number) {
-    if (pose.mode !== mode) setMode(pose.mode)
+    const paint = pose.mode === 'car' ? pose.carColor : undefined
+    if (pose.mode !== mode || paint !== carColor) {
+      carColor = paint
+      setMode(pose.mode)
+    }
     root.position.set(pose.x, pose.y, pose.z)
     root.rotation.y = pose.yaw
 
@@ -91,7 +97,7 @@ export function createActor(initial: Profile) {
     if (firstPerson === enabled) return
     firstPerson = enabled
     if (enclosed(mode)) setMode(mode)
-    else person.mesh.visible = !enabled
+    else person.mesh.visible = occupied && !enabled
   }
 
   function dispose() {

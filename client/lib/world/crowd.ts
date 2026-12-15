@@ -1,22 +1,10 @@
-import { MathUtils, Path, Vector2, type Scene, type Vector3 } from "three";
+import { MathUtils, Path, Vector2, type Scene } from "three";
 import { createActor } from "./actors";
 import { spawn } from "./layout";
-import { wrap } from "./motion";
-import type { Pose } from "./types";
-
-function circuit(x: number, z: number, bend: number) {
-  const path = new Path();
-  path.moveTo(-x + bend, -z);
-  path.lineTo(x - bend, -z);
-  path.quadraticCurveTo(x, -z, x, -z + bend);
-  path.lineTo(x, z - bend);
-  path.quadraticCurveTo(x, z, x - bend, z);
-  path.lineTo(-x + bend, z);
-  path.quadraticCurveTo(-x, z, -x, z - bend);
-  path.lineTo(-x, -z + bend);
-  path.quadraticCurveTo(-x, -z, -x + bend, -z);
-  return path;
-}
+import { wrap } from "./dynamics";
+import { createTraffic } from "./traffic";
+import { circuit } from "./traffic-routes";
+import type { Obstacle, Pose } from "./types";
 
 function promenade(radius: number) {
   const path = new Path();
@@ -26,7 +14,7 @@ function promenade(radius: number) {
 
 type Route = {
   path: Path;
-  mode: Pose["mode"];
+  mode: "walk" | "skate" | "boat";
   start: number;
   speed: number;
   style: string;
@@ -44,18 +32,16 @@ function resident(scene: Scene, route: Route) {
   const length = path.getLength();
   const point = new Vector2(),
     ahead = new Vector2();
-  const horizon = { walk: 36, skate: 41, car: 66, boat: 92, glide: 110, plane: 110, helicopter: 110, surf: 70 }[
-    mode
-  ];
+  const horizon = { walk: 36, skate: 41, boat: 92 }[mode];
   const direction = Math.sign(speed);
   let phase = start;
   let waveUntil = -10;
   let lateral = 0,
     side = 0;
   let visible = false;
-  const clearance = mode === "car" || mode === "boat" ? 0 : mode === "skate" ? 0.27 : 0.35;
+  const clearance = mode === "boat" ? 0 : mode === "skate" ? 0.27 : 0.35;
 
-  function update(time: number, dt: number, player: Vector3) {
+  function update(time: number, dt: number, player: Pose) {
     path.getPoint(phase, point);
     const dx = player.x - point.x,
       dz = player.z - point.y;
@@ -91,7 +77,8 @@ function resident(scene: Scene, route: Route) {
   return { update, dispose: actor.dispose };
 }
 
-export function createCrowd(scene: Scene) {
+export function createCrowd(scene: Scene, obstacles: Obstacle[] = []) {
+  const traffic = createTraffic(scene, obstacles);
   const shops = circuit(44, 13.1, 2.7);
   const arcade = circuit(3.75, 52, 3.5);
   const routes: Route[] = [
@@ -166,26 +153,6 @@ export function createCrowd(scene: Scene) {
       skin: "#f8b99d",
     },
     {
-      path: circuit(53.4, 29.4, 3.5),
-      mode: "car",
-      start: 0.1,
-      speed: 8.4,
-      style: "short",
-      color: "#269eaf",
-      hair: "#39313a",
-      skin: "#d99271",
-    },
-    {
-      path: circuit(56.6, 32.6, 6.7),
-      mode: "car",
-      start: 0.75,
-      speed: -9.2,
-      style: "curls",
-      color: "#f0b033",
-      hair: "#342233",
-      skin: "#825446",
-    },
-    {
       path: circuit(82, 82, 19),
       mode: "boat",
       start: 0.65,
@@ -198,10 +165,13 @@ export function createCrowd(scene: Scene) {
   ];
   const locals = routes.map((route) => resident(scene, route));
   return {
-    update(time: number, dt: number, position: Vector3) {
-      for (const local of locals) local.update(time, dt, position);
+    ...traffic,
+    update(time: number, dt: number, player: Pose) {
+      traffic.update(time, dt, player);
+      for (const local of locals) local.update(time, dt, player);
     },
     dispose() {
+      traffic.dispose();
       for (const local of locals) local.dispose();
     },
   };

@@ -107,10 +107,10 @@ export class Motion {
       const drop = hipsY - height
       const bend = acos(min(1, hypot(drop, forward) / 0.66))
       const angle = -atan2(forward, drop) - bend
-      thigh.rotation.x = drive ? -1.32 : angle
+      thigh.rotation.x = drive ? -1.602 : angle
       thigh.rotation.z = drive ? side * 0.177 : side * (0.083 * dancing + 0.33 * sitting + (skate ? 0.37 : 0))
-      knee.rotation.x = drive ? 1.046 : bend * 2
-      ankle.rotation.set(drive ? -0.26 : -angle - bend * 2 + 0.225 * lift - 0.96 * sitting, skate ? side * 0.275 : 0, -thigh.rotation.z)
+      knee.rotation.x = drive ? 0.812 : bend * 2
+      ankle.rotation.set(drive ? 0.56 : -angle - bend * 2 + 0.225 * lift - 0.96 * sitting, skate ? side * 0.275 : 0, -thigh.rotation.z)
 
       const wave = side < 0 ? waving : 0
       const raise = wave + cheering
