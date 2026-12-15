@@ -1,4 +1,4 @@
-import { CircleGeometry, Mesh, MeshBasicMaterial, SRGBColorSpace, TextureLoader } from 'three'
+import { Float32BufferAttribute, Mesh, MeshLambertMaterial, RingGeometry, SRGBColorSpace, TextureLoader } from 'three'
 import type { Profile } from '../types'
 import { Model, Part, shade } from './model'
 
@@ -84,12 +84,21 @@ function face(head: Part, { skin, hair }: Profile) {
 function portrait(head: Part, photo: string) {
   const map = new TextureLoader().load(photo, () => { image.visible = true })
   map.colorSpace = SRGBColorSpace
-  const geometry = new CircleGeometry(1, 32)
-  const material = new MeshBasicMaterial({ map, toneMapped: false })
+  const geometry = new RingGeometry(0, 1, 28, 8)
+  const vertices = geometry.getAttribute('position')
+  const colors = []
+  for (let i = 0; i < vertices.count; i++) {
+    const radius = Math.hypot(vertices.getX(i), vertices.getY(i))
+    vertices.setZ(i, 0.034 * (1 - radius * radius))
+    colors.push(1, 1, 1, Math.min(1, Math.max(0, (1 - radius) * 4)))
+  }
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 4))
+  geometry.scale(0.216, 0.175, 1)
+  geometry.computeVertexNormals()
+  const material = new MeshLambertMaterial({ map, vertexColors: true, transparent: true, depthWrite: false })
   const image = new Mesh(geometry, material)
   image.visible = false
-  image.scale.set(0.207, 0.19, 1)
-  image.position.set(0, -0.027, 0.241)
+  image.position.set(0, -0.034, 0.22)
   head.add(image)
   return () => {
     map.dispose()

@@ -19,6 +19,16 @@ function palette(pixels: Uint8ClampedArray, size: number, start: number, end: nu
   return '#' + [winner.r, winner.g, winner.b].map(c => Math.round(c / winner.count).toString(16).padStart(2, '0')).join('')
 }
 
+function posterize(pixels: Uint8ClampedArray) {
+  for (let i = 0; i < pixels.length; i += 4) {
+    const luma = pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114
+    const level = Math.round(luma / 17) * 17
+    for (let channel = 0; channel < 3; channel++) {
+      pixels[i + channel] = level + (pixels[i + channel] - luma) * 1.09
+    }
+  }
+}
+
 export async function photoToProfile(file: File): Promise<Partial<Profile>> {
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
     throw new Error('Choose a JPEG, PNG or WebP portrait.')
@@ -39,7 +49,10 @@ export async function photoToProfile(file: File): Promise<Partial<Profile>> {
   context.drawImage(image, (image.width - crop) / 2, (image.height - crop) * 0.32, crop, crop, 0, 0, size, size)
   image.close()
 
-  const pixels = context.getImageData(0, 0, size, size).data
+  const portrait = context.getImageData(0, 0, size, size)
+  const pixels = portrait.data
+  posterize(pixels)
+  context.putImageData(portrait, 0, 0)
   return {
     photo: canvas.toDataURL('image/jpeg', 0.82),
     skin: palette(pixels, size, 0.49, 0.65),
