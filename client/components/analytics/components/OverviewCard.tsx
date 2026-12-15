@@ -152,7 +152,7 @@ export function OverviewCard({
       <div className={`h-[23.75rem] px-2 pb-4 pt-2 transition-opacity duration-300 sm:px-5 ${loading && data ? 'opacity-50' : ''}`}>
         {!data && <ChartSkeleton />}
         {data && (
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" initialDimension={{width: 700, height: 320}}>
             <ComposedChart data={data.series} margin={{ top: hasNotes ? 36 : 14, right: 5, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="vis" x1="0" y1="0" x2="0" y2="1">
@@ -163,18 +163,18 @@ export function OverviewCard({
                   <circle cx="0.5" cy="0.5" r="0.5" />
                 </clipPath>
               </defs>
-              <CartesianGrid vertical={false} stroke="rgb(var(--zinc-100))" strokeDasharray="3 3" />
+              <CartesianGrid vertical={false} stroke="var(--color-zinc-100)" strokeDasharray="3 3" />
               <XAxis
                 dataKey="bucket"
                 tickFormatter={(b) => bucketLabel(b, g)}
-                tick={{ fill: 'rgb(var(--zinc-500))', fontSize: 11 }}
+                tick={{ fill: 'var(--color-zinc-500)', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
                 minTickGap={28}
               />
               <YAxis
                 yAxisId="v"
-                tick={{ fill: 'rgb(var(--zinc-500))', fontSize: 11 }}
+                tick={{ fill: 'var(--color-zinc-500)', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
                 width={40}
@@ -184,7 +184,7 @@ export function OverviewCard({
               <YAxis
                 yAxisId="r"
                 orientation="right"
-                tick={{ fill: 'rgb(var(--zinc-500))', fontSize: 11 }}
+                tick={{ fill: 'var(--color-zinc-500)', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
                 width={50}
@@ -250,7 +250,7 @@ export function OverviewCard({
                   yAxisId="v"
                   type="monotone"
                   dataKey="prevVisitors"
-                  stroke="rgb(var(--zinc-400))"
+                  stroke="var(--color-zinc-400)"
                   strokeWidth={1.5}
                   strokeDasharray="4 4"
                   dot={false}
@@ -281,7 +281,7 @@ export function OverviewCard({
                     key={p.bucket}
                     x={p.bucket}
                     yAxisId="v"
-                    stroke="rgb(var(--zinc-300))"
+                    stroke="var(--color-zinc-300)"
                     strokeDasharray="3 3"
                     label={<NoteMarker notes={p.notes} onOpen={() => setNoteFor({ bucket: p.bucket })} />}
                   />
@@ -351,7 +351,7 @@ function makeCustomerDot(size: number, onOpen: (visitorId: string) => void) {
         <image href={p.avatar} x={-r} y={-r} width={size} height={size} clipPath="url(#ml-avatar-clip)" />
         {extra > 0 && (
           <g transform={`translate(${r * 0.85}, ${-r * 0.85})`}>
-            <circle r={size < 18 ? 6.5 : 8} fill="rgb(var(--zinc-900))" stroke="rgb(var(--surface))" strokeWidth={1.5} />
+            <circle r={size < 18 ? 6.5 : 8} fill="var(--color-zinc-900)" stroke="rgb(var(--surface))" strokeWidth={1.5} />
             <text textAnchor="middle" dy="0.35em" fontSize={size < 18 ? (extra > 9 ? 6 : 7) : extra > 9 ? 7 : 8} fontWeight={700} fill="rgb(var(--paper))">
               +{extra > 99 ? '99' : extra}
             </text>

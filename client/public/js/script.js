@@ -12,7 +12,7 @@
   var cookieless = script.hasAttribute('data-cookieless');
   var VID = 'ml_vid', SID = 'ml_sid', YEAR = 31536000, SESSION = 1800;
 
-  var queued = (w.minilytics && w.minilytics.q) || [];
+  var queued = (w.marcelAnalytics && w.marcelAnalytics.q) || (w.minilytics && w.minilytics.q) || [];
   function noop() {}
 
   try {
@@ -24,7 +24,7 @@
   try { ignored = localStorage.getItem('ml_ignore') === '1'; } catch {}
   var local = /^(localhost|127\.|0\.0\.0\.0|\[::1\]|.*\.local$)/.test(loc.hostname) || loc.protocol === 'file:';
   if (!siteId || ignored || nav.webdriver || (local && !allowLocal)) {
-    w.minilytics = noop;
+    w.marcelAnalytics = w.minilytics = noop;
     w.minilytics.attribution = function () { return {}; };
     return;
   }
@@ -33,21 +33,7 @@
     var m = d.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
     return m ? decodeURIComponent(m[1]) : null;
   }
-  function rootDomain() {
-    if (cookieDomain) return cookieDomain;
-    var parts = loc.hostname.split('.');
-    if (parts.length < 2 || /^\d+$/.test(parts[parts.length - 1])) return null;
-    for (var i = parts.length - 2; i >= 0; i--) {
-      var cand = parts.slice(i).join('.');
-      d.cookie = 'ml_t=1; path=/; domain=' + cand + '; SameSite=Lax';
-      if (readCookie('ml_t')) {
-        d.cookie = 'ml_t=; path=/; domain=' + cand + '; max-age=0';
-        return cand;
-      }
-    }
-    return null;
-  }
-  var domain = cookieless ? cookieDomain : rootDomain();
+  var domain = cookieDomain;
   function writeCookie(name, value, maxAge) {
     d.cookie = name + '=' + encodeURIComponent(value) + '; path=/; max-age=' + maxAge + '; SameSite=Lax' +
       (domain ? '; domain=' + domain : '') + (loc.protocol === 'https:' ? '; Secure' : '');
@@ -225,7 +211,7 @@
     else if (cmd === 'pageview') { lastPage = null; pageview(); }
   }
   api.attribution = attribution;
-  w.minilytics = api;
+  w.marcelAnalytics = w.minilytics = api;
 
   pageview();
   for (var q = 0; q < queued.length; q++) api.apply(null, queued[q]);

@@ -72,8 +72,7 @@ export function ConnectAI({ open, onClose }: { open: boolean; onClose: () => voi
   return (
     <Modal open={open} onClose={onClose} title="Connect AI" width="max-w-2xl">
       <p className="text-sm text-stone-600">
-        Ask Claude, ChatGPT or Cursor about your traffic and revenue in plain words. They get <strong>read-only</strong> access to every website in this
-        account, and can’t change or delete anything.
+        Ask Claude, ChatGPT or Cursor about your traffic and revenue in plain words. They get <strong>read-only</strong> access to the analytics and customer data for the environment you authorize.
       </p>
 
       <label className="label mt-5">MCP server URL</label>
@@ -118,9 +117,9 @@ export function ConnectAI({ open, onClose }: { open: boolean; onClose: () => voi
         {client === 'Claude Code' && (
           <>
             <p>Run this in your terminal, then type <code className="rounded bg-stone-100 px-1">/mcp</code> in Claude Code and pick <strong>Authenticate</strong>:</p>
-            <Code label="terminal">{`claude mcp add --transport http minilytics ${url}`}</Code>
+            <Code label="terminal">{`claude mcp add --transport http marcelAnalytics ${url}`}</Code>
             <p>Or skip the browser step with a personal token (create one below):</p>
-            <Code label="terminal">{`claude mcp add --transport http minilytics ${url} --header "Authorization: Bearer ${token}"`}</Code>
+            <Code label="terminal">{`claude mcp add --transport http marcelAnalytics ${url} --header "Authorization: Bearer ${token}"`}</Code>
           </>
         )}
         {client === 'Cursor' && (
@@ -129,9 +128,9 @@ export function ConnectAI({ open, onClose }: { open: boolean; onClose: () => voi
               Add this to <code className="rounded bg-stone-100 px-1">~/.cursor/mcp.json</code> (or the project’s <code className="rounded bg-stone-100 px-1">.cursor/mcp.json</code>). Cursor
               asks you to sign in the first time:
             </p>
-            <Code label="mcp.json">{JSON.stringify({ mcpServers: { minilytics: { url } } }, null, 2)}</Code>
+            <Code label="mcp.json">{JSON.stringify({ mcpServers: { marcelAnalytics: { url } } }, null, 2)}</Code>
             <p>Or use a personal token (create one below):</p>
-            <Code label="mcp.json">{JSON.stringify({ mcpServers: { minilytics: { url, headers: { Authorization: `Bearer ${token}` } } } }, null, 2)}</Code>
+            <Code label="mcp.json">{JSON.stringify({ mcpServers: { marcelAnalytics: { url, headers: { Authorization: `Bearer ${token}` } } } }, null, 2)}</Code>
           </>
         )}
         {client === 'Other' && (
@@ -143,7 +142,7 @@ export function ConnectAI({ open, onClose }: { open: boolean; onClose: () => voi
             <Code label="header">{`Authorization: Bearer ${token}`}</Code>
             <p>Windsurf, VS Code and others that only run local servers can use the mcp-remote bridge:</p>
             <Code label="config">
-              {JSON.stringify({ mcpServers: { minilytics: { command: 'npx', args: ['-y', 'mcp-remote', url, '--header', `Authorization: Bearer ${token}`] } } }, null, 2)}
+              {JSON.stringify({ mcpServers: { marcelAnalytics: { command: 'npx', args: ['-y', 'mcp-remote', url, '--header', `Authorization: Bearer ${token}`] } } }, null, 2)}
             </Code>
           </>
         )}

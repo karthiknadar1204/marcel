@@ -126,7 +126,7 @@ export function DashboardView({ site, base, shared = false }: { site: Site; base
       <div className="mx-auto max-w-[1480px] pb-6">
         <div ref={sentinel} className="h-px" aria-hidden />
         <div
-          className={`sticky top-[var(--header-height,0px)] z-[9] border-b bg-paper/95 backdrop-blur transition-[padding,border-color] duration-200 motion-reduce:transition-none sm:px-6 ${
+          className={`sticky top-[var(--header-height,0px)] z-[9] border-b bg-paper/95 backdrop-blur transition-[padding,border-color] duration-200 motion-reduce:transition-none ${
             stuck ? 'border-stone-200 py-2' : 'border-transparent pb-0 pt-4'
           }`}
         >

@@ -198,7 +198,7 @@ export function BotAnalytics() {
               {filterCount > 0 && <button className="text-stone-600 hover:underline" onClick={() => { setSelectedBots(null); setSelectedPages(null); }}>Reset filters ({filterCount}) ×</button>}
             </div>
             {content.rows.length ? <div className="h-[300px] sm:h-[350px]">
-              <ResponsiveContainer width="100%" height="100%"><LineChart data={content.series} margin={{ top: 10, right: 12, left: -12, bottom: 8 }}>
+              <ResponsiveContainer width="100%" height="100%" initialDimension={{width: 700, height: 320}}><LineChart data={content.series} margin={{ top: 10, right: 12, left: -12, bottom: 8 }}>
                 <CartesianGrid vertical={false} stroke="#e7e5e4" strokeDasharray="4 5" />
                 <XAxis dataKey="bucket" tickFormatter={b => bucketLabel(b, data.range.granularity)} tick={{ fill: '#a8a29e', fontSize: 12 }} axisLine={false} tickLine={false} minTickGap={30} />
                 <YAxis domain={[0, 'auto']} allowDecimals={false} tick={{ fill: '#a8a29e', fontSize: 12 }} axisLine={false} tickLine={false} width={45} />

@@ -67,7 +67,7 @@ export function Settings({ siteId }: { siteId: string }) {
   const [aiOpen, setAiOpen] = useState(false);
   const [cookieless, setCookieless] = useState(false);
   const [key, setKey] = useState('');
-  const attributes = (site?.domain === 'localhost' ? ' data-allow-localhost' : '') + (cookieless ? ' data-cookieless' : '');
+  const attributes = (site && /^(?:.+\.)?localhost$|^127\./.test(site.domain) ? ' data-allow-localhost' : '') + (cookieless ? ' data-cookieless' : '');
   async function reveal() {
     if (key) return setKey('');
     try {
@@ -97,12 +97,15 @@ export function Settings({ siteId }: { siteId: string }) {
   }, [siteId]);
 
   useEffect(() => {
-    if (!site || site.installed_at) return;
+    if (!site) return;
+    const pending = ['stripe','dodo','razorpay','polar'].some(provider =>
+      site[`${provider}_webhook_secret` as keyof Site] && !site.verified?.[provider]);
+    if (site.installed_at && !pending) return;
     const timer = setInterval(async () => {
       if (document.hidden) return;
       const latest = await api<Site>(`/api/sites/${siteId}`).catch(() => null);
-      if (latest?.installed_at) setSite(latest);
-    }, 5000);
+      if (latest && (latest.installed_at !== site.installed_at || JSON.stringify(latest.verified) !== JSON.stringify(site.verified))) setSite(latest);
+    }, site.installed_at ? 30000 : 5000);
     return () => clearInterval(timer);
   }, [site,siteId]);
 
@@ -134,7 +137,7 @@ export function Settings({ siteId }: { siteId: string }) {
         <a className="btn" href={`?site=${site.id}`}>View dashboard →</a>
       </div>
       {origin.startsWith('http://') && <p className="text-sm text-amber-700">Use a public HTTPS address for Marcel before installing on a live website or connecting payment webhooks.</p>}
-      <AiSetup site={site} origin={origin} />
+      <AiSetup site={site} origin={origin} attributes={attributes} />
 
       <Section title="1. Install the script" desc={<>Add it to the <code>&lt;head&gt;</code> of every page on {site.domain}.</>}>
         <label className="mb-3 flex items-center gap-2 text-sm">
@@ -177,8 +180,8 @@ export function Settings({ siteId }: { siteId: string }) {
       <Section title="2. Track goals" desc="Button clicks and key actions, shown in the Goals tab.">
         <Code label="HTML / JS">{`<button data-ml-goal="signup">Get started</button>
 
-window.minilytics('goal', 'signup', { plan: 'pro' });
-window.minilytics('identify', { email: user.email, name: user.name });`}</Code>
+window.marcelAnalytics('goal', 'signup', { plan: 'pro' });
+window.marcelAnalytics('identify', { email: user.email, name: user.name });`}</Code>
       </Section>
 
       <Section title="Server API key" desc="Use this key on the server for payments, custom goals and crawler events.">
@@ -702,15 +705,15 @@ function ProviderFooter({ note = 'No metadata? Payments are still matched by ret
   );
 }
 
-function AiSetup({ site, origin }: { site: Site; origin: string }) {
+function AiSetup({ site, origin, attributes }: { site: Site; origin: string; attributes: string }) {
   const [open, setOpen] = useState(false);
-  const prompt = buildAiPrompt(site, origin);
+  const prompt = buildAiPrompt(site, origin, attributes);
   return (
     <section className="card bg-gradient-to-br from-zinc-50 to-surface p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-semibold"><Glyph name="sparkles" size={18} className="text-zinc-500" /> Set up with AI</h2>
-          <p className="mt-1 text-sm text-stone-600">Paste into Claude Code or Cursor in your project. It does steps 1–3 and bot analytics for you.</p>
+          <p className="mt-1 text-sm text-stone-600">Paste into Claude Code or Cursor in your project. The prompt includes tracking, goals and optional revenue attribution.</p>
         </div>
         <CopyButton text={prompt} label="Copy AI prompt" className="btn-dark shrink-0" />
       </div>

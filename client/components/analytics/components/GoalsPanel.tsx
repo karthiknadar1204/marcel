@@ -49,7 +49,7 @@ function Goals({ totalVisitors }: { totalVisitors: number }) {
     return (
       <div className="p-8 text-center text-sm text-stone-500">
         No goals yet. Add <code className="rounded bg-stone-100 px-1">data-ml-goal=&quot;signup_click&quot;</code> to any button, or call{' '}
-        <code className="rounded bg-stone-100 px-1">window.minilytics(’goal’, ’signup’)</code>.
+        <code className="rounded bg-stone-100 px-1">window.marcelAnalytics(’goal’, ’signup’)</code>.
       </div>
     );
   return (

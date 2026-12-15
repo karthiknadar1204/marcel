@@ -1,4 +1,4 @@
-import * as maplibregl from 'maplibre-gl';
+import maplibregl from 'maplibre-gl';
 import { Glyph } from './Glyph';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -332,7 +332,7 @@ export default function LiveView({ onClose }: { onClose: () => void }) {
         )}
         {summary.unplaced > 0 && (
           <p className={`mt-2 text-[0.6875rem] ${muted}`}>
-            {summary.unplaced} visitor{summary.unplaced > 1 ? 's' : ''} without a location (arrived before the globe was added) not shown on the map.
+            {summary.unplaced} visitor{summary.unplaced > 1 ? 's' : ''} without location data. Only visitors with coordinates appear on the map.
           </p>
         )}
         {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
