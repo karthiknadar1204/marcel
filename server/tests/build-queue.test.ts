@@ -1,0 +1,105 @@
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
+import { eq, sql } from 'drizzle-orm';
+import { claimBuildJob, renewBuildLeases } from '../src/build-queue';
+import { db } from '../src/config/db';
+import { buildJobs, deploymentEvents, deployments, projects, user } from '../src/config/schema';
+import { queueDeployment } from '../src/deployments';
+
+const branch = process.env.TEST_BRANCH;
+
+describe.skipIf(!branch)('deployment worker on Neon', () => {
+  const userId = crypto.randomUUID();
+  const projectId = crypto.randomUUID();
+  const sha = 'a'.repeat(40);
+  let projectUpdatedAt: string;
+
+  beforeAll(async () => {
+    const { rows } = await db.$client.query("select current_setting('neon.branch_id') as id");
+    expect(rows[0]?.id).toBe(branch!);
+    expect(await db.select({ id: buildJobs.deploymentId }).from(buildJobs).limit(1)).toHaveLength(0);
+    const [project] = await db.transaction(async tx => {
+      await tx.insert(user).values({ id: userId, name: 'Test', email: `${userId}@example.test`, workspaceSlug: userId });
+      return tx.insert(projects).values({
+        id: projectId, userId, name: 'site', githubAccountId: '1', repositoryId: 1,
+        repository: 'example/site', private: false, branch: 'main', root: './',
+        source: {
+          branch: 'main', sha, message: 'Initial site', author: null, date: null, framework: 'Static HTML',
+          packageManager: null, installCommand: null, buildCommand: null, outputDirectory: '.',
+        },
+      }).returning({ updatedAt: projects.updatedAt });
+    });
+    projectUpdatedAt = project.updatedAt.toISOString();
+  }, 30000);
+
+  afterEach(async () => {
+    if (projectUpdatedAt) await db.delete(deployments).where(eq(deployments.projectId, projectId));
+  });
+
+  afterAll(async () => {
+    if (projectUpdatedAt) await db.delete(user).where(eq(user.id, userId));
+  });
+
+  async function enqueue() {
+    const { deployment } = await queueDeployment(userId, projectId, {
+      requestId: crypto.randomUUID(), environment: 'preview', commitSha: sha, projectUpdatedAt,
+    });
+    return deployment.id;
+  }
+
+  async function history(id: string) {
+    const events = await db.select({ status: deploymentEvents.status }).from(deploymentEvents)
+      .where(eq(deploymentEvents.deploymentId, id)).orderBy(deploymentEvents.sequence);
+    return events.map(event => event.status);
+  }
+
+  test('only one worker can claim a deployment and record its start', async () => {
+    const id = await enqueue();
+    const results = await Promise.all([claimBuildJob('queued'), claimBuildJob('queued')]);
+    const claims = results.filter(job => job !== null);
+    expect(claims).toHaveLength(1);
+    const [claim] = claims;
+    expect(claim).toMatchObject({ deploymentId: id, attempts: 1 });
+    const [job] = await db.select().from(buildJobs).where(eq(buildJobs.deploymentId, id));
+    expect(job).toMatchObject({ ...claim, status: 'running' });
+    expect(job.leaseToken).toBeTruthy();
+    expect(job.leaseExpiresAt!.getTime()).toBeGreaterThan(job.updatedAt.getTime());
+    const [deployment] = await db.select().from(deployments).where(eq(deployments.id, id));
+    expect(deployment).toMatchObject({ status: 'preparing', startedAt: job.updatedAt, finishedAt: null, commitSha: sha });
+    expect(await history(id)).toEqual(['queued', 'preparing']);
+    expect(await claimBuildJob('expired')).toBeNull();
+  }, 30000);
+
+  test('skips locked, delayed and canceled deployments and takes the oldest eligible job', async () => {
+    const locked = await enqueue();
+    const delayed = await enqueue();
+    const canceled = await enqueue();
+    const next = await enqueue();
+    await db.update(buildJobs).set({ availableAt: sql`now() + interval '1 hour'` }).where(eq(buildJobs.deploymentId, delayed));
+    await db.update(deployments).set({ status: 'canceled', finishedAt: sql`now()` }).where(eq(deployments.id, canceled));
+    await db.transaction(async tx => {
+      await tx.select().from(buildJobs).where(eq(buildJobs.deploymentId, locked)).for('update');
+      expect((await claimBuildJob('queued'))?.deploymentId).toBe(next);
+    });
+    expect((await claimBuildJob('queued'))?.deploymentId).toBe(locked);
+    expect(await claimBuildJob('queued')).toBeNull();
+    expect(await history(delayed)).toEqual(['queued']);
+    expect(await history(canceled)).toEqual(['queued']);
+  }, 30000);
+
+  test('an expired lease can be replaced once without restarting the deployment', async () => {
+    const id = await enqueue();
+    const original = (await claimBuildJob('queued'))!;
+    const [before] = await db.select().from(deployments).where(eq(deployments.id, id));
+    await db.update(buildJobs).set({ leaseExpiresAt: sql`now() - interval '1 second'` }).where(eq(buildJobs.deploymentId, id));
+    expect(await renewBuildLeases([original])).toEqual([]);
+    const recovered = (await claimBuildJob('expired'))!;
+    expect(recovered).toMatchObject({ deploymentId: id, attempts: 2 });
+    expect(recovered.leaseToken).not.toBe(original.leaseToken);
+    expect(await renewBuildLeases([original])).toEqual([]);
+    expect(await renewBuildLeases([recovered])).toHaveLength(1);
+    expect(await claimBuildJob('expired')).toBeNull();
+    const [after] = await db.select().from(deployments).where(eq(deployments.id, id));
+    expect(after.startedAt).toEqual(before.startedAt);
+    expect(await history(id)).toEqual(['queued', 'preparing']);
+  }, 30000);
+});
