@@ -53,7 +53,7 @@ export function finishExecution(lease: BuildLease, result: { artifact: BuildArti
   const status = success ? 'publishing' : 'failed';
   const reason = success ? null : result.error;
   return db.transaction(async tx => {
-    const [deployment] = await tx.select({ id: deployments.id }).from(deployments)
+    const [deployment] = await tx.select({ projectId: deployments.projectId, environment: deployments.environment }).from(deployments)
       .where(and(eq(deployments.id, deploymentId), eq(deployments.status, 'building'))).for('update');
     if (!deployment) return false;
     const [updated] = await tx.update(buildJobs).set({
@@ -63,7 +63,7 @@ export function finishExecution(lease: BuildLease, result: { artifact: BuildArti
     if (!updated) return false;
     await tx.update(deployments).set({ status, failureReason: reason, finishedAt: success ? null : sql`now()` })
       .where(eq(deployments.id, deploymentId));
-    if (!success) await clearPending(tx, deploymentId);
+    if (!success && deployment.environment === 'production') await clearPending(tx, deployment.projectId, deploymentId);
     await tx.insert(deploymentEvents).values({
       deploymentId, status, message: reason ?? 'Build succeeded. Output staged for publishing.',
     });

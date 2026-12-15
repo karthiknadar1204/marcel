@@ -53,7 +53,7 @@ export function finishPublication(lease: BuildLease, error: string | null) {
     }).where(eq(deployments.id, deploymentId));
     await tx.insert(deploymentEvents).values({ deploymentId, status, message: error ?? 'Preview is ready.' });
     if (deployment.environment === 'production') {
-      if (error) await clearPending(tx, deploymentId);
+      if (error) await clearPending(tx, deployment.projectId, deploymentId);
       else await assignPublished(tx, deployment.projectId, deploymentId, !!deployment.promotedFromId);
     }
     return true;

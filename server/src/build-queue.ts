@@ -71,7 +71,7 @@ type PreparationResult = { status: 'prepared'; files: number } | { status: 'fail
 export function finishPreparation(lease: BuildLease, result: PreparationResult) {
   const { deploymentId } = lease;
   return db.transaction(async tx => {
-    const [deployment] = await tx.select({ id: deployments.id }).from(deployments)
+    const [deployment] = await tx.select({ projectId: deployments.projectId, environment: deployments.environment }).from(deployments)
       .where(and(eq(deployments.id, deploymentId), eq(deployments.status, 'preparing'))).for('update');
     if (!deployment) return false;
     const [job] = await tx.update(buildJobs).set({
@@ -81,7 +81,7 @@ export function finishPreparation(lease: BuildLease, result: PreparationResult) 
     }).where(ownsJob(lease)).returning({ id: buildJobs.deploymentId });
     if (!job) return false;
     if (result.status === 'failed') {
-      await clearPending(tx, deploymentId);
+      if (deployment.environment === 'production') await clearPending(tx, deployment.projectId, deploymentId);
       await tx.update(deployments).set({ status: 'failed', finishedAt: sql`now()`, failureReason: result.reason })
         .where(eq(deployments.id, deploymentId));
     }

@@ -21,9 +21,9 @@ export function scheduleProduction(tx: Transaction, route: Route, deploymentId: 
     .where(eq(productionRoutes.projectId, route.projectId));
 }
 
-export function clearPending(tx: Transaction, deploymentId: string) {
+export function clearPending(tx: Transaction, projectId: string, deploymentId: string) {
   return tx.update(productionRoutes).set({ pendingId: null, revision: sql`${productionRoutes.revision} + 1` })
-    .where(eq(productionRoutes.pendingId, deploymentId));
+    .where(and(eq(productionRoutes.projectId, projectId), eq(productionRoutes.pendingId, deploymentId)));
 }
 
 export async function switchProduction(tx: Transaction, route: Route, action: Action, deploymentId: string, actorId: string) {

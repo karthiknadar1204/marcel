@@ -4,6 +4,8 @@ import { testUtils } from 'better-auth/plugins';
 import { eq, sql } from 'drizzle-orm';
 import app from '../src/app';
 import { auth } from '../src/auth';
+import { claimExecution, finishExecution } from '../src/build-execution';
+import { claimBuildJob, finishPreparation } from '../src/build-queue';
 import { db } from '../src/config/db';
 import { buildJobs, deployments, projects, user } from '../src/config/schema';
 import { claimPublication, finishPublication } from '../src/publication-queue';
@@ -13,6 +15,7 @@ const branch = process.env.TEST_BRANCH;
 test.skipIf(!branch)('production routing serializes promotions, ignores late builds and protects rollback', async () => {
   const { rows } = await db.$client.query("select current_setting('neon.branch_id') as id");
   expect(rows[0]?.id).toBe(branch!);
+  expect(await db.select({ id: buildJobs.deploymentId }).from(buildJobs).limit(1)).toHaveLength(0);
   const owner = crypto.randomUUID();
   const guest = crypto.randomUUID();
   const { test: helpers } = await betterAuth({ ...auth.options, plugins: [testUtils()] }).$context;
@@ -86,11 +89,28 @@ test.skipIf(!branch)('production routing serializes promotions, ignores late bui
     const last = await queue(false);
     await finish(last, null);
     expect((await route()).current.id).toBe(last);
+    const superseded = await queue(false);
+    const stale = (await claimBuildJob('queued'))!;
+    expect(stale.deploymentId).toBe(superseded);
+    const next = await queue(false);
+    expect(await finishPreparation(stale, { status: 'failed', reason: 'Source unavailable.' })).toBe(true);
+    expect((await route()).pendingId).toBe(next);
+    const preparation = (await claimBuildJob('queued'))!;
+    expect(preparation.deploymentId).toBe(next);
+    expect(await finishPreparation(preparation, { status: 'prepared', files: 1 })).toBe(true);
+    const execution = (await claimExecution(next))!;
+    expect(await finishExecution(execution, { error: 'Build failed.' })).toBe(true);
+    expect(await route()).toMatchObject({ current: { id: last }, pendingId: null });
+    const unavailable = await queue(false);
+    const failed = (await claimBuildJob('queued'))!;
+    expect(failed.deploymentId).toBe(unavailable);
+    expect(await finishPreparation(failed, { status: 'failed', reason: 'Source unavailable.' })).toBe(true);
+    expect(await route()).toMatchObject({ current: { id: last }, pendingId: null });
     const history = await read('/history?view=releases');
     expect(history.items.map((entry: { action: string }) => entry.action))
       .toEqual(['deploy', 'resume', 'rollback', 'promote', 'deploy']);
     expect(history.items[0]).toMatchObject({ actor: 'Release test', previousId: newer, deploymentId: last });
-    expect((await read('/history')).items).toHaveLength(7);
+    expect((await read('/history')).items).toHaveLength(10);
     expect((await read('/history?page=2')).items).toHaveLength(0);
     expect((await app.request(url + '/history?page=0', { headers })).status).toBe(400);
   } finally {
