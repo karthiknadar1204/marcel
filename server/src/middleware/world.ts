@@ -33,13 +33,16 @@ export const worldRequest: MiddlewareHandler<WorldEnv> = async (c, next) => {
 
 export const worldError: ErrorHandler<WorldEnv> = (error, c) => {
   if (error instanceof ServiceError || error instanceof HTTPException) return c.json({ error: error.message }, error.status);
-  const cause = error.cause;
+  const cause = error.cause ?? error;
   if (cause instanceof Error && 'code' in cause && cause.code === '23503') {
     return c.json({ error: 'Studio or project no longer available.' }, 404);
   }
   if (cause instanceof Error && 'code' in cause && cause.code === '23505') {
     if ('constraint' in cause && cause.constraint === 'world_studios_slot_key') {
       return c.json({ error: 'That plot is taken. Choose a free plot on the map.' }, 409);
+    }
+    if ('constraint' in cause && ['world_studios_domain', 'world_studios_url_key'].includes(String(cause.constraint))) {
+      return c.json({ error: 'This domain already has a studio.' }, 409);
     }
     return c.json({ error: 'This project already has a studio.' }, 409);
   }

@@ -97,11 +97,11 @@ test('outdoor jumps, flight and stunts respect each vehicle’s bounds', () => {
 
 test('studio placement accepts all districts, and rejects out-of-range or fractional slots', () => {
   const studio = { ...style, url: 'https://example.com' };
-  for (const slot of [0, 31, 32, 3199]) {
+  for (const slot of [0, 31, 32, 3199, 3200, 3241, 2 ** 31 - 1]) {
     expect(studioCreate.safeParse({ ...studio, slot }).success).toBeTrue();
     expect(studioPatch.parse({ slot })).toEqual({ slot });
   }
-  for (const slot of [-1, 1.5, 3200, null, '1']) {
+  for (const slot of [-1, 1.5, 2 ** 31, null, '1']) {
     expect(studioCreate.safeParse({ ...studio, slot }).success).toBeFalse();
     expect(studioPatch.safeParse({ slot }).success).toBeFalse();
   }
@@ -220,7 +220,7 @@ test.skipIf(!process.env.TEST_BRANCH)('only one studio can claim a plot, and all
   const { makeActor, cleanup } = await actors();
   const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: app.fetch, websocket: worldSocket });
   const base = 'ws://127.0.0.1:' + server.port + '/api/world/live';
-  const locations = [{ district: 0 }, { district: 99 }, { district: 99, room: 'other-studio' }];
+  const locations = [{ district: 0 }, { district: 101 }, { district: 99, room: 'other-studio' }];
   const peers = locations.map(p => openPlayer(base, p.district, p.room));
   const checkBroadcast = (changed: boolean) => Promise.all(peers.map(async peer => {
     peer.send({ type: 'ping' });

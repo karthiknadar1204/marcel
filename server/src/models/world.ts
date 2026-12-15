@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { Furniture, PlayerPose, PlayerProfile, WorldProgress } from '../validators/world';
 import { user } from './auth';
 import { createdAt, updatedAt } from './columns';
@@ -36,6 +36,9 @@ export const worldStudios = pgTable('world_studios', {
   check('world_studio_source', sql`num_nonnulls(${table.projectId}, ${table.url}) = 1`),
   check('world_studio_slot', sql`${table.slot} >= 0`),
   index('world_studios_owner').on(table.ownerId),
+  uniqueIndex('world_studios_domain').on(
+    sql`regexp_replace(lower(rtrim(split_part(${table.url}, '/', 3), '.')), '^www[.]', '')`,
+  ),
 ]);
 
 export const worldEvents = pgTable('world_events', {

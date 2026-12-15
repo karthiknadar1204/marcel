@@ -1,9 +1,9 @@
-import { and, asc, eq, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { db, previewDb, type Transaction } from '../config/db';
 import { previewUrl } from '../config/preview';
 import { ServiceError } from '../errors/service-error';
 import { domains, productionRoutes, projects, worldEvents, worldPlayers, worldStudios } from '../models';
-import { studioCapacity, type PlayerState, type StudioCreate, type StudioDesign } from '../validators/world';
+import type { PlayerState, StudioCreate, StudioDesign } from '../validators/world';
 import { activePrimary } from './production';
 
 const slotLock = sql`select pg_advisory_xact_lock(hashtext('marcel.world.slot'))`;
@@ -31,7 +31,7 @@ export function listStudios(slug?: string) {
     .where(and(
       or(isNull(worldStudios.projectId), isNotNull(productionRoutes.currentId)),
       slug ? eq(worldStudios.slug, slug) : undefined,
-    )).orderBy(asc(worldStudios.slot)).limit(studioCapacity);
+    )).orderBy(asc(worldStudios.slot));
 }
 
 export async function ownedProjects(userId: string) {
@@ -62,36 +62,56 @@ export async function savePlayer(userId: string, state: Partial<PlayerState>, up
   return saved.updatedAt.getTime();
 }
 
-async function validateSource(tx: Transaction, ownerId: string, input: StudioCreate) {
-  if ('projectId' in input) {
+export function studioDomain(url: string) {
+  return new URL(url).hostname.replace(/^www[.]/, '').replace(/[.]$/, '');
+}
+
+async function checkExternalDomain(url: string) {
+  const host = studioDomain(url);
+  const aliases = [host, 'www.' + host];
+  const reserved = [...aliases, ...aliases.map(name => name.replace(/^[^.]+/, '*'))];
+  const [custom, production] = await previewDb.batch([
+    previewDb.select({ id: domains.id }).from(domains)
+      .where(and(isNotNull(domains.verifiedAt), inArray(domains.hostname, reserved))).limit(1),
+    previewDb.select({ id: productionRoutes.projectId }).from(productionRoutes)
+      .where(inArray(productionRoutes.host, aliases)).limit(1),
+  ]);
+  if (custom.length || production.length) {
+    throw new ServiceError(409, 'This domain belongs to a Marcel project. Add it from the project list.');
+  }
+}
+
+const firstFreeSlot = sql<number>`(
+  select case when not exists (select 1 from world_studios where slot = 0) then 0 else (
+    select occupied.slot + 1 from world_studios occupied
+    where not exists (select 1 from world_studios s where s.slot = occupied.slot + 1)
+    order by occupied.slot limit 1
+  ) end
+)`;
+
+export async function insertStudio(ownerId: string, slug: string, input: StudioCreate) {
+  const values = { ...input, ownerId, slug, slot: input.slot ?? firstFreeSlot, banner: input.banner || null };
+  if ('url' in input) {
+    await checkExternalDomain(input.url);
+    await previewDb.batch([previewDb.execute(slotLock), previewDb.insert(worldStudios).values(values)]);
+    return;
+  }
+  await db.transaction(async tx => {
     const [project] = await tx.select({ host: productionRoutes.host, custom: domains.hostname })
       .from(projects).innerJoin(productionRoutes, eq(productionRoutes.projectId, projects.id))
       .leftJoin(domains, activePrimary(productionRoutes.projectId))
       .where(and(live(ownerId), eq(projects.id, input.projectId))).for('share', { of: projects });
-    if (!project || !siteUrl(project.custom, project.host)) throw new ServiceError(404, 'Select one of your live production projects.');
-    return;
-  }
-  const host = new URL(input.url).hostname;
-  const [marcel] = await tx.select({ hostname: domains.hostname }).from(domains)
-    .where(and(isNotNull(domains.verifiedAt), or(eq(domains.hostname, host), eq(domains.hostname, host.replace(/^[^.]+/, '*')))))
-    .limit(1);
-  if (marcel) throw new ServiceError(409, 'This domain belongs to a Marcel project. Add it from the project list.');
-}
-
-async function firstFreeSlot(tx: Transaction) {
-  const [available] = await tx.select({ slot: sql<number>`candidate` }).from(sql`generate_series(0, ${studioCapacity - 1}) candidate`)
-    .leftJoin(worldStudios, sql`${worldStudios.slot} = candidate`)
-    .where(isNull(worldStudios.slot)).orderBy(sql`candidate`).limit(1);
-  if (!available) throw new ServiceError(409, 'All districts are full.');
-  return available.slot;
-}
-
-export async function insertStudio(ownerId: string, slug: string, input: StudioCreate) {
-  await db.transaction(async tx => {
-    await validateSource(tx, ownerId, input);
+    const url = project && siteUrl(project.custom, project.host);
+    if (!url) throw new ServiceError(404, 'Select one of your live production projects.');
     await tx.execute(slotLock);
-    const slot = input.slot ?? await firstFreeSlot(tx);
-    await tx.insert(worldStudios).values({ ...input, ownerId, slug, slot, banner: input.banner || null });
+    const host = sql`coalesce(split_part(${worldStudios.url}, '/', 3), ${domains.hostname}, ${productionRoutes.host})`;
+    const [duplicate] = await tx.select({ slug: worldStudios.slug }).from(worldStudios)
+      .leftJoin(productionRoutes, eq(productionRoutes.projectId, worldStudios.projectId))
+      .leftJoin(domains, activePrimary(productionRoutes.projectId))
+      .where(eq(sql`regexp_replace(lower(rtrim(${host}, '.')), '^www[.]', '')`, studioDomain(url)))
+      .limit(1);
+    if (duplicate) throw new ServiceError(409, 'This domain already has a studio.');
+    await tx.insert(worldStudios).values(values);
   });
 }
 

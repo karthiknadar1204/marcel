@@ -2,10 +2,9 @@ import { imageSize } from 'image-size';
 import { parse } from 'tldts';
 import { z } from 'zod';
 
-export const districtCount = 100;
-export const districtSize = 32;
-export const studioCapacity = districtCount * districtSize;
-export const district = z.int().min(0).lt(districtCount);
+const plotsPerDistrict = 32;
+const maxSlot = 2 ** 31 - 1;
+export const district = z.int().min(0).max(Math.floor(maxSlot / plotsPerDistrict));
 const color = z.string().regex(/^#[\da-f]{6}$/i);
 const text = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\p{Cc}\p{Cf}]+$/u);
 export const slug = z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
@@ -98,7 +97,7 @@ export const studioDesign = z.strictObject({
   name: text(60), description: z.union([z.literal(''), text(200)]), category: text(32), color,
   banner: image.optional(), furniture: z.array(furniture).max(24).nullish(),
 });
-const placement = studioDesign.extend({ slot: z.int().min(0).lt(studioCapacity).optional() });
+const placement = studioDesign.extend({ slot: z.int().min(0).max(maxSlot).optional() });
 export const studioPatch = placement.partial().refine(change => Object.keys(change).length > 0);
 export const studioCreate = z.union([
   placement.extend({ projectId: z.uuid() }),

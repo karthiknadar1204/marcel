@@ -1,0 +1,55 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c4ac7abf-8966-4e25-9818-1c792aff62a0",
+  "prevIds": [
+    "bb41638b-65ed-45d5-b18d-c0c55af4b05f"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "world_studios",
+        "world_studios_domain"
+      ],
+      "writes": [
+        "s|idx|public.world_studios_domain",
+        "n|idx|public.world_studios_domain",
+        "e|idx|public.world_studios_domain",
+        "n|rel|public.world_studios_domain"
+      ],
+      "reads": [
+        "n|tbl|public.world_studios",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_studios",
+        "name": "world_studios_domain",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "regexp_replace(lower(rtrim(split_part(\"url\", '/', 3), '.')), '^www[.]', '')",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

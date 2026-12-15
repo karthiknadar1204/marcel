@@ -11,7 +11,7 @@ test('world upgrades require trusted browser origin and valid district', async (
   const headers = { Upgrade: 'websocket', Origin: 'https://other.example' };
   expect((await app.request('/api/world/live', { headers })).status).toBe(403);
   headers.Origin = origin;
-  expect((await app.request('/api/world/live?district=100', { headers })).status).toBe(400);
+  expect((await app.request('/api/world/live?district=67108864', { headers })).status).toBe(400);
   expect((await app.request('/api/world/live?room=other%2Froom', { headers })).status).toBe(400);
   expect((await app.request('/api/world/live', { headers: { Origin: origin } })).status).toBe(426);
 });

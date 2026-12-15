@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "world_studios_domain" ON "world_studios" (regexp_replace(lower(rtrim(split_part("url", '/', 3), '.')), '^www[.]', ''));
