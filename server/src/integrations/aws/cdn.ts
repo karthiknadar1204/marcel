@@ -3,7 +3,7 @@ import { CloudFrontClient, CreateDistributionCommand, GetDistributionConfigComma
 
 import { awsConfig } from './build-stack';
 
-const cdn = new CloudFrontClient({ ...awsConfig, region: 'us-east-1' });
+export const cdn = new CloudFrontClient({ ...awsConfig, region: 'us-east-1' });
 
 export async function distribution(projectId: string, signal?: AbortSignal) {
   let Marker: string | undefined;
@@ -39,7 +39,10 @@ export async function productionDomain(projectId: string, origin: string) {
 
 export async function deleteDistribution(projectId: string) {
   const Id = (await distribution(projectId))?.Id;
-  if (!Id) return;
+  if (Id) await destroyDistribution(Id);
+}
+
+export async function destroyDistribution(Id: string) {
   const { DistributionConfig, ETag } = await cdn.send(new GetDistributionConfigCommand({ Id }));
   if (!DistributionConfig) return;
   const disabled = await cdn.send(new UpdateDistributionCommand({ Id, IfMatch: ETag,

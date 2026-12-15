@@ -1,3 +1,4 @@
+import { changeDomain } from '../controllers/domain.controller';
 import { configureBuild, rebuild } from '../controllers/build.controller';
 import { cdnMetrics, runtime, runtimeDetails, runtimeEvents } from '../controllers/runtime.controller';
 import { Hono } from 'hono';
@@ -21,6 +22,7 @@ projectRoutes.get('/:id/runtime/events', runtimeEvents);
 projectRoutes.get('/:id/runtime/cdn', cdnMetrics);
 projectRoutes.get('/:id/runtime/:request', runtimeDetails);
 projectRoutes.get('/:id/domains', projectDomains);
+projectRoutes.post('/:id/domains', changeDomain);
 projectRoutes.get('/:id/history', history);
 projectRoutes.post('/:id/build-settings', configureBuild);
 projectRoutes.post('/:id/redeploy', rebuild);

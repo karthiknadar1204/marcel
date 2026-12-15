@@ -1,6 +1,6 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db, type Transaction } from '../config/db';
-import { branchRoutes, deployments, productionReleases, productionRoutes, projects, user } from '../models';
+import { domains, branchRoutes, deployments, productionReleases, productionRoutes, projects, user } from '../models';
 import { previewUrl, productionHost } from '../config/preview';
 import { routeVersion } from '../integrations/aws/runtime';
 import { productionDomain } from '../integrations/aws/cdn';
@@ -66,15 +66,21 @@ export async function assignPublished(tx: Transaction, projectId: string, deploy
   await switchProduction(tx, route, promoted ? 'promote' : 'deploy', deploymentId, project.userId);
 }
 
+export function activePrimary(projectId: typeof productionRoutes.projectId) {
+  return and(eq(domains.projectId, projectId), eq(domains.primary, true), eq(domains.removing, false),
+    eq(domains.routing, true), eq(domains.tls, 'active'), isNotNull(domains.verifiedAt));
+}
+
 export async function productionState(project: Project) {
   const [route] = await db.select({
-    host: productionRoutes.host, revision: productionRoutes.revision, autoAssign: productionRoutes.autoAssign,
+    custom: domains.hostname, host: productionRoutes.host, revision: productionRoutes.revision, autoAssign: productionRoutes.autoAssign,
     pendingId: productionRoutes.pendingId,
     current: { id: deployments.id, createdAt: deployments.createdAt, commitSha: deployments.commitSha, commitMessage: deployments.commitMessage, branch: deployments.branch },
-  }).from(productionRoutes).leftJoin(deployments, eq(deployments.id, productionRoutes.currentId))
+  }).from(productionRoutes).leftJoin(domains, activePrimary(productionRoutes.projectId)).leftJoin(deployments, eq(deployments.id, productionRoutes.currentId))
     .where(eq(productionRoutes.projectId, project.id));
+  const generatedUrl = previewUrl(route?.host ?? productionHost(project.name, project.id));
   return {
-    url: previewUrl(route?.host ?? productionHost(project.name, project.id)),
+    generatedUrl, url: route?.custom ? 'https://' + route.custom : generatedUrl,
     current: route?.current ?? null, autoAssign: route?.autoAssign ?? true,
     revision: route?.revision ?? 0, pendingId: route?.pendingId ?? null,
   };

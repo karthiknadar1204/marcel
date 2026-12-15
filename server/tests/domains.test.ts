@@ -1,0 +1,88 @@
+import { expect, test } from 'bun:test';
+import { betterAuth } from 'better-auth';
+import { testUtils } from 'better-auth/plugins';
+import { inArray, eq } from 'drizzle-orm';
+import { Resolver } from 'node:dns/promises';
+import app from '../src/app';
+import { auth } from '../src/config/auth';
+import { db } from '../src/config/db';
+import { domains, projects, user } from '../src/models';
+import { domainRequest } from '../src/validators/domain';
+import { verifyOwnership } from '../src/services/domain-dns';
+
+test('normalizes hostnames, rejects invalid targets and prohibits arbitrary redirect URLs', () => {
+  const add = (hostname: string) => domainRequest.safeParse({ action: 'add', hostname, mode: 'cloudfront' });
+  expect(add(' WWW.Example.COM. ').data).toMatchObject({ hostname: 'www.example.com' });
+  expect(add('bücher.de').data).toMatchObject({ hostname: 'xn--bcher-kva.de' });
+  for (const bad of ['co.uk', 'localhost', '127.0.0.1', 'example.com/path', 'https://example.com', 'project.cloudfront.net',
+    'a.lambda-url.ap-southeast-2.on.aws', 'foo..com', 'foo.com@other.com', 'foo.com:443']) {
+    expect(add(bad).success).toBe(false);
+  }
+  expect(domainRequest.safeParse({ action: 'redirect', id: crypto.randomUUID(), enabled: true, target: 'outside.com' }).success).toBe(false);
+});
+
+const dnsmasq = process.env.TEST_DNSMASQ;
+test.skipIf(!dnsmasq)('checks the exact project token against a local DNS server', async () => {
+  const row = { hostname: 'docs.example.com', token: crypto.randomUUID() };
+  const port = 20000 + Math.floor(Math.random() * 30000);
+  const dns = Bun.spawn(['sh', '-c', 'ulimit -n 1024 && exec "$@"', 'dns', dnsmasq!, '--no-daemon', '--no-resolv', '--no-hosts', '--conf-file=/dev/null',
+    '--bind-interfaces', '--listen-address=127.0.0.1', '--port=' + port,
+    '--txt-record=_marcel.docs.example.com,marcel-verification=' + row.token], { stderr: 'pipe' });
+  try {
+    const resolver = new Resolver({ timeout: 1000, tries: 2 });
+    resolver.setServers(['127.0.0.1:' + port]);
+    for (let i = 0; i < 20; i++) {
+      if (await resolver.resolveTxt('_marcel.' + row.hostname).catch(() => null)) break;
+      await Bun.sleep(50);
+    }
+    await verifyOwnership(row, resolver);
+    await expect(verifyOwnership({ ...row, token: crypto.randomUUID() }, resolver)).rejects.toMatchObject({ status: 422 });
+  } finally {
+    dns.kill();
+    await dns.exited;
+  }
+});
+
+test.skipIf(!process.env.TEST_MARCEL_FEATURES)('project domain API enforces ownership and releases claims', async () => {
+  const ids = [crypto.randomUUID(), crypto.randomUUID()];
+  const { test: helpers } = await betterAuth({ ...auth.options, plugins: [testUtils()] }).$context;
+  await db.insert(user).values(ids.map(id => ({ id, name: 'DNS test', email: id + '@example.test', workspaceSlug: id })));
+  try {
+    const [one, two] = await db.insert(projects).values(ids.map(userId => ({
+      userId, name: 'domain-check', githubAccountId: '1', repositoryId: 123, repository: 'example/site',
+      branch: 'main', root: './', private: false,
+    }))).returning();
+    const { headers } = await helpers.login({ userId: one.userId });
+    const other = await helpers.login({ userId: two.userId });
+    for (const h of [headers, other.headers]) h.set('content-type', 'application/json');
+    const project = '/api/projects/' + one.id;
+    const path = project + '/domains';
+    const post = (body: object, session: Headers) =>
+      app.request(path, { method: 'POST', headers: session, body: JSON.stringify(body) });
+    const read = async () => (await (await app.request(path, { headers })).json()).custom;
+    const hostname = 'test-' + crypto.randomUUID() + '.example.com';
+    const add = { action: 'add', hostname, mode: 'cloudfront' };
+    expect((await app.request(path)).status).toBe(401);
+    expect((await post(add, other.headers)).status).toBe(404);
+    expect((await post(add, headers)).status).toBe(200);
+    expect((await post(add, headers)).status).toBe(409);
+    const [domain] = await read();
+    expect(domain).toMatchObject({ active: false, verified: false, target: null, ownership: { name: '_marcel.' + hostname } });
+    expect((await post({ action: 'check', id: domain.id }, headers)).status).toBe(422);
+    expect((await post({ action: 'primary', id: domain.id }, headers)).status).toBe(409);
+    expect((await post({ action: 'redirect', id: domain.id, enabled: true }, headers)).status).toBe(409);
+    expect((await post({ action: 'remove', id: domain.id }, other.headers)).status).toBe(404);
+    expect((await app.request(project, { method: 'DELETE', headers, body: '{}' })).status).toBe(409);
+    const [second] = await db.insert(domains).values({ projectId: two.id, hostname, mode: 'self-hosted' }).returning();
+    expect(second.token).not.toBe(domain.ownership.value.split('=')[1]);
+    await db.update(domains).set({ verifiedAt: new Date() }).where(eq(domains.id, second.id));
+    await expect(db.update(domains).set({ verifiedAt: new Date() }).where(eq(domains.id, domain.id)).execute()).rejects.toThrow();
+    await db.delete(domains).where(eq(domains.id, second.id));
+    expect((await post({ action: 'remove', id: domain.id }, headers)).status).toBe(200);
+    expect(await read()).toEqual([]);
+    expect((await post(add, headers)).status).toBe(200);
+    expect((await read())[0].ownership.value).not.toBe(domain.ownership.value);
+  } finally {
+    await db.delete(user).where(inArray(user.id, ids));
+  }
+}, 60000);

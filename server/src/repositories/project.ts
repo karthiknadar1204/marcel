@@ -1,7 +1,8 @@
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db, type Transaction } from '../config/db';
 import type { ProjectQuery } from '../validators/project';
-import { deployments, productionRoutes, projects, projectVariables } from '../models';
+import { activePrimary } from './production';
+import { domains, deployments, productionRoutes, projects, projectVariables } from '../models';
 import { ServiceError } from '../errors/service-error';
 import { latestForProject } from './deployment';
 
@@ -25,16 +26,17 @@ export function listOwnedProjects(userId: string, query: ProjectQuery, limit: nu
   return db.select({
     id: projects.id, name: projects.name, repository: projects.repository, root: projects.root,
     framework: sql<string | null>`${projects.source}->>'framework'`,
-    host: productionRoutes.host, currentId: productionRoutes.currentId,
+    custom: domains.hostname, host: productionRoutes.host, currentId: productionRoutes.currentId,
     latestStatus: latest.status, latestId: latest.id, environment: latest.environment,
     commitMessage: latest.commitMessage, createdAt: latest.createdAt, branch: latest.branch,
   }).from(projects)
     .leftJoin(productionRoutes, eq(productionRoutes.projectId, projects.id))
+    .leftJoin(domains, activePrimary(productionRoutes.projectId))
     .leftJoinLateral(latest, sql`true`)
     .where(and(
       eq(projects.userId, userId),
       status && eq(latest.status, status),
-      q ? sql`strpos(lower(concat_ws(' ', ${projects.name}, ${projects.repository}, ${productionRoutes.host})), lower(${q})) > 0` : undefined,
+      q ? sql`strpos(lower(concat_ws(' ', ${projects.name}, ${projects.repository}, ${productionRoutes.host}, ${domains.hostname})), lower(${q})) > 0` : undefined,
     )).orderBy(sort === 'name' ? sql`lower(${projects.name})` : desc(sql`greatest(${projects.updatedAt}, ${latest.createdAt})`), projects.id)
     .limit(limit).offset(offset);
 }
@@ -98,6 +100,8 @@ export function removeProject(userId: string, id: string) {
     const [project] = await tx.select({ id: projects.id }).from(projects)
       .where(owned(userId, id)).for('update');
     if (!project) return null;
+    const [attached] = await tx.select({ id: domains.id }).from(domains).where(eq(domains.projectId, id)).limit(1);
+    if (attached) throw new ServiceError(409, 'Remove custom domains before deleting this project.');
     const published = await tx.select({ id: deployments.id }).from(deployments)
       .where(and(eq(deployments.projectId, id), isNotNull(deployments.previewHost)));
     await tx.delete(projects).where(eq(projects.id, id));

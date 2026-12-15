@@ -2,6 +2,9 @@ import { symmetricEncrypt } from 'better-auth/crypto';
 import { rm } from 'node:fs/promises';
 import { removeRelease } from '../integrations/aws/storage';
 import { deleteRuntime } from '../integrations/aws/runtime';
+import { projectDomains } from '../repositories/domain';
+import { domainDetails } from './domain-dns';
+import { deleteTemplate } from '../integrations/aws/domain-routing';
 import { deleteDistribution } from '../integrations/aws/cdn';
 import {
   findProject, findProjectName, insertProject, listOwnedProjects, listVariables, removeProject, saveProject,
@@ -23,8 +26,8 @@ export async function listProjects(userId: string, query: ProjectQuery) {
     listOwnedProjects(userId, query, size + 1, (query.page - 1) * size),
     query.view === 'overview' ? workspaceDeployments(userId) : undefined,
   ]);
-  const projects = items.slice(0, size).map(({ host, ...item }) => ({
-    ...item, productionUrl: item.currentId && host ? previewUrl(host) : null,
+  const projects = items.slice(0, size).map(({ host, custom, ...item }) => ({
+    ...item, productionUrl: custom ? 'https://' + custom : item.currentId && host ? previewUrl(host) : null,
   }));
   return { projects, hasMore: items.length > size, deployments };
 }
@@ -48,8 +51,8 @@ export async function getProject(userId: string, id: string) {
 export async function getDomains(userId: string, id: string) {
   const project = await findProjectName(userId, id);
   if (!project) throw new ServiceError(404, 'Project not found.');
-  const [production, branches] = await Promise.all([productionState(project), branchDomains(id)]);
-  return { production, branches };
+  const [production, branches, rows] = await Promise.all([productionState(project), branchDomains(id), projectDomains(id)]);
+  return { production, branches, custom: rows.map(domainDetails) };
 }
 
 export async function getHistory(userId: string, id: string, query: HistoryQuery) {
@@ -121,6 +124,7 @@ export async function deleteProject(userId: string, id: string) {
   if (!releases) throw new ServiceError(404, 'Project not found.');
   if (releases.length && process.env.MARCEL_HOSTING_STACK) {
     await deleteRuntime(id);
+    void deleteTemplate(id).catch(() => console.error('Custom domain cleanup failed', id));
     void deleteDistribution(id).catch(() => console.error('CDN cleanup failed', id));
   }
   for (const release of releases) {

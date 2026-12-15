@@ -1,0 +1,80 @@
+import {
+  CreateDistributionTenantCommand, DeleteDistributionTenantCommand, GetConnectionGroupCommand,
+  GetDistributionTenantCommand, GetManagedCertificateDetailsCommand, UpdateDistributionTenantCommand,
+  VerifyDnsConfigurationCommand,
+} from '@aws-sdk/client-cloudfront';
+import { ServiceError } from '../../errors/service-error';
+import type { domains } from '../../models/domain';
+import { cdn } from './cdn';
+import { ensureTemplate } from './domain-routing';
+
+type Domain = typeof domains.$inferSelect;
+const name = (row: Domain) => 'marcel-' + row.id;
+
+async function findTenant(row: Domain) {
+  const result = await cdn.send(new GetDistributionTenantCommand({ Identifier: row.tenantId ?? name(row) }))
+    .catch(error => {
+      if (error.name !== 'EntityNotFound') throw error;
+    });
+  const tenant = result?.DistributionTenant;
+  if (!tenant) return;
+  if (tenant.Name !== name(row) || tenant.Domains?.length !== 1 || tenant.Domains[0].Domain !== row.hostname) {
+    throw new ServiceError(409, 'The CloudFront hostname configuration has changed.');
+  }
+  return { tenant, etag: result!.ETag };
+}
+
+async function createTenant(row: Domain) {
+  const DistributionId = await ensureTemplate(row.projectId);
+  const result = await cdn.send(new CreateDistributionTenantCommand({
+    Name: name(row), DistributionId, Domains: [{ Domain: row.hostname }], Enabled: true, OnDomainTakeover: 'reject',
+    ManagedCertificateRequest: { PrimaryDomainName: row.hostname, ValidationTokenHost: row.mode },
+  }));
+  return { tenant: result.DistributionTenant!, etag: result.ETag };
+}
+
+export async function refreshTenant(row: Domain) {
+  const { tenant, etag } = await findTenant(row) ?? await createTenant(row);
+  const Id = tenant.Id!;
+  const [group, dns, certificate] = await Promise.all([
+    cdn.send(new GetConnectionGroupCommand({ Identifier: tenant.ConnectionGroupId! })),
+    cdn.send(new VerifyDnsConfigurationCommand({ Identifier: Id, Domain: row.hostname })),
+    cdn.send(new GetManagedCertificateDetailsCommand({ Identifier: Id })).catch(error => {
+      if (error.name !== 'EntityNotFound') throw error;
+    }),
+  ]);
+  const details = certificate?.ManagedCertificateDetails;
+  const validation = details?.ValidationTokenDetails?.find(item => item.Domain === row.hostname);
+  const deployed = tenant.Status?.toLowerCase() === 'deployed';
+  const arn = details?.CertificateArn;
+  let tls: string = details?.CertificateStatus ?? 'pending';
+  if (deployed && tls === 'issued' && arn) {
+    if (tenant.Customizations?.Certificate?.Arn !== arn) {
+      await cdn.send(new UpdateDistributionTenantCommand({
+        Id, IfMatch: etag, Enabled: true, OnDomainTakeover: 'reject',
+        Customizations: { ...tenant.Customizations, Certificate: { Arn: arn } },
+      }));
+    } else if (tenant.Enabled && tenant.Domains?.[0]?.Status === 'active') {
+      tls = 'active';
+    }
+  }
+  return {
+    tenantId: Id, target: group.ConnectionGroup?.RoutingEndpoint ?? null, tls,
+    routing: !!dns.DnsConfigurationList?.some(item => item.Domain === row.hostname && item.Status === 'valid-configuration'),
+    validationUrl: validation?.RedirectFrom ?? null, validationRedirect: validation?.RedirectTo ?? null,
+  };
+}
+
+export async function detachTenant(row: Domain) {
+  const current = await findTenant(row);
+  if (!current) return true;
+  const { tenant, etag: IfMatch } = current;
+  const Id = tenant.Id!;
+  if (tenant.Status?.toLowerCase() !== 'deployed') return false;
+  if (tenant.Enabled) {
+    await cdn.send(new UpdateDistributionTenantCommand({ Id, Enabled: false, IfMatch }));
+    return false;
+  }
+  await cdn.send(new DeleteDistributionTenantCommand({ Id, IfMatch }));
+  return true;
+}
