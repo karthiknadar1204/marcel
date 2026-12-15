@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 export const awsConfig = {
   region: 'ap-southeast-2',
-  profile: process.env.MARCEL_AWS_PROFILE,
+  profile: process.env.MARCEL_AWS_PROFILE?.trim() || undefined,
   requestHandler: { connectionTimeout: 5000, requestTimeout: 30000, throwOnRequestTimeout: true },
 };
 

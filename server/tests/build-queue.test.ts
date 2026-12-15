@@ -59,7 +59,7 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     await db.update(deployments).set({ githubInstallationId: 1 }).where(eq(deployments.id, first));
     const worker = Bun.spawn([process.execPath, 'run', 'worker', '--once'], {
       cwd: import.meta.dir + '/..', stdout: 'pipe', stderr: 'pipe',
-      env: { ...process.env, GITHUB_APP_PRIVATE_KEY_PATH: '', MARCEL_BUILD_STACK: '' },
+      env: { ...process.env, GITHUB_APP_PRIVATE_KEY: '', GITHUB_APP_PRIVATE_KEY_PATH: '', MARCEL_BUILD_STACK: '' },
     });
     expect(await worker.exited).toBe(1);
     expect(await history(first)).toEqual(['queued', 'preparing', 'failed']);

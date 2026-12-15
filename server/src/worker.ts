@@ -3,10 +3,13 @@ import { claimBuildJob, leaseSeconds } from './build-queue';
 import { db } from './config/db';
 import { claimExecution } from './build-execution';
 import { loadBuildStack, type BuildStack } from './config/build-stack';
+import { validateRailway } from './config/railway';
 import { executeBuild } from './fargate';
 import { withLease } from './lease';
 import { prepareBuild } from './prepare-build';
 import { projectSourceDirectory } from './source-files';
+
+validateRailway('worker', process.env);
 
 const pollMs = 2000;
 const recoveryMs = leaseSeconds * 1000 / 3;

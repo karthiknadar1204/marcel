@@ -7,6 +7,7 @@ import { sourceRoutes } from './source-routes';
 const app = new Hono();
 
 app.get('/', c => c.text('Hello Hono!'));
+app.get('/health', c => c.json({ status: 'ok' }));
 app.route('/api/github/source', sourceRoutes);
 app.route('/api/github', githubRoutes);
 app.route('/api/projects', projectRoutes);

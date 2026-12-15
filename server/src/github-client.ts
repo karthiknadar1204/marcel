@@ -48,11 +48,16 @@ function timeout(ms: number, signal: AbortSignal | undefined) {
   return signal ? AbortSignal.any([signal, deadline]) : deadline;
 }
 
+export function hasGitHubAppKey() {
+  return Boolean(process.env.GITHUB_APP_PRIVATE_KEY?.trim() || process.env.GITHUB_APP_PRIVATE_KEY_PATH);
+}
+
 export async function installationToken(repositoryId: number, installationId: number) {
   const appId = process.env.GITHUB_CLIENT_ID;
   const path = process.env.GITHUB_APP_PRIVATE_KEY_PATH;
-  if (!appId || !path) throw new Error('GitHub App signing is not configured.');
-  const authenticate = createAppAuth({ appId, privateKey: await readFile(path, 'utf8') });
+  const privateKey = process.env.GITHUB_APP_PRIVATE_KEY?.trim().replace(/\\n/g, '\n') || (path && await readFile(path, 'utf8'));
+  if (!appId || !privateKey) throw new Error('GitHub App signing is not configured.');
+  const authenticate = createAppAuth({ appId, privateKey });
   const { token } = await authenticate({
     type: 'installation', installationId, repositoryIds: [repositoryId], permissions: { contents: 'read' },
   });

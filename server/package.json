@@ -1,6 +1,7 @@
 {
   "name": "server",
   "scripts": {
+    "start": "bun run src/index.ts",
     "dev": "bun run --hot src/index.ts",
     "worker": "bun run src/worker.ts",
     "push-builder": "bun run scripts/push-builder.ts"

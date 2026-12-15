@@ -1,0 +1,8 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+startCommand = "bun src/index.ts"
+healthcheckPath = "/health"
+restartPolicyType = "ON_FAILURE"
