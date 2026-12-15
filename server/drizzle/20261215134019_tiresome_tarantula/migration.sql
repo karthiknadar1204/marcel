@@ -1,0 +1,1 @@
+ALTER TABLE "world_players" ADD COLUMN "progress" jsonb;

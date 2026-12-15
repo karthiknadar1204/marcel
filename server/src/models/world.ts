@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { PlayerPose, PlayerProfile } from '../validators/world';
+import type { PlayerPose, PlayerProfile, WorldProgress } from '../validators/world';
 import { user } from './auth';
 import { createdAt, updatedAt } from './columns';
 import { projects } from './project';
@@ -9,6 +9,7 @@ export const worldPlayers = pgTable('world_players', {
   userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
   profile: jsonb('profile').$type<PlayerProfile>(),
   pose: jsonb('pose').$type<PlayerPose>(),
+  progress: jsonb('progress').$type<WorldProgress>(),
   saved: text('saved').array().notNull().default([]),
   updatedAt: updatedAt(),
 });

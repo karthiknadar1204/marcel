@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "09796e63-3cb6-4615-9ed4-a5846132e719",
+  "prevIds": [
+    "69252ce9-1c63-4466-82e4-1a3423f8ac91"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "world_players",
+        "progress"
+      ],
+      "writes": [
+        "s|col|public.world_players.progress",
+        "n|col|public.world_players.progress",
+        "e|col|public.world_players.progress"
+      ],
+      "reads": [
+        "n|tbl|public.world_players",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_players",
+        "name": "progress",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

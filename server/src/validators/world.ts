@@ -26,9 +26,10 @@ const image = z.string().max(48 * 1024).refine(value => {
 const externalUrl = z.string().trim().max(1024).transform((value, ctx) => {
   const url = URL.parse(value);
   const host = url?.hostname.replace(/\.$/, '');
-  if (!url || !host || !z.hostname().max(244).safeParse(host).success ||
+  const domain = host && parse(host);
+  if (!url || !host || !domain || !z.hostname().max(244).safeParse(host).success ||
       url.protocol !== 'https:' || url.port || url.username || url.password || url.hash || url.search ||
-      !parse(host).isIcann || !parse(host).domain || host.endsWith('.cloudfront.net') || host.endsWith('.on.aws')) {
+      !domain.isIcann || !domain.domain || host.endsWith('.cloudfront.net') || host.endsWith('.on.aws')) {
     ctx.addIssue({ code: 'custom', message: 'Enter a public HTTPS URL without credentials, a port, query or fragment.' });
     return z.NEVER;
   }
@@ -50,8 +51,14 @@ export const pose = z.strictObject({
   district,
 });
 
+const progress = z.strictObject({
+  collected: z.array(z.int().nonnegative()).max(4096),
+  best: z.number().nonnegative(), fish: z.int().nonnegative(),
+  night: z.boolean(), muted: z.boolean(), tutorial: z.boolean(),
+});
+
 export const playerUpdate = z.strictObject({
-  profile, pose, saved: z.array(slug).max(512).transform(values => Array.from(new Set(values))),
+  profile, pose, progress, saved: z.array(slug).max(512).transform(values => Array.from(new Set(values))),
 }).partial().refine(update => Object.keys(update).length > 0);
 
 export const studioDesign = z.strictObject({
@@ -71,6 +78,7 @@ export const worldMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ping') }),
 ]);
 
+export type WorldProgress = z.infer<typeof progress>;
 export type PlayerPose = z.infer<typeof pose>;
 export type PlayerProfile = z.infer<typeof profile>;
 export type PlayerUpdate = z.infer<typeof playerUpdate>;

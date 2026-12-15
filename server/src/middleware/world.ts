@@ -32,6 +32,9 @@ export const worldRequest: MiddlewareHandler<SessionEnv> = async (c, next) => {
 export const worldError: ErrorHandler<SessionEnv> = (error, c) => {
   if (error instanceof ServiceError || error instanceof HTTPException) return c.json({ error: error.message }, error.status);
   const cause = error.cause;
+  if (cause instanceof Error && 'code' in cause && cause.code === '23503') {
+    return c.json({ error: 'Studio or project no longer available.' }, 404);
+  }
   if (cause instanceof Error && 'code' in cause && cause.code === '23505') {
     return c.json({ error: 'This project already has a studio.' }, 409);
   }

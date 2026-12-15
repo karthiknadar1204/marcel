@@ -1,0 +1,175 @@
+import { expect, test } from 'bun:test';
+import { betterAuth } from 'better-auth';
+import { testUtils } from 'better-auth/plugins';
+import { and, eq, sql } from 'drizzle-orm';
+import app from '../src/app';
+import { auth } from '../src/config/auth';
+import { db } from '../src/config/db';
+import { deployments, domains, productionRoutes, projects, worldEvents } from '../src/models';
+import { profile, studioCreate } from '../src/validators/world';
+
+const path = '/api/world';
+const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/X2sAAAAASUVORK5CYII=';
+const style = { name: 'Night market', description: 'Demo', category: 'Tools', color: '#4284bb', banner: png };
+const avatar = { name: 'Eli', hair: '#6c3210', skin: '#8e6958', style: 'cap', color: '#ffa500', photo: png };
+const position = { x: -12, y: 2, z: 5, yaw: 1.5, speed: 1, district: 0, mode: 'walk', emote: 'wave' };
+const progress = { collected: [1, 5], best: 34.8, fish: 2, night: true, muted: false, tutorial: false };
+
+function request(headers: Headers, method: string, suffix: string, body: unknown) {
+  return app.request(path + suffix, { method, headers, body: JSON.stringify(body) });
+}
+
+test('private world actions require Marcel sessions, JSON, and a trusted origin', async () => {
+  const headers = new Headers({ 'content-type': 'application/json' });
+  for (const [method, suffix] of [
+    ['PUT', '/me'], ['POST', '/studios'], ['PATCH', '/studios/page'], ['DELETE', '/studios/page'], ['PUT', '/studios/page/verify'],
+  ]) {
+    const response = await request(headers, method, suffix, {});
+    expect(response.status).toBe(401);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
+  }
+  headers.set('origin', 'https://unrelated.example');
+  expect((await request(headers, 'POST', '/studios/page/event', {})).status).toBe(403);
+  headers.delete('origin');
+  headers.delete('content-type');
+  expect((await request(headers, 'POST', '/studios/page/event', {})).status).toBe(415);
+});
+
+test('external projects require public HTTPS links, and avatar and banner uploads are bounded raster images', () => {
+  for (const url of [
+    'ftp://example.com', 'https://localhost', 'https://127.0.0.1', 'https://example.com:8443',
+    'https://bad.example.com?token=something', 'https://me@example.com', 'https://example.com/#foo',
+    'https://marcel.cloudfront.net', 'https://demo.on.aws',
+  ]) expect(studioCreate.safeParse({ ...style, url }).success).toBeFalse();
+  expect(studioCreate.parse({ ...style, url: 'https://EXAMPLE.com/demo/' })).toEqual({ ...style, url: 'https://example.com/demo' });
+  expect(profile.parse(avatar)).toEqual(avatar);
+  expect(profile.safeParse({ ...avatar, photo: 'data:image/png;base64,AAAA' }).success).toBeFalse();
+  expect(profile.safeParse({ ...avatar, photo: png + 'A'.repeat(50_000) }).success).toBeFalse();
+  expect(studioCreate.safeParse({ ...style, url: 'https://example.com', banner: 'data:image/svg+xml;base64,AAAA' }).success).toBeFalse();
+});
+
+async function actors() {
+  const [current] = await db.select({ id: sql<string>`current_setting('neon.branch_id')` }).from(sql`(select 1) active`);
+  expect(process.env.TEST_BRANCH).toBe(current.id);
+  const { test } = await betterAuth({ ...auth.options, plugins: [testUtils()] }).$context;
+  const ids: string[] = [];
+  const makeActor = async () => {
+    const workspaceSlug = 'world-e2e-' + crypto.randomUUID().slice(0, 8);
+    const user = await test.saveUser(test.createUser({ workspaceSlug, email: workspaceSlug + '@example.test' }));
+    ids.push(user.id);
+    const { headers } = await test.login({ userId: user.id });
+    headers.set('Content-Type', 'application/json');
+    return {
+      id: user.id, workspaceSlug, headers,
+      get: async () => (await app.request(path, { headers })).json(),
+      send: (method: string, suffix: string, body: unknown) => request(headers, method, suffix, body),
+    };
+  };
+  return {
+    makeActor,
+    async cleanup() { await Promise.all(ids.map(id => test.deleteUser(id))); },
+  };
+}
+
+test.skipIf(!process.env.TEST_BRANCH)('sign-in persists player state and studio edits, with unique visits, verification and scoped permissions', async () => {
+  const { makeActor, cleanup } = await actors();
+  try {
+    const [owner, other] = await Promise.all([makeActor(), makeActor()]);
+    const studio = { ...style, url: 'https://' + owner.workspaceSlug + '.example.com' };
+    const result = await owner.send('POST', '/studios', studio);
+    expect(result.status).toBe(201);
+    const { studio: saved } = await result.json();
+    expect(saved).toMatchObject({ name: studio.name, url: studio.url, verified: false, mine: true, hosted: false });
+    expect(saved.ownership.name).toBe('_marcel.' + new URL(studio.url).hostname);
+    const banner = await app.request(saved.banner);
+    expect(banner.headers.get('Content-Type')).toBe('image/png');
+    expect(Buffer.from(await banner.arrayBuffer()).toString('base64')).toBe(png.split(',')[1]);
+    const base = '/studios/' + saved.slug;
+    expect((await owner.send('PUT', '/me', { profile: avatar, pose: position, saved: [saved.slug], progress })).status).toBe(200);
+    const updated = { ...position, x: 1, mode: 'car' };
+    expect((await owner.send('PUT', '/me', { pose: updated })).status).toBe(200);
+    expect((await owner.get()).me).toMatchObject({
+      id: owner.id, workspaceSlug: owner.workspaceSlug, profile: avatar, pose: updated, saved: [saved.slug], progress,
+    });
+    expect((await other.get()).me).toMatchObject({ profile: null, pose: null, saved: [], progress: null });
+    expect((await other.send('POST', '/studios', studio)).status).toBe(409);
+    expect((await other.send('PATCH', base, style)).status).toBe(404);
+    expect((await other.send('PUT', base + '/verify', {})).status).toBe(404);
+    expect((await other.send('DELETE', base, {})).status).toBe(404);
+
+    const visitor = crypto.randomUUID();
+    const headers = new Headers({ 'content-type': 'application/json' });
+    const events = await Promise.all(['visit', 'visit', 'report', 'report', 'click', 'click'].map(kind =>
+      request(headers, 'POST', base + '/event', { visitor, kind })));
+    expect(events.map(e => e.status)).toEqual([200, 200, 200, 200, 200, 200]);
+    const reports = await db.select().from(worldEvents).where(and(eq(worldEvents.slug, saved.slug), eq(worldEvents.kind, 'report')));
+    expect(reports).toHaveLength(1);
+    expect(reports[0].visitor).not.toBe(visitor);
+
+    const { banner: _, ...fields } = style;
+    const edit = await owner.send('PATCH', base, { ...fields, name: 'Mira' });
+    expect(edit.status).toBe(200);
+    const guest = await app.request(path);
+    expect(guest.headers.get('Cache-Control')).toContain('no-store');
+    const directory = await guest.json();
+    expect(directory.me).toBeNull();
+    expect(directory.studios).toContainEqual(expect.objectContaining({
+      name: 'Mira', slug: saved.slug, slot: saved.slot, visits: 1, clicks: 2, ownership: null, mine: false,
+    }));
+    expect(JSON.stringify(directory)).not.toContain(owner.id);
+    expect(JSON.stringify(directory)).not.toContain(saved.ownership.value);
+    expect((await owner.send('DELETE', base, {})).status).toBe(200);
+    expect((await app.request(saved.banner)).status).toBe(404);
+    expect(await db.select().from(worldEvents).where(eq(worldEvents.slug, saved.slug))).toHaveLength(0);
+    const next = await owner.send('POST', '/studios', studio);
+    const { studio: replacement } = await next.json();
+    expect(replacement.slot).toBe(saved.slot);
+    expect(replacement.slug).not.toBe(saved.slug);
+  } finally {
+    await cleanup();
+  }
+}, 90000);
+
+test.skipIf(!process.env.TEST_BRANCH)('only the owner can opt in a live production route, with automatic primary domain updates', async () => {
+  const { makeActor, cleanup } = await actors();
+  try {
+    const [owner, other] = await Promise.all([makeActor(), makeActor()]);
+    const [project] = await db.insert(projects).values({
+      name: owner.workspaceSlug, userId: owner.id, githubAccountId: '123', repositoryId: 1,
+      repository: 'owner/repo', private: true, branch: 'main', root: '.',
+    }).returning();
+    const input = { ...style, projectId: project.id };
+    expect((await owner.send('POST', '/studios', input)).status).toBe(404);
+    const [deployment] = await db.insert(deployments).values({
+      projectId: project.id, environment: 'production', trigger: 'manual', status: 'ready',
+      repositoryId: 1, repository: project.repository, branch: 'main', root: '.', commitSha: 'a'.repeat(40),
+      commitMessage: 'Private message', commitAuthor: 'Demo', commitDate: new Date(), framework: 'static',
+      createdAt: new Date(), startedAt: new Date(), finishedAt: new Date(),
+    }).returning();
+    const host = owner.workspaceSlug + '.cloudfront.net';
+    await db.insert(productionRoutes).values({ projectId: project.id, host, currentId: deployment.id });
+    expect((await owner.get()).me.projects).toEqual([{ name: project.name, id: project.id, url: 'https://' + host }]);
+    expect((await other.send('POST', '/studios', input)).status).toBe(404);
+    const [first, second] = await Promise.all([
+      owner.send('POST', '/studios', input), other.send('POST', '/studios', { ...style, url: 'https://' + other.workspaceSlug + '.example.com' }),
+    ]);
+    expect([first.status, second.status]).toEqual([201, 201]);
+    const { studio: ours } = await first.json();
+    const { studio: theirs } = await second.json();
+    expect(ours.slot).not.toBe(theirs.slot);
+    expect(ours).toMatchObject({ projectId: project.id, mine: true, verified: true, hosted: true, url: 'https://' + host });
+    const hostname = owner.workspaceSlug + '.example.com';
+    await db.insert(domains).values({
+      hostname, projectId: project.id, mode: 'self-hosted', primary: true, routing: true, verifiedAt: new Date(), tls: 'active',
+    });
+    const directory = await other.get();
+    expect(directory.studios).toContainEqual(expect.objectContaining({ slug: ours.slug, slot: ours.slot, url: 'https://' + hostname, projectId: null }));
+    expect(JSON.stringify(directory)).not.toContain(project.id);
+    expect(JSON.stringify(directory)).not.toContain(deployment.commitMessage);
+    expect((await other.send('POST', '/studios', { ...style, url: 'https://' + hostname })).status).toBe(409);
+    await db.delete(projects).where(eq(projects.id, project.id));
+    expect(JSON.stringify(await other.get())).not.toContain(ours.slug);
+  } finally {
+    await cleanup();
+  }
+}, 90000);
