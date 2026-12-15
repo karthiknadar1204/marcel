@@ -1,9 +1,11 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { claimBuildJob, leaseSeconds, renewBuildLeases, type BuildLease } from './build-queue';
+import { claimBuildJob, leaseSeconds } from './build-queue';
 import { db } from './config/db';
+import { prepareBuild } from './prepare-build';
+import { sourceStore } from './source-files';
 
 const pollMs = 2000;
-const heartbeatMs = leaseSeconds * 1000 / 3;
+const recoveryMs = leaseSeconds * 1000 / 3;
 const shutdown = new AbortController();
 
 process.on('SIGINT', () => shutdown.abort());
@@ -16,28 +18,21 @@ function reportError(error: unknown) {
 }
 
 async function run(once: boolean, signal: AbortSignal) {
-  let leases: BuildLease[] = [];
-  let renewAt = 0;
   let recoverAt = 0;
   let retryMs = pollMs;
   while (!signal.aborted) {
     let delay = pollMs;
     try {
       const now = performance.now();
-      if (now >= renewAt) {
-        leases = await renewBuildLeases(leases);
-        renewAt = now + heartbeatMs;
-      }
-
-      if (signal.aborted) return;
       let job = await claimBuildJob('queued');
       if (!job && now >= recoverAt && !signal.aborted) {
         job = await claimBuildJob('expired');
-        if (!job) recoverAt = now + heartbeatMs;
+        if (!job) recoverAt = now + recoveryMs;
       }
       if (job) {
-        leases.push(job);
         console.info('Preparing', job.deploymentId, 'attempt', job.attempts);
+        const outcome = await prepareBuild(job, sourceStore, signal);
+        if (once && outcome !== 'prepared') process.exitCode = 1;
       }
       if (once) return;
       retryMs = pollMs;
@@ -49,7 +44,7 @@ async function run(once: boolean, signal: AbortSignal) {
         return;
       }
       delay = retryMs;
-      retryMs = Math.min(retryMs * 2, heartbeatMs);
+      retryMs = Math.min(retryMs * 2, recoveryMs);
     }
     await sleep(delay, undefined, { signal }).catch(error => {
       if (!signal.aborted) throw error;

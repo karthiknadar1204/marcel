@@ -1,4 +1,4 @@
-import { and, eq, gt, lte, or, sql } from 'drizzle-orm';
+import { and, eq, gt, lte, sql } from 'drizzle-orm';
 import { db } from './config/db';
 import { buildJobs, deploymentEvents, deployments } from './config/schema';
 
@@ -40,20 +40,52 @@ export async function claimBuildJob(source: 'queued' | 'expired') {
     db.insert(deploymentEvents).select(db.select({ deploymentId: preparing.id, status: preparing.status }).from(preparing)),
   );
 
-  const jobs = await db.with(candidate, claimed, preparing, recorded).select().from(claimed);
+  const jobs = await db.with(candidate, claimed, preparing, recorded).select({
+    deploymentId: claimed.deploymentId, leaseToken: claimed.leaseToken, attempts: claimed.attempts,
+    repositoryId: deployments.repositoryId, githubInstallationId: deployments.githubInstallationId,
+    commitSha: deployments.commitSha, root: deployments.root,
+  }).from(claimed).innerJoin(deployments, eq(deployments.id, claimed.deploymentId));
   return jobs.at(0) ?? null;
 }
 
-export type BuildLease = { deploymentId: string; leaseToken: string };
+export type ClaimedBuild = NonNullable<Awaited<ReturnType<typeof claimBuildJob>>>;
+type BuildLease = Pick<ClaimedBuild, 'deploymentId' | 'leaseToken'>;
 
-export async function renewBuildLeases(leases: BuildLease[]) {
-  if (!leases.length) return [];
-  return db.update(buildJobs).set({ leaseExpiresAt: leaseExpiry, updatedAt: sql`now()` })
-    .from(deployments).where(and(
-      eq(buildJobs.deploymentId, deployments.id), eq(deployments.status, 'preparing'),
-      eq(buildJobs.status, 'running'), gt(buildJobs.leaseExpiresAt, sql`now()`),
-      or(...leases.map(lease => and(
-        eq(buildJobs.deploymentId, lease.deploymentId), eq(buildJobs.leaseToken, lease.leaseToken),
-      ))),
-    )).returning(leaseFields);
+function ownsJob(lease: BuildLease) {
+  return and(
+    eq(buildJobs.deploymentId, lease.deploymentId), eq(buildJobs.leaseToken, lease.leaseToken),
+    eq(buildJobs.status, 'running'), gt(buildJobs.leaseExpiresAt, sql`clock_timestamp()`),
+  );
+}
+
+export async function renewBuildLease(lease: BuildLease) {
+  const rows = await db.update(buildJobs).set({ leaseExpiresAt: leaseExpiry, updatedAt: sql`now()` })
+    .from(deployments).where(and(ownsJob(lease), eq(buildJobs.deploymentId, deployments.id), eq(deployments.status, 'preparing')))
+    .returning({ id: buildJobs.deploymentId });
+  return rows.length === 1;
+}
+
+type PreparationResult = { status: 'prepared'; files: number } | { status: 'failed'; reason: string };
+
+export function finishPreparation(lease: BuildLease, result: PreparationResult) {
+  const { deploymentId } = lease;
+  return db.transaction(async tx => {
+    const [deployment] = await tx.select({ id: deployments.id }).from(deployments)
+      .where(and(eq(deployments.id, deploymentId), eq(deployments.status, 'preparing'))).for('update');
+    if (!deployment) return false;
+    const [job] = await tx.update(buildJobs).set({
+      status: result.status, leaseToken: null, leaseExpiresAt: null, updatedAt: sql`now()`,
+      lastError: result.status === 'failed' ? result.reason : null,
+    }).where(ownsJob(lease)).returning({ id: buildJobs.deploymentId });
+    if (!job) return false;
+    if (result.status === 'failed') {
+      await tx.update(deployments).set({ status: 'failed', finishedAt: sql`now()`, failureReason: result.reason })
+        .where(eq(deployments.id, deploymentId));
+    }
+    await tx.insert(deploymentEvents).values({
+      deploymentId, status: result.status === 'failed' ? 'failed' : 'preparing',
+      message: result.status === 'failed' ? result.reason : `Prepared ${result.files} source files.`,
+    });
+    return true;
+  });
 }

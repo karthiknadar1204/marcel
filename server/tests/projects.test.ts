@@ -3,10 +3,13 @@ import { betterAuth } from 'better-auth';
 import { symmetricDecrypt } from 'better-auth/crypto';
 import { testUtils } from 'better-auth/plugins';
 import { and, eq, sql } from 'drizzle-orm';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import app from '../src/app';
 import { auth } from '../src/auth';
 import { db } from '../src/config/db';
-import { account, projects, projectVariables, session } from '../src/config/schema';
+import { account, buildJobs, deploymentEvents, projects, projectVariables, session } from '../src/config/schema';
 import { installationSource } from '../src/github-source';
 
 const endpoint = '/api/projects';
@@ -187,6 +190,35 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
       ...deployment, commitSha: revision.sha, root: 'client', framework: 'Next.js', status: 'queued',
     });
     expect(JSON.stringify(snapshot)).not.toContain(value);
+    expect(snapshot.sourcePrepared).toBe(false);
+    const jobs = await db.select({ id: buildJobs.deploymentId }).from(buildJobs).limit(2);
+    expect(jobs).toEqual([{ id: deployment.id }]);
+    const store = await mkdtemp(join(tmpdir(), 'marcel-checkout-'));
+    try {
+      const worker = Bun.spawn([process.execPath, 'run', 'worker', '--once'], {
+        cwd: import.meta.dir + '/..', env: { ...process.env, MARCEL_SOURCE_DIR: store },
+        stdout: 'pipe', stderr: 'pipe',
+      });
+      expect(await worker.exited).toBe(0);
+      const prepared = await (await app.request(permalink, { headers })).json();
+      expect(prepared).toMatchObject({
+        status: 'preparing', sourcePrepared: true, commitSha: revision.sha, root: 'client', failureReason: null,
+      });
+      expect(JSON.stringify(prepared)).not.toContain(store);
+      const [job] = await db.select().from(buildJobs).where(eq(buildJobs.deploymentId, deployment.id));
+      expect(job).toMatchObject({ status: 'prepared', attempts: 1, leaseToken: null, leaseExpiresAt: null });
+      const directory = join(store, deployment.id, String(job.attempts));
+      expect((await Bun.file(join(directory, 'client/package.json')).json()).name).toBe('client');
+      expect(await Bun.file(join(directory, 'client/bun.lock')).exists()).toBe(true);
+      expect(await Bun.file(join(directory, 'server/package.json')).exists()).toBe(true);
+      expect(await Bun.file(join(directory, 'server/.env.local')).exists()).toBe(false);
+      const events = await db.select().from(deploymentEvents)
+        .where(eq(deploymentEvents.deploymentId, deployment.id)).orderBy(deploymentEvents.sequence);
+      expect(events.map(event => event.status)).toEqual(['queued', 'preparing', 'preparing']);
+      expect(events.at(-1)?.message).toMatch(/^Prepared \d+ source files\.$/);
+    } finally {
+      await rm(store, { recursive: true, force: true });
+    }
     const stored = await db.select().from(projectVariables).where(eq(projectVariables.projectId, id));
     const savedVariable = stored.find(row => row.target === 'preview')!;
     expect(savedVariable.encryptedValue).not.toContain(value);
@@ -200,4 +232,4 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     await helpers.deleteUser(other.id);
     await db.delete(session).where(eq(session.id, login.session.id));
   }
-}, 180000);
+}, 300000);

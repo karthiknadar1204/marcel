@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { eq, sql } from 'drizzle-orm';
-import { claimBuildJob, renewBuildLeases } from '../src/build-queue';
+import { claimBuildJob, finishPreparation, renewBuildLease } from '../src/build-queue';
 import { db } from '../src/config/db';
 import { buildJobs, deploymentEvents, deployments, projects, user } from '../src/config/schema';
 import { queueDeployment } from '../src/deployments';
@@ -52,14 +52,22 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     return events.map(event => event.status);
   }
 
-  test('the standalone worker processes one job in order with --once', async () => {
+  test('the standalone worker records an inaccessible installation and leaves the next job queued', async () => {
     const first = await enqueue();
     const second = await enqueue();
+    await db.update(deployments).set({ githubInstallationId: 1 }).where(eq(deployments.id, first));
     const worker = Bun.spawn([process.execPath, 'run', 'worker', '--once'], {
       cwd: import.meta.dir + '/..', stdout: 'pipe', stderr: 'pipe',
+      env: { ...process.env, GITHUB_APP_PRIVATE_KEY_PATH: '' },
     });
-    expect(await worker.exited).toBe(0);
-    expect(await history(first)).toEqual(['queued', 'preparing']);
+    expect(await worker.exited).toBe(1);
+    expect(await history(first)).toEqual(['queued', 'preparing', 'failed']);
+    const [failed] = await db.select().from(deployments).where(eq(deployments.id, first));
+    const [job] = await db.select().from(buildJobs).where(eq(buildJobs.deploymentId, first));
+    expect(failed.status).toBe('failed');
+    expect(failed.finishedAt).toBeTruthy();
+    expect(failed.failureReason).toContain('GitHub App installation');
+    expect(job).toMatchObject({ status: 'failed', leaseToken: null, leaseExpiresAt: null, lastError: failed.failureReason });
     expect(await history(second)).toEqual(['queued']);
   }, 30000);
 
@@ -71,7 +79,8 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     const [claim] = claims;
     expect(claim).toMatchObject({ deploymentId: id, attempts: 1 });
     const [job] = await db.select().from(buildJobs).where(eq(buildJobs.deploymentId, id));
-    expect(job).toMatchObject({ ...claim, status: 'running' });
+    expect(job).toMatchObject({ leaseToken: claim.leaseToken, attempts: 1, status: 'running' });
+    expect(claim).toMatchObject({ root: './', commitSha: sha, repositoryId: 1 });
     expect(job.leaseToken).toBeTruthy();
     expect(job.leaseExpiresAt!.getTime()).toBeGreaterThan(job.updatedAt.getTime());
     const [deployment] = await db.select().from(deployments).where(eq(deployments.id, id));
@@ -102,12 +111,14 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     const original = (await claimBuildJob('queued'))!;
     const [before] = await db.select().from(deployments).where(eq(deployments.id, id));
     await db.update(buildJobs).set({ leaseExpiresAt: sql`now() - interval '1 second'` }).where(eq(buildJobs.deploymentId, id));
-    expect(await renewBuildLeases([original])).toEqual([]);
+    expect(await renewBuildLease(original)).toBe(false);
     const recovered = (await claimBuildJob('expired'))!;
     expect(recovered).toMatchObject({ deploymentId: id, attempts: 2 });
     expect(recovered.leaseToken).not.toBe(original.leaseToken);
-    expect(await renewBuildLeases([original])).toEqual([]);
-    expect(await renewBuildLeases([recovered])).toHaveLength(1);
+    expect(await renewBuildLease(original)).toBe(false);
+    expect(await finishPreparation(original, { status: 'failed', reason: 'Expired' })).toBe(false);
+    expect(await finishPreparation(original, { status: 'prepared', files: 1 })).toBe(false);
+    expect(await renewBuildLease(recovered)).toBe(true);
     expect(await claimBuildJob('expired')).toBeNull();
     const [after] = await db.select().from(deployments).where(eq(deployments.id, id));
     expect(after.startedAt).toEqual(before.startedAt);
