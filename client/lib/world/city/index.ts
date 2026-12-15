@@ -1,6 +1,6 @@
-import { airport } from "./airport"
 import { Group, type Scene, type Vector3 } from "three"
 import type { Studio, Obstacle } from "../types"
+import { airport } from "./airport"
 import { fountain } from "./fountain"
 import { promenade } from "./promenade"
 import { harbor } from "./harbor"
@@ -34,6 +34,7 @@ export function createCity(scene: Scene, studios: Studio[]) {
     update(elapsed: number, _dt: number, position: Vector3) {
       coast.update(elapsed)
       fair.update(elapsed)
+      terminal.update(elapsed)
       gulls.update(elapsed)
       if (position.lengthSq() < 4900) plaza.update(elapsed)
     },
