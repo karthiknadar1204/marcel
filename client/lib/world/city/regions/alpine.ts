@@ -125,6 +125,12 @@ export function resort(site: Site) {
 
 export function turbines(site: Site) {
   const rotors = []
+  const { b, signs } = site
+  for (const x of [-340.1, -331.9]) {
+    b.box(x, 1.6, -335, 0.25, 3.2, 0.25, bark)
+    site.block(x, -335, 0.26, 0.26, 3.2)
+  }
+  signs.board(b, -336, 3.28, -334.75, 0, 10, 2.02, "Wind Point   →", "#155248", cream)
   for (const [x, z] of [[-360, -342], [-313, -342], [-355, -301]]) {
     site.b.shape("taper", x, 6.36, z, 1.41, 12.72, 1.42, cream)
     site.b.box(x, 12.77, z, 1.58, 1.29, 3.42, cream)

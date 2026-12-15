@@ -40,10 +40,10 @@ export const bridges = [
 export const destinations = [
   { name: downtown.name, x: -336, z: 12, yaw: Math.PI },
   { name: alpine.name, x: 0, z: -302, yaw: Math.PI },
-  { name: desert.name, x: 370, z: 112, yaw: Math.PI },
+  { name: desert.name, x: 370, z: 150, yaw: Math.PI },
   { name: marina.name, x: 91, z: 320, yaw: -Math.PI / 2 },
-  { name: northwest.name, x: -336, z: -307, yaw: Math.PI },
-  { name: southwest.name, x: -336, z: 307, yaw: 0 },
+  { name: northwest.name, x: -336, z: -294, yaw: Math.PI },
+  { name: southwest.name, x: -336, z: 294, yaw: 0 },
 ]
 
 export function inside(area: Obstacle, x: number, z: number, r: number) {

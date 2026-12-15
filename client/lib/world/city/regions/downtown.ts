@@ -1,6 +1,6 @@
 import { bench, planter } from "../promenade"
 import { randomSequence } from "../shapes"
-import { type Site, cream, iron, glass, honey, coral, teal, onRoad } from "./site"
+import { type Site, cream, iron, glass, honey, coral, teal } from "./site"
 
 const cladding = ["#e2c8ab", "#7498a8", "#c9876a", "#aac4c9", "#67879b", "#fff1da"]
 const windows = ["#315877", "#4e8daa", "#294c6a", "#619fb0", "#346783", "#568993"]
@@ -117,7 +117,7 @@ export function skyline(site: Site) {
     for (const s of [-1, 1]) {
       for (let z = -147; z < 145; z += 17) {
         const dx = x + s * 7.62
-        if (onRoad(dx, z, 1.4)) continue
+        if ([-112, -31, 36, 96].some(crossing => Math.abs(crossing - z) < 10)) continue
         if (z % 2) site.streetlight(dx, z, -s)
         else site.palm(dx, z, 5.76)
       }
