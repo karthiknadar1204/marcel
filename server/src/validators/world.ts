@@ -93,16 +93,17 @@ export const playerUpdate = z.union([
   playerState.partial().extend({ userId: text(128) }).refine(update => Object.keys(update).length > 1),
 ]);
 
+export const categories = ['saas', 'ai', 'creative', 'games', 'opensource'] as const;
 export const studioDesign = z.strictObject({
-  name: text(60), description: z.union([z.literal(''), text(200)]), category: text(32), color,
+  name: text(60), description: z.union([z.literal(''), text(200)]), category: z.enum(categories), color,
   banner: image.optional(), furniture: z.array(furniture).max(24).nullish(),
 });
-const placement = studioDesign.extend({ slot: z.int().min(0).max(maxSlot).optional() });
-export const studioPatch = placement.partial().refine(change => Object.keys(change).length > 0);
+export const studioPatch = studioDesign.partial().refine(change => Object.keys(change).length > 0);
 export const studioCreate = z.union([
-  placement.extend({ projectId: z.uuid() }),
-  placement.extend({ url: externalUrl }),
+  studioDesign.extend({ projectId: z.uuid() }),
+  studioDesign.extend({ url: externalUrl }),
 ]);
+export const studioVote = z.strictObject({ startsAt: z.iso.datetime() });
 export const studioEvent = z.strictObject({ kind: z.enum(['visit', 'click', 'report']), visitor: z.uuid() });
 
 export const worldMessage = z.discriminatedUnion('type', [
@@ -112,6 +113,7 @@ export const worldMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ping') }),
 ]);
 
+export type Category = (typeof categories)[number];
 export type WorldProgress = z.infer<typeof progress>;
 export type Furniture = z.infer<typeof furniture>;
 export type PlayerPose = z.infer<typeof pose>;

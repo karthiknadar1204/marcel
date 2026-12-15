@@ -12,7 +12,7 @@ import { openPlayer } from './support/world-socket';
 
 const path = '/api/world';
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/X2sAAAAASUVORK5CYII=';
-const style = { name: 'Night market', description: 'Demo', category: 'Tools', color: '#4284bb', banner: png };
+const style = { name: 'Night market', description: 'Demo', category: 'saas' as const, color: '#4284bb', banner: png };
 const avatar = { name: 'Eli', hair: '#6c3210', skin: '#8e6958', style: 'cap', color: '#ffa500', photo: png };
 const position = { x: -12, y: 2, z: 5, yaw: 1.5, speed: 1, district: 0, mode: 'walk', emote: 'wave' } as const;
 const progress = { collected: [1, 5], best: 34.8, fish: 2, night: true, muted: false, tutorial: false };
@@ -28,10 +28,10 @@ function request(headers: Headers, method: string, suffix: string, body: unknown
   return app.request(path + suffix, { method, headers, body: JSON.stringify(body) });
 }
 
-test('private world actions require Marcel sessions, JSON, and a trusted origin', async () => {
+test('mutations require player identity, JSON and a trusted origin', async () => {
   const headers = new Headers({ 'content-type': 'application/json' });
   for (const [method, suffix] of [
-    ['PUT', '/me'], ['POST', '/studios'], ['PATCH', '/studios/page'], ['DELETE', '/studios/page'], ['PUT', '/studios/page/verify'],
+    ['PUT', '/me'], ['POST', '/studios'], ['PATCH', '/studios/page'], ['DELETE', '/studios/page'],
   ]) {
     const response = await request(headers, method, suffix, {});
     expect(response.status).toBe(401);
@@ -95,16 +95,16 @@ test('outdoor jumps, flight and stunts respect each vehicle’s bounds', () => {
   expect(pose.safeParse({ ...inside, y: 6 }).success).toBeFalse();
 });
 
-test('studio placement accepts all districts, and rejects out-of-range or fractional slots', () => {
+test('studio placement is automatic and requires one of five supported neighbourhoods', () => {
   const studio = { ...style, url: 'https://example.com' };
-  for (const slot of [0, 31, 32, 3199, 3200, 3241, 2 ** 31 - 1]) {
-    expect(studioCreate.safeParse({ ...studio, slot }).success).toBeTrue();
-    expect(studioPatch.parse({ slot })).toEqual({ slot });
+  for (const category of ['saas', 'ai', 'games', 'creative', 'opensource']) {
+    expect(studioCreate.safeParse({ ...studio, category }).success).toBeTrue();
   }
-  for (const slot of [-1, 1.5, 2 ** 31, null, '1']) {
+  for (const slot of [0, 31, 99, 100, -1, 1.5, null, '1']) {
     expect(studioCreate.safeParse({ ...studio, slot }).success).toBeFalse();
     expect(studioPatch.safeParse({ slot }).success).toBeFalse();
   }
+  expect(studioCreate.safeParse({ ...studio, category: 'unknown' }).success).toBeFalse();
 });
 
 test('studio interiors enforce allowed furniture, floor bounds and room slugs', () => {
@@ -147,7 +147,7 @@ async function actors() {
   };
 }
 
-test.skipIf(!process.env.TEST_BRANCH)('sign-in persists player state and studio edits, with unique visits, verification and scoped permissions', async () => {
+test.skipIf(!process.env.TEST_BRANCH)('sign-in persists player state and studio edits, with unique visits and scoped permissions without a DNS prerequisite', async () => {
   const { makeActor, cleanup } = await actors();
   try {
     const [owner, other] = await Promise.all([makeActor(), makeActor()]);
@@ -156,7 +156,7 @@ test.skipIf(!process.env.TEST_BRANCH)('sign-in persists player state and studio 
     expect(result.status).toBe(201);
     const { studio: saved } = await result.json();
     expect(saved).toMatchObject({ name: studio.name, url: studio.url, verified: false, mine: true, hosted: false, furniture: null });
-    expect(saved.ownership.name).toBe('_marcel.' + new URL(studio.url).hostname);
+    expect(saved.ownership).toBeNull();
     const banner = await app.request(saved.banner);
     expect(banner.headers.get('Content-Type')).toBe('image/png');
     expect(Buffer.from(await banner.arrayBuffer()).toString('base64')).toBe(png.split(',')[1]);
@@ -203,7 +203,7 @@ test.skipIf(!process.env.TEST_BRANCH)('sign-in persists player state and studio 
       name: 'Mira', slug: saved.slug, slot: saved.slot, visits: 1, clicks: 2, ownership: null, mine: false,
     }));
     expect(JSON.stringify(directory)).not.toContain(owner.id);
-    expect(JSON.stringify(directory)).not.toContain(saved.ownership.value);
+    expect(JSON.stringify(directory)).not.toContain('guestKey');
     expect((await owner.send('DELETE', base, {})).status).toBe(200);
     expect((await app.request(saved.banner)).status).toBe(404);
     expect(await db.select().from(worldEvents).where(eq(worldEvents.slug, saved.slug))).toHaveLength(0);
@@ -216,7 +216,7 @@ test.skipIf(!process.env.TEST_BRANCH)('sign-in persists player state and studio 
   }
 }, 90000);
 
-test.skipIf(!process.env.TEST_BRANCH)('only one studio can claim a plot, and all rooms see each committed change', async () => {
+test.skipIf(!process.env.TEST_BRANCH)('each domain has one slot, and all rooms see each committed change', async () => {
   const { makeActor, cleanup } = await actors();
   const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: app.fetch, websocket: worldSocket });
   const base = 'ws://127.0.0.1:' + server.port + '/api/world/live';
@@ -234,45 +234,47 @@ test.skipIf(!process.env.TEST_BRANCH)('only one studio can claim a plot, and all
     }));
     const builders = await Promise.all([makeActor(), makeActor()]);
     const plans = builders.map(actor => ({ ...style, url: 'https://' + actor.workspaceSlug + '.example.com' }));
-    const attempts = await Promise.all(builders.map((actor, i) =>
-      actor.send('POST', '/studios', { ...plans[i], slot: 3199 })));
+    const attempts = await Promise.all(builders.map((actor, i) => actor.send('POST', '/studios', {
+      ...plans[0], url: i ? plans[0].url.replace('https://', 'https://WWW.') + '/docs' : plans[0].url,
+    })));
     expect(attempts.map(r => r.status).sort()).toEqual([201, 409]);
     const winner = attempts.findIndex(r => r.status === 201);
     const other = 1 - winner;
     const { studio: first } = await attempts[winner].json();
-    expect(first.slot).toBe(3199);
-    expect((await attempts[other].json()).error).toContain('plot');
+    expect(first.slot).toBeLessThan(20);
+    expect((await attempts[other].json()).error).toContain('domain');
     await checkBroadcast(true);
 
-    const firstPath = '/studios/' + first.slug;
-    expect((await builders[other].send('PATCH', firstPath, { slot: 3198 })).status).toBe(404);
+    const path = '/studios/' + first.slug;
+    expect((await builders[other].send('PATCH', path, { name: 'Taken' })).status).toBe(404);
     await checkBroadcast(false);
-    const second = await builders[other].send('POST', '/studios', { ...plans[other], slot: 3198 });
+    const second = await builders[other].send('POST', '/studios', { ...plans[1], category: 'games' });
     expect(second.status).toBe(201);
     const { studio: next } = await second.json();
+    expect(next.slot).toBeGreaterThanOrEqual(60);
+    expect(next.slot).toBeLessThan(80);
     await checkBroadcast(true);
 
-    const pair = [{ actor: builders[winner], studio: first }, { actor: builders[other], studio: next }];
-    const moves = await Promise.all(pair.map(({ actor, studio }) =>
-      actor.send('PATCH', '/studios/' + studio.slug, { slot: 3197, name: 'Moved' })));
-    expect(moves.map(r => r.status).sort()).toEqual([200, 409]);
-    const moved = moves.findIndex(r => r.status === 200);
-    const stayed = pair[1 - moved].studio;
-    expect((await moves[1 - moved].json()).error).toContain('plot');
-    expect((await moves[moved].json()).studio).toMatchObject({ name: 'Moved', slot: 3197 });
-    expect((await builders[0].get()).studios).toContainEqual(expect.objectContaining({
-      slug: stayed.slug, name: stayed.name, slot: stayed.slot,
-    }));
+    const owner = builders[winner];
+    expect((await owner.send('PATCH', path, { category: 'creative' })).status).toBe(409);
+    await checkBroadcast(false);
+    const renamed = await owner.send('PATCH', path, { name: 'Updated' });
+    expect((await renamed.json()).studio).toMatchObject({ name: 'Updated', slot: first.slot });
     await checkBroadcast(true);
 
-    const { actor, studio } = pair[moved];
-    const path = '/studios/' + studio.slug;
-    expect((await actor.send('PATCH', path, { slot: 3197 })).status).toBe(200);
+    const { week } = await owner.get();
+    const ballot = () => builders[other].send('POST', path + '/vote', { startsAt: week.startsAt });
+    const votes = await Promise.all([ballot(), ballot(), ballot()]);
+    for (const response of votes) {
+      expect(response.status).toBe(200);
+      expect((await response.json()).studio).toMatchObject({ voted: true, votes: 1, rank: 1 });
+    }
     await checkBroadcast(true);
-    const returned = await actor.send('PATCH', path, { slot: studio.slot });
-    expect((await returned.json()).studio).toMatchObject({ slug: studio.slug, name: 'Moved', slot: studio.slot });
-    await checkBroadcast(true);
-    expect((await actor.send('DELETE', path, {})).status).toBe(200);
+    expect((await owner.get()).studios).toContainEqual(expect.objectContaining({ slug: first.slug, voted: false, votes: 1 }));
+    await ballot();
+    await checkBroadcast(false);
+
+    expect((await owner.send('DELETE', path, {})).status).toBe(200);
     await checkBroadcast(true);
   } finally {
     for (const peer of peers) peer.socket.close();

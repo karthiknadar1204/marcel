@@ -3,7 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import * as world from '../controllers/world.controller';
 import { validateMutation } from '../middleware/project';
 import { requireSession } from '../middleware/session';
-import { limitRequests, worldError, worldRequest, type WorldEnv } from '../middleware/world';
+import { limitRequests, worldError, worldIdentity, worldRequest, type WorldEnv } from '../middleware/world';
 import { upgrade } from '../services/world-live';
 import { district, room } from '../validators/world';
 
@@ -24,11 +24,14 @@ worldRoutes.use('*', worldRequest, validateMutation, bodyLimit({
   maxSize: 128 * 1024,
   onError: c => c.json({ error: 'World data exceeds 128 KB.' }, 413),
 }));
-worldRoutes.get('/', world.getWorld);
+worldRoutes.get('/', worldIdentity, world.getWorld);
+worldRoutes.get('/weeks/:date/banner', world.winnerBanner);
 worldRoutes.get('/studios/:slug/banner', world.studioBanner);
+worldRoutes.get('/designs/:slug/banner', worldIdentity, world.designBanner);
 worldRoutes.post('/studios/:slug/event', limitRequests(240), world.recordEvent);
 worldRoutes.put('/me', signedIn, limitRequests(120), world.updatePlayer);
-worldRoutes.post('/studios', signedIn, limitRequests(12), world.addStudio);
-worldRoutes.patch('/studios/:slug', signedIn, limitRequests(60), world.editStudio);
-worldRoutes.delete('/studios/:slug', signedIn, limitRequests(30), world.removeStudio);
-worldRoutes.put('/studios/:slug/verify', signedIn, limitRequests(12), world.verifyStudio);
+worldRoutes.post('/studios', worldIdentity, limitRequests(12), world.addStudio);
+worldRoutes.patch('/studios/:slug', worldIdentity, limitRequests(60), world.editStudio);
+worldRoutes.delete('/studios/:slug', worldIdentity, limitRequests(30), world.removeStudio);
+worldRoutes.post('/studios/:slug/vote', worldIdentity, limitRequests(120), world.upvoteStudio);
+worldRoutes.post('/studios/:slug/resubmit', worldIdentity, limitRequests(12), world.resubmitStudio);

@@ -1,37 +1,35 @@
 import { createHash } from 'node:crypto';
-import { Resolver } from 'node:dns/promises';
-import { auth } from '../config/auth';
+import { directory, listings, siteUrl, type Identity, type StudioRow } from '../repositories/world-directory';
+import { openWeek } from '../repositories/world-week';
+import { previewDb } from '../config/db';
+import { categoryFor, weekDuration, weekStart } from './world-competition';
 import { ServiceError } from '../errors/service-error';
 import * as repo from '../repositories/world';
 import type { PlayerUpdate, StudioCreate, StudioDesign, StudioEvent } from '../validators/world';
-import { ownership, verifyOwnership } from './domain-dns';
 import { refreshStudios } from './world-live';
 
-type StudioRow = Awaited<ReturnType<typeof repo.listStudios>>[number];
+export type Member = { id: string; name: string; workspaceSlug?: string | null };
 
-function studioView(row: StudioRow, userId?: string) {
-  const { slug, slot, name, description, category, color, visits, clicks, projectId } = row;
-  const url = row.externalUrl ?? repo.siteUrl(row.custom, row.host);
+function studioView(row: StudioRow, identity: Identity) {
+  const { slug, slot, name, description, color, visits, clicks, projectId, votes, voted, rank, queuePosition } = row;
+  const url = row.externalUrl ?? siteUrl(row.custom, row.host);
   if (!url) return [];
-  const mine = row.ownerId === userId;
+  const mine = identity.ownerId !== null ? identity.ownerId === row.ownerId : identity.guestKey === row.guestKey;
   const hosted = projectId !== null;
-  const verified = hosted || row.verifiedAt !== null;
   return [{
-    slug, slot, name, description, category, color, visits, clicks, url, mine, hosted, verified,
-    projectId: mine ? projectId : null,
-    furniture: row.furniture,
-    ownership: mine && !verified ? ownership({ hostname: new URL(url).hostname, token: row.token }) : null,
-    banner: row.banner ? '/api/world/studios/' + slug + '/banner?v=' + row.updatedAt.getTime() : '',
+    slug, slot: slot ?? 0, name, description, category: categoryFor(row.category), color, visits, clicks, url, mine, hosted,
+    votes, voted, rank, status: slot === null ? 'queued' : 'active', queuePosition,
+    projectId: mine ? projectId : null, furniture: row.furniture, verified: hosted, ownership: null,
+    banner: row.banner ? (slot === null ? '/api/world/designs/' : '/api/world/studios/') + slug + '/banner?v=' + row.updatedAt.getTime() : '',
   }];
 }
 
-async function player(headers: Headers) {
-  const session = await auth.api.getSession({ headers });
-  if (!session) return null;
-  const { id, name, workspaceSlug } = session.user;
+async function player(member: Member | null) {
+  if (!member) return null;
+  const { id, name, workspaceSlug } = member;
   const [progress, available] = await Promise.all([repo.getPlayer(id), repo.ownedProjects(id)]);
   const projects = available.flatMap(({ id, name, custom, host }) => {
-    const url = repo.siteUrl(custom, host);
+    const url = siteUrl(custom, host);
     return url ? [{ id, name, url }] : [];
   });
   return {
@@ -50,41 +48,73 @@ export async function savePlayer(currentUserId: string, update: PlayerUpdate) {
   return repo.savePlayer(currentUserId, state, new Date(timestamp));
 }
 
-export async function world(headers: Headers) {
-  const [rows, me] = await Promise.all([repo.listStudios(), player(headers)]);
-  return { studios: rows.flatMap(row => studioView(row, me?.id)), me };
+async function readDirectory(identity: Identity, voter: string) {
+  const data = await directory(identity, voter);
+  if (data[0][0]?.startsAt.getTime() === weekStart(new Date()).getTime()) return data;
+  await openWeek();
+  refreshStudios();
+  return directory(identity, voter);
 }
 
-async function changed(ownerId: string, slug: string) {
-  refreshStudios();
-  const rows = await repo.listStudios(slug);
-  const [studio] = rows.flatMap(row => studioView(row, ownerId));
+export async function world(member: Member | null, identity: Identity, voter: string) {
+  const [data, me] = await Promise.all([readDirectory(identity, voter), player(member)]);
+  const [[{ startsAt }], rows, [{ queued }], saved, weeks] = data;
+  const all = rows.flatMap(row => studioView(row, identity));
+  const studios = all.filter(s => s.status === 'active');
+  const past = saved.map(({ design, projectId, banner, savedAt }) => ({
+    ...design, mine: true, slot: 0, hosted: !!projectId, verified: !!projectId, projectId,
+    status: 'past', voted: false, queuePosition: null, ownership: null,
+    banner: banner ? '/api/world/designs/' + design.slug + '/banner?v=' + savedAt.getTime() : '',
+  }));
+  const history = weeks.flatMap(({ startsAt, standings, banner }) => {
+    if (!standings?.length) return [];
+    const first = standings[0];
+    return [{
+      startsAt,
+      standings: banner
+        ? [{ ...first, banner: '/api/world/weeks/' + startsAt.toISOString().slice(0, 10) + '/banner' }, ...standings.slice(1)]
+        : standings,
+    }];
+  });
+  return {
+    studios, me, history, mine: [...all.filter(s => s.status === 'queued'), ...past],
+    week: { startsAt, endsAt: new Date(startsAt.getTime() + weekDuration), queued },
+  };
+}
+
+async function changed(identity: Identity, voter: string, slug: string, notify: boolean) {
+  if (notify) refreshStudios();
+  const rows = await listings(previewDb, identity, voter);
+  const [studio] = rows.filter(row => row.slug === slug).flatMap(row => studioView(row, identity));
   if (!studio) throw new ServiceError(404, 'Studio not found.');
   return { studio };
 }
 
-export async function addStudio(ownerId: string, input: StudioCreate) {
+export async function addStudio(identity: Identity, voter: string, input: StudioCreate) {
   const base = input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const prefix = (!base || base === 'pick' || base.startsWith('pick-') ? 'studio' : base);
   const slug = prefix + '-' + crypto.randomUUID().slice(0, 8);
-  await repo.insertStudio(ownerId, slug, input);
-  return changed(ownerId, slug);
+  await repo.insertStudio(identity, slug, input);
+  return changed(identity, voter, slug, true);
 }
 
-export async function editStudio(ownerId: string, slug: string, design: StudioDesign) {
-  await repo.editStudio(ownerId, slug, design);
-  return changed(ownerId, slug);
+export async function editStudio(identity: Identity, voter: string, slug: string, design: StudioDesign) {
+  await repo.editStudio(identity, slug, design);
+  return changed(identity, voter, slug, true);
 }
 
-export async function verifyStudio(ownerId: string, slug: string) {
-  const record = await repo.verificationRecord(ownerId, slug);
-  await verifyOwnership(record, new Resolver({ timeout: 2500, tries: 2 }));
-  await repo.markVerified(ownerId, slug, record.token);
-  return changed(ownerId, slug);
+export async function upvoteStudio(identity: Identity, voter: string, slug: string, startsAt: string) {
+  const added = await repo.vote(slug, voter, startsAt);
+  return changed(identity, voter, slug, added);
 }
 
-export async function deleteStudio(ownerId: string, slug: string) {
-  await repo.removeStudio(ownerId, slug);
+export async function resubmitStudio(identity: Identity, voter: string, slug: string) {
+  await repo.resubmitStudio(identity, slug);
+  return changed(identity, voter, slug, true);
+}
+
+export async function deleteStudio(identity: Identity, slug: string) {
+  await repo.removeStudio(identity, slug);
   refreshStudios();
 }
 

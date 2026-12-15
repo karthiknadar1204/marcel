@@ -1,38 +1,17 @@
-import { and, asc, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
-import { db, previewDb, type Transaction } from '../config/db';
-import { previewUrl } from '../config/preview';
+import { and, asc, eq, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { previewDb, type Transaction } from '../config/db';
 import { ServiceError } from '../errors/service-error';
-import { domains, productionRoutes, projects, worldEvents, worldPlayers, worldStudios } from '../models';
+import { domains, productionRoutes, projects, worldEvents, worldPlayers, worldStudios, worldDesigns, worldWeeks } from '../models';
 import type { PlayerState, StudioCreate, StudioDesign } from '../validators/world';
 import { activePrimary } from './production';
+import { categoryFor, place, weekStart } from '../services/world-competition';
+import { owns, siteUrl, type Identity } from './world-directory';
+import { changeWeek } from './world-week';
 
-const slotLock = sql`select pg_advisory_xact_lock(hashtext('marcel.world.slot'))`;
-const owned = (ownerId: string, slug: string) => and(eq(worldStudios.ownerId, ownerId), eq(worldStudios.slug, slug));
+const owned = (identity: Identity, slug: string) => and(owns(worldStudios, identity), eq(worldStudios.slug, slug));
+const saved = (identity: Identity, slug: string) => and(owns(worldDesigns, identity), eq(worldDesigns.slug, slug));
 const live = (userId: string) => and(eq(projects.userId, userId), isNotNull(productionRoutes.currentId));
 const missingStudio = () => new ServiceError(404, 'Studio not found.');
-
-export function siteUrl(custom: string | null, host: string | null) {
-  if (custom) return 'https://' + custom;
-  if (!host) return null;
-  const url = previewUrl(host);
-  return url.startsWith('https://') ? url : null;
-}
-
-export function listStudios(slug?: string) {
-  return previewDb.select({
-    slug: worldStudios.slug, slot: worldStudios.slot, name: worldStudios.name, description: worldStudios.description,
-    category: worldStudios.category, color: worldStudios.color, externalUrl: worldStudios.url, furniture: worldStudios.furniture,
-    host: productionRoutes.host, custom: domains.hostname, projectId: worldStudios.projectId, ownerId: worldStudios.ownerId,
-    banner: sql<boolean>`${worldStudios.banner} is not null`, updatedAt: worldStudios.updatedAt,
-    token: worldStudios.token, verifiedAt: worldStudios.verifiedAt, visits: worldStudios.visits, clicks: worldStudios.clicks,
-  }).from(worldStudios)
-    .leftJoin(productionRoutes, eq(worldStudios.projectId, productionRoutes.projectId))
-    .leftJoin(domains, activePrimary(productionRoutes.projectId))
-    .where(and(
-      or(isNull(worldStudios.projectId), isNotNull(productionRoutes.currentId)),
-      slug ? eq(worldStudios.slug, slug) : undefined,
-    )).orderBy(asc(worldStudios.slot));
-}
 
 export async function ownedProjects(userId: string) {
   return previewDb.select({
@@ -66,89 +45,122 @@ export function studioDomain(url: string) {
   return new URL(url).hostname.replace(/^www[.]/, '').replace(/[.]$/, '');
 }
 
-async function checkExternalDomain(url: string) {
+async function checkExternalDomain(tx: Transaction, url: string) {
   const host = studioDomain(url);
   const aliases = [host, 'www.' + host];
   const reserved = [...aliases, ...aliases.map(name => name.replace(/^[^.]+/, '*'))];
-  const [custom, production] = await previewDb.batch([
-    previewDb.select({ id: domains.id }).from(domains)
-      .where(and(isNotNull(domains.verifiedAt), inArray(domains.hostname, reserved))).limit(1),
-    previewDb.select({ id: productionRoutes.projectId }).from(productionRoutes)
-      .where(inArray(productionRoutes.host, aliases)).limit(1),
+  const [row] = await tx.select({
+    occupied: sql<boolean>`exists(select 1 from ${domains} where ${isNotNull(domains.verifiedAt)}
+      and ${inArray(domains.hostname, reserved)}) or exists(select 1 from ${productionRoutes}
+      where ${inArray(productionRoutes.host, aliases)})`,
+  }).from(sql`(values (1)) v`);
+  if (row.occupied) throw new ServiceError(409, 'This domain belongs to a Marcel project. Add it from the project list.');
+}
+
+async function checkHostedProject(tx: Transaction, ownerId: string | null, projectId: string) {
+  if (!ownerId) throw new ServiceError(403, 'Sign in to add a Marcel project.');
+  const [project] = await tx.select({ host: productionRoutes.host, custom: domains.hostname })
+    .from(projects).innerJoin(productionRoutes, eq(productionRoutes.projectId, projects.id))
+    .leftJoin(domains, activePrimary(productionRoutes.projectId))
+    .where(and(live(ownerId), eq(projects.id, projectId))).for('share', { of: projects });
+  const url = project && siteUrl(project.custom, project.host);
+  if (!url) throw new ServiceError(404, 'Select one of your live production projects.');
+  const host = sql`coalesce(split_part(${worldStudios.url}, '/', 3), ${domains.hostname}, ${productionRoutes.host})`;
+  const [duplicate] = await tx.select({ slug: worldStudios.slug }).from(worldStudios)
+    .leftJoin(productionRoutes, eq(worldStudios.projectId, productionRoutes.projectId))
+    .leftJoin(domains, activePrimary(productionRoutes.projectId))
+    .where(eq(sql`regexp_replace(lower(rtrim(${host}, '.')), '^www[.]', '')`, studioDomain(url)))
+    .limit(1);
+  if (duplicate) throw new ServiceError(409, 'This domain already has a studio.');
+}
+
+async function publish(tx: Transaction, identity: Identity, slug: string, input: StudioCreate) {
+  if ('url' in input) await checkExternalDomain(tx, input.url);
+  else await checkHostedProject(tx, identity.ownerId, input.projectId);
+  const occupied = await tx.select({ slot: worldStudios.slot }).from(worldStudios).where(isNotNull(worldStudios.slot));
+  const slot = place(new Set(occupied.map(s => s.slot!)), input.category);
+  await tx.insert(worldStudios).values({ ...input, ...identity, slug, slot, banner: input.banner || null });
+}
+
+export function insertStudio(identity: Identity, slug: string, input: StudioCreate) {
+  return changeWeek(tx => publish(tx, identity, slug, input));
+}
+
+export function resubmitStudio(identity: Identity, slug: string) {
+  return changeWeek(async tx => {
+    const [previous] = await tx.delete(worldDesigns).where(saved(identity, slug)).returning();
+    if (!previous) throw missingStudio();
+    const { name, description, category, color, url, furniture } = previous.design;
+    const source = previous.projectId ? { projectId: previous.projectId } : { url };
+    await publish(tx, identity, slug, {
+      ...source, name, description, category: categoryFor(category), color, furniture, banner: previous.banner ?? '',
+    });
+  });
+}
+
+export function editStudio(identity: Identity, slug: string, design: StudioDesign) {
+  const { banner, category, ...details } = design;
+  return changeWeek(async tx => {
+    const [row] = await tx.update(worldStudios).set({
+      ...details, ...(banner !== undefined && { banner: banner || null }), updatedAt: new Date(),
+    }).where(owned(identity, slug)).returning({ category: worldStudios.category });
+    if (!row) throw missingStudio();
+    if (category && row.category !== category) throw new ServiceError(409, 'Categories are fixed for this week.');
+  });
+}
+
+export function removeStudio(identity: Identity, slug: string) {
+  return changeWeek(async tx => {
+    const [row] = await tx.delete(worldStudios).where(owned(identity, slug)).returning({ slug: worldStudios.slug });
+    if (row) return;
+    const [past] = await tx.delete(worldDesigns).where(saved(identity, slug)).returning({ slug: worldDesigns.slug });
+    if (!past) throw missingStudio();
+  });
+}
+
+export async function vote(slug: string, voter: string, week: string) {
+  const [, [current], added] = await previewDb.batch([
+    previewDb.execute(sql`select pg_advisory_xact_lock_shared(hashtext('marcel.world.slot'))`),
+    previewDb.select({ startsAt: worldWeeks.startsAt }).from(worldWeeks)
+      .where(isNull(worldWeeks.standings)).limit(1),
+    previewDb.execute(sql`
+      with ballot as (
+        insert into world_votes (slug, voter)
+        select s.slug, ${voter} from world_studios s, world_weeks w
+        where s.slug = ${slug} and s.slot is not null and w.standings is null
+          and w.starts_at = ${week}::timestamptz
+          and w.starts_at = date_trunc('week', statement_timestamp(), 'UTC')
+        on conflict do nothing returning slug
+      )
+      update world_studios set votes = votes + 1, last_vote_at = clock_timestamp()
+      where slug in (select slug from ballot) returning slug`),
   ]);
-  if (custom.length || production.length) {
-    throw new ServiceError(409, 'This domain belongs to a Marcel project. Add it from the project list.');
+  if (!current || current.startsAt.toISOString() !== week || new Date(week).getTime() !== weekStart(new Date()).getTime()) {
+    throw new ServiceError(409, 'A new week has started. Refresh the world.');
   }
-}
-
-const firstFreeSlot = sql<number>`(
-  select case when not exists (select 1 from world_studios where slot = 0) then 0 else (
-    select occupied.slot + 1 from world_studios occupied
-    where not exists (select 1 from world_studios s where s.slot = occupied.slot + 1)
-    order by occupied.slot limit 1
-  ) end
-)`;
-
-export async function insertStudio(ownerId: string, slug: string, input: StudioCreate) {
-  const values = { ...input, ownerId, slug, slot: input.slot ?? firstFreeSlot, banner: input.banner || null };
-  if ('url' in input) {
-    await checkExternalDomain(input.url);
-    await previewDb.batch([previewDb.execute(slotLock), previewDb.insert(worldStudios).values(values)]);
-    return;
-  }
-  await db.transaction(async tx => {
-    const [project] = await tx.select({ host: productionRoutes.host, custom: domains.hostname })
-      .from(projects).innerJoin(productionRoutes, eq(productionRoutes.projectId, projects.id))
-      .leftJoin(domains, activePrimary(productionRoutes.projectId))
-      .where(and(live(ownerId), eq(projects.id, input.projectId))).for('share', { of: projects });
-    const url = project && siteUrl(project.custom, project.host);
-    if (!url) throw new ServiceError(404, 'Select one of your live production projects.');
-    await tx.execute(slotLock);
-    const host = sql`coalesce(split_part(${worldStudios.url}, '/', 3), ${domains.hostname}, ${productionRoutes.host})`;
-    const [duplicate] = await tx.select({ slug: worldStudios.slug }).from(worldStudios)
-      .leftJoin(productionRoutes, eq(productionRoutes.projectId, worldStudios.projectId))
-      .leftJoin(domains, activePrimary(productionRoutes.projectId))
-      .where(eq(sql`regexp_replace(lower(rtrim(${host}, '.')), '^www[.]', '')`, studioDomain(url)))
-      .limit(1);
-    if (duplicate) throw new ServiceError(409, 'This domain already has a studio.');
-    await tx.insert(worldStudios).values(values);
-  });
-}
-
-export async function editStudio(ownerId: string, slug: string, design: StudioDesign) {
-  const { banner, ...details } = design;
-  const update = (connection: Transaction | typeof previewDb) => connection.update(worldStudios).set({
-    ...details, ...(banner !== undefined && { banner: banner || null }), updatedAt: new Date(),
-  }).where(owned(ownerId, slug)).returning({ slug: worldStudios.slug });
-  const [row] = design.slot === undefined ? await update(previewDb) : await db.transaction(async tx => {
-    await tx.execute(slotLock);
-    return update(tx);
-  });
-  if (!row) throw missingStudio();
-}
-
-export async function removeStudio(ownerId: string, slug: string) {
-  const [row] = await previewDb.delete(worldStudios).where(owned(ownerId, slug)).returning({ slug: worldStudios.slug });
-  if (!row) throw missingStudio();
-}
-
-export async function verificationRecord(ownerId: string, slug: string) {
-  const [row] = await previewDb.select({ token: worldStudios.token, url: worldStudios.url })
-    .from(worldStudios).where(owned(ownerId, slug));
-  if (!row) throw missingStudio();
-  if (!row.url) throw new ServiceError(409, 'Marcel productions are already verified.');
-  return { token: row.token, hostname: new URL(row.url).hostname };
-}
-
-export async function markVerified(ownerId: string, slug: string, token: string) {
-  const [row] = await previewDb.update(worldStudios).set({ verifiedAt: new Date() })
-    .where(and(owned(ownerId, slug), eq(worldStudios.token, token))).returning({ slug: worldStudios.slug });
-  if (!row) throw missingStudio();
+  return added.rows.length > 0;
 }
 
 export async function getBanner(slug: string) {
   const [row] = await previewDb.select({ banner: worldStudios.banner }).from(worldStudios)
-    .where(eq(worldStudios.slug, slug));
+    .where(and(eq(worldStudios.slug, slug), isNotNull(worldStudios.slot)));
+  if (!row?.banner) throw missingStudio();
+  return row.banner;
+}
+
+export async function getDesignBanner(identity: Identity, slug: string) {
+  const [[queued], [past]] = await previewDb.batch([
+    previewDb.select({ banner: worldStudios.banner }).from(worldStudios).where(owned(identity, slug)),
+    previewDb.select({ banner: worldDesigns.banner }).from(worldDesigns).where(saved(identity, slug)),
+  ]);
+  const banner = queued?.banner ?? past?.banner;
+  if (!banner) throw missingStudio();
+  return banner;
+}
+
+export async function getWinnerBanner(startsAt: Date) {
+  const [row] = await previewDb.select({ banner: worldWeeks.banner }).from(worldWeeks)
+    .where(eq(worldWeeks.startsAt, startsAt));
   if (!row?.banner) throw missingStudio();
   return row.banner;
 }
