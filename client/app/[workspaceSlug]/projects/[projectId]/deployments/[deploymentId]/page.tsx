@@ -1,4 +1,4 @@
-import { IconArrowLeft, IconBrandGithub, IconGitBranch } from "@tabler/icons-react";
+import { IconArrowLeft, IconBrandGithub, IconCircleCheck, IconGitBranch } from "@tabler/icons-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -7,6 +7,7 @@ import { getDeployment, requireWorkspaceUser } from "@/lib/session";
 import { Workspace } from "../../../../workspace";
 import { DeploymentSkeleton } from "../../../../workspace-skeletons";
 import { DeploymentStatus, DeploymentTime } from "../../../../deployment-summary";
+import { SourceProgress } from "./source-progress";
 
 export const metadata: Metadata = { title: "Deployment | Marcel" };
 
@@ -37,6 +38,12 @@ async function DeploymentDetails({ path, projectId, deploymentId }: { path: stri
     <dl className="workspace-panel project-facts">
       <div><dt>Environment</dt><dd>{targetLabels[environment]}</dd></div>
       <div><dt>Created</dt><dd><DeploymentTime createdAt={deployment.createdAt} /></dd></div>
+      {(status === "queued" || status === "preparing") && <div><dt>Source files</dt><dd aria-live="polite">
+        {deployment.sourcePrepared
+          ? <><IconCircleCheck aria-hidden="true" />Verified and ready for build</>
+          : <SourceProgress queued={status === "queued"} />}
+      </dd></div>}
+      {deployment.failureReason && <div><dt>Failure reason</dt><dd role="alert">{deployment.failureReason}</dd></div>}
       <div><dt>Git repository</dt><dd><IconBrandGithub aria-hidden="true" />{repository}</dd></div>
       <div><dt>Branch</dt><dd><IconGitBranch aria-hidden="true" />{branch}</dd></div>
       <div><dt>Commit</dt><dd className="deployment-commit">

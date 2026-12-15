@@ -40,6 +40,8 @@ export type Deployment = DeploymentSummary & Pick<SourceDetails, "framework" | "
   projectName: string;
   repository: string;
   root: string;
+  sourcePrepared: boolean;
+  failureReason: string | null;
 };
 export type Project = ProjectSummary & ProjectSource & {
   branch: string;
