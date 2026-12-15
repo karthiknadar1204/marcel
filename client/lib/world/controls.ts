@@ -1,0 +1,81 @@
+import { clamp, idle, wrap } from "./motion";
+import type { Motion } from "./motion";
+
+export class Controls {
+  private keys = new Set<string>();
+  private pointer: {id:number; x:number; y:number; distance:number} | null = null;
+  private released = 0;
+  private jump = false;
+  axis = { x: 0, y: 0 };
+  pitch = 0.37;
+  zoom = 1;
+  boost = false;
+  paused = false;
+
+  constructor(canvas: HTMLCanvasElement, motion: Motion, select: (x: number, y: number) => void, signal: AbortSignal) {
+    window.addEventListener("keydown", e => {
+      if (this.paused || e.metaKey || e.ctrlKey || e.altKey || (e.target instanceof HTMLElement && e.target.closest("input,select,textarea,[contenteditable]"))) return;
+      if (!/^(Key[WASDB]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right))$/.test(e.code)) return;
+      if (e.code === "Space" && e.target instanceof HTMLButtonElement) return;
+      e.preventDefault();
+      this.keys.add(e.code);
+      if (e.code === "Space" && !e.repeat) this.jump = true;
+    }, { signal });
+    window.addEventListener("keyup", e => this.keys.delete(e.code), { signal });
+    window.addEventListener("blur", () => this.clear(), { signal });
+    canvas.addEventListener("pointerdown", e => {
+      if (this.paused || this.pointer) return;
+      canvas.focus({preventScroll:true});
+      canvas.setPointerCapture(e.pointerId);
+      this.pointer = {id:e.pointerId,x:e.clientX,y:e.clientY,distance:0};
+    }, { signal });
+    canvas.addEventListener("pointermove", e => {
+      const p = this.pointer;
+      if (!p || p.id !== e.pointerId) return;
+      const dx = e.clientX - p.x;
+      const dy = e.clientY - p.y;
+      p.distance += Math.hypot(dx,dy);
+      motion.heading = wrap(motion.heading - dx * 0.005);
+      this.pitch = clamp(this.pitch + dy * 0.004, -0.17, 1.22);
+      p.x = e.clientX;
+      p.y = e.clientY;
+    }, { signal });
+    canvas.addEventListener("pointerup", e => {
+      if (this.pointer?.id !== e.pointerId) return;
+      if (this.pointer.distance < 6) select(e.clientX,e.clientY);
+      this.pointer = null;
+      this.released = performance.now();
+    }, { signal });
+    canvas.addEventListener("lostpointercapture", e => {
+      if (this.pointer?.id === e.pointerId) this.pointer = null;
+    }, { signal });
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      this.zoom = clamp(this.zoom * Math.exp(e.deltaY * 0.001), 0.52, 3.8);
+    }, { passive:false, signal });
+  }
+
+  clear() {
+    this.keys.clear();
+    this.axis = {x:0,y:0};
+    this.jump = this.boost = false;
+    this.pointer = null;
+  }
+
+  get orbiting() { return !!this.pointer || performance.now() - this.released < 850; }
+  hop() { this.jump = true; }
+
+  input() {
+    if (this.paused) return idle;
+    const key = (a: string, b: string) => Number(this.keys.has(a) || this.keys.has(b));
+    const jump = this.jump;
+    this.jump = false;
+    return {
+      forward: clamp(this.axis.y + key("KeyW","ArrowUp") - key("KeyS","ArrowDown"), -1, 1),
+      right: clamp(this.axis.x + key("KeyD","ArrowRight") - key("KeyA","ArrowLeft"), -1, 1),
+      boost: this.boost || !!key("ShiftLeft","ShiftRight"),
+      brake: this.keys.has("Space") || this.keys.has("KeyB"),
+      jump,
+    };
+  }
+}
