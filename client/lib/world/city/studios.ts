@@ -2,8 +2,7 @@ import { Group, type Vector3 } from "three"
 import { defaultFurniture } from "../interior/furniture"
 import { objects } from "../interior/objects"
 import type { Studio } from "../types"
-import { lots, landmarks, neighbourhoods, type Lot } from "../layout"
-import { plotsPerArea } from "../weekly"
+import { lots, landmarks, neighbourhoods, plotsPerNeighbourhood, type Lot } from "../layout"
 import { Ground } from "./ground"
 import { Batch, Shapes } from "./shapes"
 import { accents } from "./signs"
@@ -264,7 +263,7 @@ function shopfronts(parent: Group, row: Lot[]) {
 export function buildStreets(parent: Group, shapes: Shapes, ground: Ground) {
   const permanent = new Batch()
   const rows = neighbourhoods.flatMap((area, i) => {
-    const plots = lots.slice(i * plotsPerArea, (i + 1) * plotsPerArea)
+    const plots = lots.slice(i * plotsPerNeighbourhood, (i + 1) * plotsPerNeighbourhood)
     if (area.id === "creative") {
       for (const lot of plots) ground.cast(lot.x, lot.z, 9.9, 10, 4.8)
     }

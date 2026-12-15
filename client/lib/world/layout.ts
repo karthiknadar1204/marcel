@@ -1,15 +1,15 @@
-import { plotsPerArea, type Category } from "./weekly";
 import type { Obstacle, Point, Pose, Studio } from "./types";
 
 export type Lot = Point & { slot: number; dir: 1 | -1 };
 
+export const plotsPerNeighbourhood = 20;
 export const neighbourhoods = [
   { id: "saas", name: "Downtown", color: "#286791", x: -336, z: -31, yaw: -Math.PI / 2 },
   { id: "ai", name: "Neon District", color: "#7844bc", x: -336, z: -112, yaw: -Math.PI / 2 },
   { id: "creative", name: "Creative Quarter", color: "#bc4e46", x: 21, z: 0, yaw: Math.PI },
   { id: "games", name: "Arcade District", color: "#cc5323", x: -336, z: 96, yaw: -Math.PI / 2 },
   { id: "opensource", name: "Harbour", color: "#007369", x: -25, z: 384, yaw: -Math.PI / 2 },
-] as const satisfies readonly (Point & { id: Category; name: string; color: string; yaw: number })[];
+] as const;
 
 export type Neighbourhood = (typeof neighbourhoods)[number];
 
@@ -36,7 +36,7 @@ export const lots: Lot[] = neighbourhoods.flatMap((area, i) => {
       : ([1, -1] as const).flatMap((dir) =>
           avenueOffsets.map((dx) => ({ x: area.x + dx, z: area.z - 15 * dir, dir })),
         );
-  return plots.map((plot, index) => ({ ...plot, slot: i * plotsPerArea + index }));
+  return plots.map((plot, index) => ({ ...plot, slot: i * plotsPerNeighbourhood + index }));
 });
 
 export const landmarks: (Lot & { name: string })[] = [
