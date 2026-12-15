@@ -160,6 +160,7 @@ const CUSTOMERS_PER_BUCKET = 5;
 export async function overview(ctx: Ctx, opts: { compare?: boolean } = {}) {
   const { db, range, site } = ctx;
   const prevFrom = range.from - (range.to - range.from);
+  const previousRange = { from: prevFrom, to: range.from };
   const cur = sessionsWhere(ctx);
   const prev = sessionsWhere(ctx, prevFrom, range.from);
   const curPay = paymentsFrom(ctx);
@@ -173,10 +174,13 @@ export async function overview(ctx: Ctx, opts: { compare?: boolean } = {}) {
         db
           .prepare(`SELECT ${sb} AS b, COUNT(DISTINCT s.visitor_id) AS visitors FROM analytics_sessions s WHERE ${prev.sql} GROUP BY b`)
           .bind(...prev.params),
+        db
+          .prepare(`SELECT ${pb} AS b, SUM(p.amount) AS revenue FROM ${prevPay.sql} GROUP BY b`)
+          .bind(...prevPay.params),
       ]
     : [];
 
-  const [k1, k0, r1, r0, online, ts, tr, cs, ns, ps] = await db.batch([
+  const [k1, k0, r1, r0, online, ts, tr, cs, ns, ps, pr] = await db.batch([
     db.prepare(KPI_SQL(cur.sql)).bind(...cur.params),
     db.prepare(KPI_SQL(prev.sql)).bind(...prev.params),
     db.prepare(REVENUE_SQL(curPay.sql)).bind(...curPay.params),
@@ -229,8 +233,9 @@ export async function overview(ctx: Ctx, opts: { compare?: boolean } = {}) {
     list.push({ id: r.id, ts: r.ts, text: r.text, icon: r.icon, url: r.url });
     notesBy.set(r.b, list);
   }
-  const prevLabels = ps ? bucketLabels({ ...range, from: prevFrom, to: range.from }, ctx.offset) : [];
-  const prevBy = new Map(((ps?.results ?? []) as any[]).map((r) => [r.b, r.visitors as number]));
+  const prevLabels = ps ? bucketLabels({ ...range, ...previousRange }, ctx.offset) : [];
+  const prevVisitors = new Map((ps?.results ?? []).map(row => [String(row.b), Number(row.visitors)]));
+  const prevRevenue = new Map((pr?.results ?? []).map(row => [String(row.b), Number(row.revenue)]));
 
   const visitorsBy = new Map((ts.results as any[]).map((r) => [r.b, r]));
   const revenueBy = new Map((tr.results as any[]).map((r) => [r.b, r]));
@@ -244,11 +249,16 @@ export async function overview(ctx: Ctx, opts: { compare?: boolean } = {}) {
     customers: customersBy.get(b)?.list ?? [],
     customerCount: customersBy.get(b)?.count ?? 0,
     notes: notesBy.get(b) ?? [],
-    ...(ps ? { prevBucket: prevLabels[i] ?? null, prevVisitors: prevLabels[i] ? (prevBy.get(prevLabels[i]) ?? 0) : null } : {}),
+    ...(ps && {
+      prevBucket: prevLabels[i] ?? null,
+      prevVisitors: prevLabels[i] ? (prevVisitors.get(prevLabels[i]) ?? 0) : null,
+      prevRevenue: prevLabels[i] ? (prevRevenue.get(prevLabels[i]) ?? 0) : null,
+    }),
   }));
 
   return {
     range,
+    ...(ps && { previousRange }),
     currency: site.currency,
     decimals: currencyDecimals(site.currency),
     current: kpis(k1.results[0] as unknown as KpiRow, r1.results[0] as unknown as RevRow),

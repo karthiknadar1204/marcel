@@ -79,6 +79,7 @@ export interface Overview {
   range: { from: number; to: number; granularity: 'hour' | 'day' | 'week' | 'month' };
   currency: string;
   decimals: number;
+  previousRange?: { from: number; to: number };
   current: Kpis;
   previous: Kpis;
   online: number;
@@ -112,6 +113,7 @@ export interface SeriesPoint {
 
   prevBucket?: string | null;
   prevVisitors?: number | null;
+  prevRevenue?: number | null;
 }
 
 export interface BreakdownRow {

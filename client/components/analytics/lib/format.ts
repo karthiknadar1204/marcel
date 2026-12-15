@@ -62,6 +62,14 @@ export function fmtDateTime(ts: number, tz: string): string {
   }).format(ts);
 }
 
+export function comparisonDates(from: number, to: number, timeZone: string, hourly: boolean): string {
+  const format = new Intl.DateTimeFormat('en-US', {
+    timeZone, month: 'short', day: 'numeric', year: 'numeric',
+    ...(hourly && { hour: 'numeric', minute: '2-digit' }),
+  });
+  return format.formatRange(from, hourly ? to : to - 1);
+}
+
 export function dayInTz(ts: number, tz: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ts);
 }

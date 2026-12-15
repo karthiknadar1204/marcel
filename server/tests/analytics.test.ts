@@ -132,7 +132,8 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
       await analyticsDb.prepare('DELETE FROM analytics_oauth_clients WHERE id = ?').bind(client_id).run();
     }
 
-    const ts = Date.now()-60_000;
+    const hour = 3_600_000;
+    const ts = Date.now() - 36 * hour;
     const batch = {
       earliestTs:ts,visitors:[{id:'v_df_test',first_seen:ts}],
       sessions:[{id:'s_df_test',visitor_id:'v_df_test',started_at:ts,last_seen_at:ts,duration:0,pageviews:1,goals:0,
@@ -142,7 +143,14 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
     };
     const imported = path+'/import/datafast';
     for (let i=0;i<2;i++) await request(imported,'POST',batch);
-    expect((await get('overview')).current).toMatchObject({visitors:2,pageviews:3,revenue:3900});
+    const overview = await get('overview');
+    expect(overview.current).toMatchObject({visitors:2,pageviews:3,revenue:3900});
+    expect(overview.series[0]).not.toHaveProperty('prevVisitors');
+    const comparison = await get('overview?period=24h&compare=1');
+    expect(comparison.previousRange).toEqual({from:comparison.range.from - 24 * hour, to:comparison.range.from});
+    expect(comparison.previous).toMatchObject({visitors:1,pageviews:1,revenue:200});
+    expect(comparison.series).toContainEqual(expect.objectContaining({prevVisitors:1,prevRevenue:200}));
+    expect(comparison.current).toMatchObject({visitors:1,pageviews:2,revenue:3700});
     expect((await get('breakdown?dim=page')).find((r:{label:string})=>r.label==='/imported').pageviews).toBe(1);
     await request(imported,'DELETE');
     expect((await get('overview')).current).toMatchObject({visitors:1,pageviews:2,revenue:3700});
@@ -151,6 +159,10 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
       expect((await get('bots?' + filter + '=%5B%5D')).total.requests).toBe(0);
     }
     expect((await get('breakdown?dim=page&filters='+encodeURIComponent(JSON.stringify({goal:'signup'})))).length).toBe(2);
+    const empty = await get('overview?period=24h&compare=1');
+    expect(empty.previous.visitors).toBe(0);
+    expect(empty.series.every((point:{prevVisitors:number;prevRevenue:number}) =>
+      point.prevVisitors === 0 && point.prevRevenue === 0)).toBeTrue();
     expect((await get('overview?period=24h')).series.some((point:{visitors:number})=>point.visitors===1)).toBeTrue();
     const {share_token} = await request(path+'/share','POST',{enabled:true});
     const link = '/api/share/'+share_token;

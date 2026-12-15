@@ -1,3 +1,4 @@
+import { IconCheck } from '@tabler/icons-react';
 import { usePref } from '../lib/prefs';
 import { ChartSkeleton, KpiSkeleton } from './Skeleton';
 import { useEffect, useMemo, useState } from 'react';
@@ -7,7 +8,7 @@ import type { ChartNote, Kpis, Overview, SeriesPoint } from '../lib/api';
 import { NoteIcon, NotesModal } from './ChartNotes';
 import { Avatar } from './Icons';
 import { useDash } from '../lib/context';
-import { bucketLabel, fmtDuration, fmtNumber, fmtPct } from '../lib/format';
+import { bucketLabel, comparisonDates, fmtDuration, fmtNumber, fmtPct } from '../lib/format';
 import { useChartAnim, useCountUp } from '../lib/motion';
 
 type Metric = 'visitors' | 'revenue';
@@ -34,6 +35,7 @@ function Change({ cur, prev, invert = false }: { cur: number; prev: number; inve
   if (!prev) return <span className="text-xs text-stone-400">—</span>;
   const pct = (cur - prev) / prev;
   if (!Number.isFinite(pct)) return null;
+  if (pct === 0) return <span className="text-zinc-500">0%</span>;
   const up = pct >= 0;
   const good = invert ? !up : up;
   return (
@@ -64,7 +66,7 @@ export function OverviewCard({
 
   onChanged: () => void;
 }) {
-  const { money, openVisitor, shared } = useDash();
+  const { money, openVisitor, shared, site, decimals } = useDash();
   const anim = useChartAnim();
   const [noteFor, setNoteFor] = useState<{ bucket: string | null } | null>(null);
   const points = data?.series.length ?? 0;
@@ -88,6 +90,11 @@ export function OverviewCard({
     : [];
 
   const g = data?.range.granularity ?? 'day';
+  const comparison = compare && !loading ? data?.previousRange : undefined;
+  const noActivity = p && !p.sessions && !p.payments && !p.revenue;
+  const hasPriorRevenue = comparison && data?.series.some(point => point.prevRevenue);
+  const allHidden = hidden.visitors && hidden.revenue;
+  const showRevenueAxis = !hidden.revenue && (hasPriorRevenue || data?.series.some(point => point.revenue));
 
   return (
     <div className="card overflow-hidden shadow-none">
@@ -113,8 +120,9 @@ export function OverviewCard({
             <div className={`mt-1.5 text-2xl font-semibold sm:mt-2 sm:text-[1.75rem] leading-none tracking-tight tabular-nums transition-colors duration-200 ${k.metric && hidden[k.metric] ? 'text-zinc-400' : 'text-zinc-900'}`}>
               <CountUp value={c![k.key]} fmt={k.fmt} />
             </div>
-            <div className="mt-2">
-              <Change cur={c![k.key]} prev={p![k.key]} invert={k.invert} />
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-zinc-500">
+              {comparison && p && <span>Prev. {k.metric || p.sessions ? k.fmt(p[k.key]) : '—'}</span>}
+              {(!comparison || !!p?.[k.key]) && <Change cur={c![k.key]} prev={p![k.key]} invert={k.invert} />}
             </div>
           </button>
         ))}
@@ -124,34 +132,47 @@ export function OverviewCard({
               Online <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
             </div>
             <div className="mt-1.5 text-2xl font-semibold leading-none sm:mt-2 sm:text-[1.75rem] tracking-tight tabular-nums text-zinc-900">{data.online}</div>
-            <div className="mt-2 text-xs font-medium text-indigo-600">View map →</div>
+            <div className="mt-2 text-xs font-medium text-visitors">View map →</div>
           </button>
         )}
         {!data && Array.from({ length: 7 }, (_, i) => <KpiSkeleton key={i} className={i === 6 ? 'col-span-2 lg:col-span-1' : ''} />)}
       </div>
 
-      <div className="flex items-center justify-end gap-2 px-5 pt-5">
+      <div className="flex flex-wrap items-center justify-end gap-2 px-4 pt-4 sm:px-5 sm:pt-5">
+        <div role="status" className="order-last mr-auto flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 empty:hidden sm:order-first sm:w-auto">
+          {compare && loading && 'Loading comparison…'}
+          {comparison && (
+            <>
+              <span className="inline-flex items-center gap-2">
+                <span aria-hidden className="w-4 border-t-2 border-dashed border-current" />
+                {comparisonDates(comparison.from, comparison.to, site.timezone, g === 'hour')}
+              </span>
+              {noActivity && <span className="text-zinc-600 sm:border-l sm:border-zinc-200 sm:pl-3">No activity in the previous period</span>}
+            </>
+          )}
+        </div>
         {!shared && (
           <button className="btn" onClick={() => setNoteFor({ bucket: null })} disabled={!data} title="Pin a note to a date on the chart">
             + Note
           </button>
         )}
         <button
-          className={`btn ${compare ? 'border-zinc-400 text-zinc-900' : ''}`}
+          className="btn aria-pressed:border-zinc-400 aria-pressed:bg-zinc-200 aria-pressed:text-ink"
           onClick={() => setCompare(!compare)}
           aria-pressed={compare}
-          title="Show the previous period as a dashed line"
+          title={compare ? 'Hide previous period' : 'Compare with the previous period'}
         >
-          <svg width="16" height="2" aria-hidden>
-            <line x1="0" y1="1" x2="16" y2="1" stroke="currentColor" strokeWidth="2" strokeDasharray="3 2" />
-          </svg>
+          {compare ? <IconCheck size={16} aria-hidden /> : <span aria-hidden className="w-4 border-t-2 border-dashed border-current" />}
           Previous period
         </button>
       </div>
 
       <div className={`h-[23.75rem] px-2 pb-4 pt-2 transition-opacity duration-300 sm:px-5 ${loading && data ? 'opacity-50' : ''}`}>
         {!data && <ChartSkeleton />}
-        {data && (
+        {data && allHidden && (
+          <div className="grid h-full place-items-center text-sm text-zinc-500">Select Visitors or Revenue to show the chart.</div>
+        )}
+        {data && !allHidden && (
           <ResponsiveContainer width="100%" height="100%" initialDimension={{width: 700, height: 320}}>
             <ComposedChart data={data.series} margin={{ top: hasNotes ? 36 : 14, right: 5, left: 0, bottom: 0 }}>
               <defs>
@@ -179,6 +200,7 @@ export function OverviewCard({
                 tickLine={false}
                 width={40}
                 allowDecimals={false}
+                hide={hidden.visitors}
                 tickFormatter={(v) => fmtNumber(v)}
               />
               <YAxis
@@ -188,8 +210,8 @@ export function OverviewCard({
                 axisLine={false}
                 tickLine={false}
                 width={50}
-                tickFormatter={(v) => money(v, true)}
-                hide={hidden.revenue}
+                tickFormatter={(v) => money(v, Math.abs(v) >= 10 ** decimals)}
+                hide={!showRevenueAxis}
                 domain={[0, (max: number) => niceStep((max * 1.6) / 4) * 4]}
                 tickCount={5}
               />
@@ -204,16 +226,16 @@ export function OverviewCard({
                     <div className="card min-w-[200px] max-w-[280px] rounded-xl border-zinc-200 bg-surface/95 px-3.5 py-2.5 text-xs shadow-lg backdrop-blur">
                       <div className="mb-2 font-semibold text-zinc-900">{bucketLabel(d.bucket, g, true)}</div>
                       <Row color="bg-indigo-500" label="Visitors" value={fmtNumber(d.visitors)} />
-                      {compare && d.prevVisitors != null && (
-                        <Row
-                          color="bg-zinc-400"
-                          label={d.prevBucket ? `Visitors (${bucketLabel(d.prevBucket, g, true)})` : 'Previous'}
-                          value={fmtNumber(d.prevVisitors)}
-                        />
-                      )}
                       <Row color="bg-zinc-300" label="Pageviews" value={fmtNumber(d.pageviews)} />
                       <Row color="bg-emerald-500" label="Revenue" value={money(d.revenue)} />
                       {d.payments > 0 && <Row color="bg-emerald-200" label="Payments" value={String(d.payments)} />}
+                      {comparison && d.prevBucket && (
+                        <div className="mt-2 border-t border-zinc-200 pt-2">
+                          <div className="mb-1 font-medium text-zinc-600">vs. {bucketLabel(d.prevBucket, g, true)}</div>
+                          {d.prevVisitors != null && <Row color="bg-zinc-400" label="Visitors" value={fmtNumber(d.prevVisitors)} />}
+                          {d.prevRevenue != null && <Row color="bg-emerald-400" label="Revenue" value={money(d.prevRevenue)} />}
+                        </div>
+                      )}
                       {d.customers.length > 0 && (
                         <div className="mt-2 space-y-1 border-t border-zinc-100 pt-2">
                           {d.customers.map((cu) => (
@@ -245,19 +267,6 @@ export function OverviewCard({
               {!hidden.revenue && (
                 <Bar yAxisId="r" dataKey="revenue" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={32} {...anim.bar} />
               )}
-              {compare && (
-                <Line
-                  yAxisId="v"
-                  type="monotone"
-                  dataKey="prevVisitors"
-                  stroke="var(--color-zinc-400)"
-                  strokeWidth={1.5}
-                  strokeDasharray="4 4"
-                  dot={false}
-                  activeDot={false}
-                  {...anim.line}
-                />
-              )}
               {!hidden.visitors && (
                 <Area
                   yAxisId="v"
@@ -270,6 +279,14 @@ export function OverviewCard({
                   activeDot={{ r: 4, fill: '#6366f1', stroke: 'rgb(var(--surface))', strokeWidth: 2 }}
                   {...anim.line}
                 />
+              )}
+              {comparison && !hidden.visitors && (
+                <Line yAxisId="v" type="monotone" dataKey="prevVisitors" stroke="var(--color-zinc-500)"
+                  strokeWidth={2} strokeDasharray="5 4" dot={points === 1} activeDot={false} isAnimationActive={false} />
+              )}
+              {comparison && !hidden.revenue && (hidden.visitors || hasPriorRevenue) && (
+                <Line yAxisId="r" type="monotone" dataKey="prevRevenue" stroke="var(--color-emerald-400)"
+                  strokeWidth={2} strokeDasharray="5 4" dot={points === 1} activeDot={false} isAnimationActive={false} />
               )}
               {hidden.visitors && !hidden.revenue && (
                 <Line yAxisId="r" dataKey="revenue" stroke="none" dot={customerDot} activeDot={false} {...anim.bar} legendType="none" />
