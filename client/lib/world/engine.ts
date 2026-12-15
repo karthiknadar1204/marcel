@@ -1,0 +1,182 @@
+import { createCrowd } from "./crowd";
+import * as T from "three";
+import { createActor } from "./actors";
+import { startingLine, souvenirs, TimeTrial } from "./activities";
+import { atmosphere } from "./atmosphere";
+import { ChaseCamera } from "./camera";
+import { createCity } from "./city";
+import { markers } from "./collectibles";
+import { Controls } from "./controls";
+import { buildings, distance, inDistrict, lots, spawn } from "./layout";
+import { Motion } from "./motion";
+import { createPlayers } from "./players";
+import type { Progress } from "./progress";
+import type { Pose, Studio } from "./types";
+
+export type Hud = {
+  pose: Pose;
+  heading: number;
+  fps: number;
+  first: boolean;
+  race: { elapsed:number; index:number } | null;
+};
+export const initialHud: Hud = { pose:spawn,heading:spawn.yaw, fps:0,first:false,race:null };
+type Events = {
+  move: (pose: Pose, now: number) => void;
+  hud: (state: Hud) => void;
+  pick: (slot: number) => void;
+  collect: (id: number) => void;
+  finish: (time: number) => void;
+  lost: () => void;
+};
+export type Game = ReturnType<typeof createGame>;
+
+export function createGame(canvas:HTMLCanvasElement, initial:Progress, studios:Studio[], events:Events) {
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
+  const scene=new T.Scene();
+  const sky=atmosphere(scene);
+  const camera=new ChaseCamera();
+  const city=createCity(scene,inDistrict(studios,initial.pose.district));
+  const crowd=createCrowd(scene);
+  const actor=createActor(initial.profile);
+  const players=createPlayers();
+  const items=markers(scene);
+  const motion = new Motion(initial.pose,city.obstacles);
+  const abort = new AbortController();
+  const ray = new T.Raycaster();
+  const boxes=buildings.map(({x,z,w,d})=>new T.Box3(
+    new T.Vector3(x-w/2,0,z-d/2), new T.Vector3(x+w/2,5.8,z+d/2),
+  ));
+  function pick(x:number,y:number) {
+    const rect = canvas.getBoundingClientRect();
+    ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera.lens);
+    const point=new T.Vector3();
+    let min=55, id=-1;
+    for (const [i,box] of boxes.entries()) {
+      if(!ray.ray.intersectBox(box,point)) continue;
+      const dist=point.distanceTo(camera.lens.position);
+      if(dist<min) {id=i; min=dist;}
+    }
+    if (id>=0) events.pick(id);
+  }
+  const controls=new Controls(canvas,motion,pick,abort.signal);
+  scene.add(actor.root,players.root);
+  sky.setNight(initial.night);
+  let collected=initial.collected;
+  let race: TimeTrial|null=null;
+  let pixelRatio=Math.min(window.devicePixelRatio,1.6);
+  let frames=0, fps=0, lastMeasure=0;
+  const resize=()=>{
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(!w || !h) return;
+    renderer.setPixelRatio(Math.min(pixelRatio,Math.sqrt(3200000/(w*h))));
+    renderer.setSize(w,h,false);
+    camera.lens.aspect=w/h;
+    camera.lens.updateProjectionMatrix();
+  };
+  const observer=new ResizeObserver(resize);
+  observer.observe(canvas);
+  resize();
+  canvas.addEventListener("webglcontextlost",events.lost,{signal:abort.signal});
+
+  let frame=0, elapsed=0, last=0, hudTime=0, accumulator=0;
+  const step=1/120;
+  function update(now:number) {
+    const dt=last ? Math.min(0.1,(now-last)/1000) : 1/60;
+    last=now;
+    elapsed+=dt;
+    accumulator+=dt;
+    while(accumulator>=step) {
+      motion.step(controls.input(),step,controls.orbiting,camera.first);
+      accumulator-=step;
+    }
+    const p=motion.pose;
+    if (race && !controls.paused) {
+      race.tick(p,dt);
+      if (race.finished) { events.finish(race.elapsed); race=null; }
+    }
+    for (let i=0; i<souvenirs.length; i++) {
+      if (collected.includes(i) || distance(p,souvenirs[i])>1.7) continue;
+      collected=[...collected,i];
+      events.collect(i);
+    }
+    camera.follow(motion,controls,dt);
+    actor.update(p,elapsed,dt);
+    players.update(elapsed,dt,p);
+    sky.update(camera.lens.position,elapsed);
+    crowd.update(elapsed,dt,actor.root.position);
+    city.update(elapsed,dt,actor.root.position);
+    items.update(elapsed,collected,race?.index ?? -1);
+    renderer.render(scene,camera.lens);
+    events.move(p,now);
+    if(!lastMeasure) lastMeasure=now;
+    frames++;
+    if(now-lastMeasure>1500) {
+      fps=Math.round(frames*1000/(now-lastMeasure));
+      frames=0;
+      lastMeasure=now;
+      const ratio=fps<43 ? Math.max(0.7,pixelRatio-0.18) : fps>56 ? Math.min(window.devicePixelRatio,1.6,pixelRatio+0.06) : pixelRatio;
+      if(ratio!==pixelRatio) {pixelRatio=ratio;resize();}
+    }
+    if(now-hudTime>=90) {
+      hudTime=now;
+      events.hud({pose:{...p},heading:motion.heading,fps,first:camera.first,race:race && {elapsed:race.elapsed,index:race.index}});
+    }
+    frame=requestAnimationFrame(update);
+  }
+  function visibility() {
+    cancelAnimationFrame(frame);
+    controls.clear();
+    last=frames=lastMeasure=0;
+    if(!document.hidden) frame=requestAnimationFrame(update);
+  }
+  document.addEventListener("visibilitychange",visibility,{signal:abort.signal});
+  frame=requestAnimationFrame(update);
+  return {
+    motion, controls, players, setProfile:actor.setProfile, setNight:sky.setNight,
+    pause(active:boolean) { controls.paused=active; controls.clear(); },
+    setStudios(next: Studio[]) { studios=next; city.setStudios(inDistrict(next,motion.pose.district)); },
+    go(target:Pose) {
+      race=null;
+      const old=motion.pose.district;
+      motion.teleport(target);
+      if(old!==target.district) city.setStudios(inDistrict(studios,target.district));
+      controls.pitch=0.37;
+      controls.zoom=1;
+      camera.reset=true;
+    },
+    ride(mode:Pose["mode"]) {
+      race=null;
+      motion.change(mode);
+      camera.reset=true;
+    },
+    act(emote:Pose["emote"]) { race=null; motion.act(emote); },
+    startRace() {
+      this.go({...startingLine,district:motion.pose.district});
+      race=new TimeTrial();
+    },
+    stopRace() { race=null; },
+    camera() {
+      camera.first=!camera.first;
+      controls.pitch=camera.first?0.42:0.37;
+      actor.setFirstPerson(camera.first);
+      camera.reset=true;
+    },
+    dispose() {
+      cancelAnimationFrame(frame);
+      abort.abort();
+      observer.disconnect();
+      actor.dispose();
+      crowd.dispose();
+      players.dispose();
+      items.dispose();
+      city.dispose();
+      sky.dispose();
+      renderer.dispose();
+    },
+  };
+}
+
+export function nearSlot(p:Pose) {
+  return lots.find(l => Math.abs(p.x-l.x)<5.3 && Math.abs(p.z-l.z-l.dir*6.6)<3.3)?.slot;
+}

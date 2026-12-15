@@ -23,6 +23,10 @@
   align-items: center;
 }
 .workspace-top-inner { min-height: 4rem; justify-content: space-between; gap: .8rem; }
+.workspace-tools, .world-entry { display:flex; align-items:center; gap:1rem; }
+.world-entry { gap:.4rem; font-size:.875rem; color:#bbb; min-height:40px; }
+.world-entry:hover { color:white; }
+@media(max-width:700px) { .world-entry span { display:none; } .workspace-tools { gap:.6rem; } }
 .workspace-identity { gap: 1rem; min-width: 0; }
 .workspace .wordmark { font-size: 1.34rem; gap: .46rem; }
 .workspace .marcel-mark { width: 1.35rem; height: 1.08rem; }

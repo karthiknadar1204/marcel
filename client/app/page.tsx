@@ -23,7 +23,8 @@ export default function Home() {
           <Wordmark />
           <nav aria-label="Main navigation">
             <a className="nav-workflow" href="#workflow">Workflow</a>
-            <a href={repository}>GitHub <IconArrowUpRight aria-hidden="true" /></a>
+            <Link href="/world" prefetch={false}><IconWorld aria-hidden="true" /> World</Link>
+            <a className="nav-workflow" href={repository}>GitHub <IconArrowUpRight aria-hidden="true" /></a>
             <Link href="/login" className={buttonVariants({ variant: "outline", className: "header-sign-in" })}>
               Sign in
             </Link>

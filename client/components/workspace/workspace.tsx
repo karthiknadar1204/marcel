@@ -1,3 +1,4 @@
+import { IconWorld } from "@tabler/icons-react";
 import Link from "next/link";
 import type { WorkspaceUser } from "@/lib/api/session";
 import { Wordmark } from "@/components/wordmark";
@@ -30,7 +31,12 @@ export function Workspace({ children, user, project }: Props) {
               <ProjectSwitcher workspace={user.workspaceSlug} {...project} />
             </>}
           </div>
-          <AccountMenu workspace={user.workspaceSlug} name={user.name} email={user.email} />
+          <div className="workspace-tools">
+            <Link className="world-entry" href={project ? "/world?project=" + project.id : "/world"} prefetch={false} aria-label="Marcel World">
+              <IconWorld size={17} /><span>World</span>
+            </Link>
+            <AccountMenu workspace={user.workspaceSlug} name={user.name} email={user.email} />
+          </div>
         </div>
       </header>
       <div className={project ? "project-layout" : "workspace-width"}>

@@ -47,7 +47,7 @@ export class ChaseCamera {
     const lens=this.lens;
     lens.position.lerp(this.desired, this.reset || eye ? 1 : ease(25,dt));
     if (eye) lens.lookAt(p.x+x*Math.cos(pitch), this.pivot.y-Math.sin(pitch),p.z+z*Math.cos(pitch));
-    else lens.lookAt(this.pivot);
+    else lens.lookAt(p.x, this.pivot.y + 0.88 * Math.min(1,flat/6,lens.position.distanceTo(this.pivot)/6), p.z);
     const fov = (eye ? 74 : 54) + Math.min(10, Math.abs(p.speed)*0.44);
     if (Math.abs(lens.fov-fov)>0.04) {
       lens.fov += (fov-lens.fov)*response;

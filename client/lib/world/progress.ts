@@ -7,6 +7,7 @@ export const initialProfile: Profile = {
 };
 
 export const progressSchema = z.object({
+  savedAt:z.number().optional(),
   profile: profileSchema,
   pose: poseSchema,
   saved: z.array(z.string()),
@@ -48,51 +49,51 @@ export function visitorId() {
 
 export function restore(me: World["me"], guest: Progress | null, local: Progress | null, visitor: string): Progress {
   const saved = me ? local ?? guest : guest;
+  if (me && local && (local.savedAt ?? 0) > (me.savedAt ?? 0)) return {...local,draft:guest?.draft ?? local.draft};
   const fallback = { ...initialProfile, name: "Explorer " + visitor.slice(0, 4).toUpperCase() };
   return {
+    savedAt:me?.savedAt ?? saved?.savedAt ?? 0,
     profile: me?.profile ?? saved?.profile ?? fallback,
     pose: me?.pose ?? saved?.pose ?? { ...spawn },
     draft: guest?.draft ?? local?.draft ?? null,
-    saved: me?.saved.length ? me.saved : saved?.saved ?? [],
+    saved: me && (me.savedAt || me.saved.length) ? me.saved : saved?.saved ?? [],
     collected: saved?.collected ?? [],
     best: saved?.best ?? 0, fish: saved?.fish ?? 0,
     night: saved?.night ?? false, muted: saved?.muted ?? true, tutorial: saved?.tutorial ?? true,
+    ...me?.progress,
   };
 }
 
-export function saveRemote() {
-  let lastPose = "", lastProfile = "", lastSaved = "";
-  let running = false;
-  let queued: Progress | null = null;
-
-  async function flush(data: Progress, final: boolean): Promise<boolean> {
-    if (running && !final) { queued = data; return true; }
-    const profile = JSON.stringify(data.profile);
-    const saved = JSON.stringify(data.saved);
-    const pose = JSON.stringify(data.pose);
-    if (lastPose === pose && lastProfile === profile && lastSaved === saved) return true;
-    running = true;
+export function saveRemote(userId:string,initial:Progress) {
+  let stamp=initial.savedAt ?? 0;
+  let last="";
+  let synced=0;
+  let sending=0;
+  return async (next:Progress,cloud:boolean,final:boolean) => {
+    const {profile,pose,saved,collected,best,fish,night,muted,tutorial}=next;
+    const update={userId,profile,pose,saved,progress:{collected,best,fish,night,muted,tutorial}};
+    const encoded=JSON.stringify(update);
+    if (encoded!==last) {
+      stamp=Math.max(stamp+1,Date.now());
+      last=encoded;
+      if(!persist(userId,{...next,savedAt:stamp})) return false;
+    } else if(localProgress(userId)?.draft?.slug!==next.draft?.slug) {
+      persist(userId,{...next,savedAt:stamp});
+    }
+    if(!cloud || userId==="guest" || stamp<=synced || sending===stamp && !final) return true;
+    const savedAt=stamp;
+    sending=savedAt;
     try {
-      const response = await fetch("/api/world/me", {
-        method: "PUT", keepalive: final, headers: { "Content-Type":"application/json" },
-        body: JSON.stringify({
-          ...(lastProfile !== profile && {profile: data.profile}),
-          ...(lastSaved !== saved && {saved: data.saved}),
-          ...(lastPose !== pose && {pose: data.pose}),
-        }),
+      const response=await fetch("/api/world/me",{
+        method:"PUT",keepalive:final,headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({...update,savedAt}),
       });
-      if (!response.ok) return false;
-      lastProfile = profile; lastPose = pose; lastSaved = saved;
+      if (!response.ok) return response.status===409 && savedAt<stamp;
+      synced=Math.max(synced,savedAt);
       return true;
     } catch { return false; }
-    finally {
-      running = false;
-      const next = queued;
-      queued = null;
-      if (next && !final) void flush(next, false);
-    }
-  }
-  return flush;
+    finally { if(sending===savedAt) sending=0; }
+  };
 }
 
 export function restingPose(pose: Pose): Pose {

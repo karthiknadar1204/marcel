@@ -49,6 +49,11 @@ export const worldSchema = z.object({
     profile: profileSchema.nullable(),
     pose: poseSchema.nullable(),
     saved: z.array(z.string()),
+    savedAt:z.number().optional(),
+    progress: z.object({
+      collected:z.array(z.number()),best:z.number(),fish:z.number(),
+      night:z.boolean(),muted:z.boolean(),tutorial:z.boolean(),
+    }).nullish(),
     projects: z.array(z.object({ id: z.string(), name: z.string(), url: z.string() })),
   }).nullable(),
 });

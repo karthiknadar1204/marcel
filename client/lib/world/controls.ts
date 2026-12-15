@@ -63,6 +63,8 @@ export class Controls {
   }
 
   get orbiting() { return !!this.pointer || performance.now() - this.released < 850; }
+  stick(x:number,y:number) { this.axis={x,y}; }
+  sprint(value:boolean) { this.boost=value; }
   hop() { this.jump = true; }
 
   input() {
