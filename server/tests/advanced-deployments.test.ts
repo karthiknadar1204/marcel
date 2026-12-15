@@ -56,15 +56,16 @@ test.skipIf(!process.env.TEST_MARCEL_FEATURES)('Neon redeploys exact commits and
     await db.insert(productionReleases).values({ projectId, deploymentId: second.id, revision: 1, previousId: first.id,
       action: 'deploy', autoAssign: true, actorId: owner, createdAt: sql`now() - interval '5 minutes'` });
     const origin = 'production.example.test';
+    const checkedAt = new Date();
     await db.insert(requests).values(Array.from({ length: 12 }, (_, i) => ({
       projectId, deploymentId: second.id, requestId: crypto.randomUUID(), status: 500, host: origin, invocation: 50,
-      startedAt: sql`date_trunc('minute', now() - interval '30 seconds') - make_interval(secs => ${i < 6 ? 20 : 80})`,
+      startedAt: sql`date_trunc('minute', ${checkedAt.toISOString()}::timestamptz - interval '30 seconds') - make_interval(secs => ${i < 6 ? 20 : 80})`,
     })));
     const route = async () => (await db.select().from(productionRoutes).where(eq(productionRoutes.projectId, projectId)))[0];
-    await evaluateRelease(projectId, first.id, origin);
-    await evaluateRelease(projectId, second.id, 'preview.example.test');
+    await evaluateRelease(projectId, first.id, origin, checkedAt);
+    await evaluateRelease(projectId, second.id, 'preview.example.test', checkedAt);
     expect((await route()).currentId).toBe(second.id);
-    await evaluateRelease(projectId, second.id, origin);
+    await evaluateRelease(projectId, second.id, origin, checkedAt);
     expect(await route()).toMatchObject({ currentId: first.id, autoAssign: false, revision: 2 });
     await db.insert(projectVariables).values({ projectId, target: 'preview', key: 'SITE', encryptedValue: owner });
     await saveBuildSettings(owner, projectId, { action: 'clear' });

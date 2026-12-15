@@ -16,7 +16,7 @@ export function rollbackReason(policy: Policy, buckets: Minute[]) {
   return failed + ' of ' + total + ' requests failed. Error rate reached ' + policy.threshold + '% for ' + policy.minutes + ' consecutive minutes.';
 }
 
-export async function evaluateRelease(projectId: string, currentId: string, host: string) {
+export async function evaluateRelease(projectId: string, currentId: string, host: string, checkedAt: Date) {
   return db.transaction(async tx => {
     const [current] = await tx.select({ route: productionRoutes, settings: projects.buildSettings })
       .from(productionRoutes).innerJoin(projects, eq(projects.id, productionRoutes.projectId))
@@ -26,13 +26,15 @@ export async function evaluateRelease(projectId: string, currentId: string, host
     if (!policy) return;
     const [release] = await tx.select().from(productionReleases).where(eq(productionReleases.projectId, projectId))
       .orderBy(desc(productionReleases.revision)).limit(1);
-    if (!release?.previousId || release.deploymentId !== currentId || release.action === 'resume') return;
+    if (!release?.previousId || release.deploymentId !== currentId) return;
+    if (release.action !== 'deploy' && release.action !== 'promote') return;
+    if (checkedAt.getTime() - release.createdAt.getTime() >= 30 * 60_000) return;
     const [target] = await tx.select({ id: deployments.id }).from(deployments).where(and(
       eq(deployments.projectId, projectId), eq(deployments.id, release.previousId),
       eq(deployments.environment, 'production'), eq(deployments.status, 'ready'),
     ));
     if (!target || target.id === currentId) return;
-    const end = sql`date_trunc('minute', now() - interval '30 seconds')`;
+    const end = sql`date_trunc('minute', ${checkedAt.toISOString()}::timestamptz - interval '30 seconds')`;
     const rows = await tx.select({
       total: sql<number>`count(*)::int`,
       errors: sql<number>`count(*) filter (where ${requests.status} >= 500 or ${requests.failure} is not null)::int`,
@@ -58,7 +60,7 @@ export async function monitorReleases() {
   for (const project of candidates) {
     if (!project.current) continue;
     try {
-      await evaluateRelease(project.id, project.current, await productionOrigin(project.id));
+      await evaluateRelease(project.id, project.current, await productionOrigin(project.id), new Date());
     } catch {
       console.error('Could not evaluate release', project.id);
     }

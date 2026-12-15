@@ -13,10 +13,10 @@ export function queueDeployment(userId: string, projectId: string, input: Deploy
     const { requestId, environment } = input;
     const existing = await findRequest(tx, projectId, requestId);
     if (existing) {
-      if (existing.commitSha !== input.commitSha || existing.environment !== environment) {
+      const { promotedFromId, rebuiltFromId, ...deployment } = existing;
+      if (promotedFromId || rebuiltFromId || deployment.commitSha !== input.commitSha || deployment.environment !== environment) {
         throw new ServiceError(409, 'That request was used for a different deployment.');
       }
-      const { promotedFromId: _, ...deployment } = existing;
       return { deployment, created: false };
     }
 

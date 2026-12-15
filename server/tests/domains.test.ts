@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
 import { betterAuth } from 'better-auth';
 import { testUtils } from 'better-auth/plugins';
-import { inArray, eq } from 'drizzle-orm';
+import { inArray, eq, sql } from 'drizzle-orm';
 import { Resolver } from 'node:dns/promises';
 import app from '../src/app';
 import { auth } from '../src/config/auth';
 import { db } from '../src/config/db';
-import { domains, projects, user } from '../src/models';
+import { deployments, domains, productionRoutes, projects, user } from '../src/models';
 import { domainRequest } from '../src/validators/domain';
 import { verifyOwnership } from '../src/services/domain-dns';
 
@@ -85,7 +85,25 @@ test.skipIf(!process.env.TEST_MARCEL_FEATURES)('project domain API enforces owne
     expect((await post({ action: 'remove', id: domain.id }, headers)).status).toBe(200);
     expect(await read()).toEqual([]);
     expect((await post(add, headers)).status).toBe(200);
-    expect((await read())[0].ownership.value).not.toBe(domain.ownership.value);
+    const [reassigned] = await read();
+    expect(reassigned.ownership.value).not.toBe(domain.ownership.value);
+
+    const [release] = await db.insert(deployments).values({
+      projectId: one.id, repository: one.repository, repositoryId: one.repositoryId, commitSha: 'a'.repeat(40),
+      root: './', status: 'ready', environment: 'production', branch: 'main', trigger: 'manual', framework: 'Static HTML',
+      commitMessage: 'Domain test', startedAt: sql`now()`, finishedAt: sql`now()`,
+    }).returning();
+    const host = one.id + '.cloudfront.net';
+    await db.insert(productionRoutes).values({ projectId: one.id, host, currentId: release.id });
+    await db.update(domains).set({ verifiedAt: new Date(), tls: 'active', routing: true })
+      .where(eq(domains.id, reassigned.id));
+    expect((await post({ action: 'primary', id: reassigned.id }, headers)).status).toBe(200);
+    const production = async () => (await (await app.request(path, { headers })).json()).production;
+    expect(await production()).toMatchObject({ url: 'https://' + hostname, generatedUrl: 'https://' + host });
+    const list = await (await app.request('/api/projects', { headers })).json();
+    expect(list.projects[0].productionUrl).toBe('https://' + hostname);
+    await db.update(domains).set({ routing: false }).where(eq(domains.id, reassigned.id));
+    expect((await production()).url).toBe('https://' + host);
   } finally {
     await db.delete(user).where(inArray(user.id, ids));
   }
