@@ -1,0 +1,62 @@
+import { z } from "zod";
+
+const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const photoSchema = z.union([z.literal(""), z.string().max(49152).regex(/^data:image\/(jpeg|png);base64,[a-zA-Z0-9+/=]+$/)]);
+export const profileSchema = z.object({
+  name: z.string().trim().min(1).max(24),
+  color,
+  hair: color,
+  skin: color,
+  style: z.string().max(32),
+  photo: photoSchema,
+});
+
+export const poseSchema = z.object({
+  x: z.number().min(-105).max(105),
+  y: z.number().min(-1).max(5),
+  z: z.number().min(-105).max(105),
+  yaw: z.number(),
+  speed: z.number().min(-10).max(30),
+  mode: z.enum(["walk", "car", "skate", "boat"]),
+  emote: z.enum(["", "dance", "wave", "sit", "cheer"]),
+  district: z.int().min(0).max(99),
+});
+
+export const studioSchema = z.object({
+  slug: z.string(),
+  slot: z.int().nonnegative(),
+  name: z.string(),
+  url: z.url({ protocol: /^https$/ }),
+  description: z.string(),
+  category: z.string(),
+  color,
+  visits: z.number(),
+  clicks: z.number(),
+  mine: z.boolean(),
+  hosted: z.boolean(),
+  projectId: z.string().nullable(),
+  verified: z.boolean(),
+  ownership: z.object({name: z.string(), value: z.string()}).nullish(),
+  banner: z.string().optional(),
+});
+
+export const worldSchema = z.object({
+  studios: z.array(studioSchema),
+  me: z.object({
+    id: z.string(),
+    name: z.string(),
+    workspaceSlug: z.string(),
+    profile: profileSchema.nullable(),
+    pose: poseSchema.nullable(),
+    saved: z.array(z.string()),
+    projects: z.array(z.object({ id: z.string(), name: z.string(), url: z.string() })),
+  }).nullable(),
+});
+
+export type Profile = z.infer<typeof profileSchema>;
+export type Pose = z.infer<typeof poseSchema>;
+export type Studio = z.infer<typeof studioSchema>;
+export type World = z.infer<typeof worldSchema>;
+export type Point = Pick<Pose, "x" | "z">;
+export type Obstacle = Point & { w: number; d: number };
+export type Player = { id: string; pose: Pose; profile: Profile };
