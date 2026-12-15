@@ -5,6 +5,7 @@ import { claimExecution, finishExecution, recordTask } from '../src/build-execut
 import { db } from '../src/config/db';
 import { buildJobs, deploymentEvents, deployments, projects, user } from '../src/config/schema';
 import { queueDeployment } from '../src/deployments';
+import { claimPublication, finishPublication } from '../src/publication-queue';
 
 const branch = process.env.TEST_BRANCH;
 
@@ -142,6 +143,17 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     expect(stored).toMatchObject({ artifact, status: 'succeeded', leaseToken: null, leaseExpiresAt: null });
     expect(await history(next)).toEqual(['queued', 'preparing', 'preparing', 'building', 'publishing']);
     expect(await claimExecution(null)).toBeNull();
+    const publish = (await claimPublication(next))!;
+    expect(publish.artifact).toEqual(artifact);
+    expect(await renewBuildLease(publish)).toBe(true);
+    expect(await claimPublication(null)).toBeNull();
+    await db.update(buildJobs).set({ leaseExpiresAt: sql`now() - interval '1 second'` }).where(eq(buildJobs.deploymentId, next));
+    const recovered = (await claimPublication(null))!;
+    expect(recovered.host).toBe(publish.host);
+    expect(await finishPublication(publish, 'stale')).toBe(false);
+    expect(await finishPublication(recovered, null)).toBe(true);
+    expect(await claimPublication(next)).toBeNull();
+    expect(await history(next)).toEqual(['queued', 'preparing', 'preparing', 'building', 'publishing', 'ready']);
   }, 30000);
 
   test('an expired lease can be replaced once without restarting the deployment', async () => {

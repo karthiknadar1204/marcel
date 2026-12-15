@@ -1,14 +1,12 @@
-import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { symmetricDecrypt } from 'better-auth/crypto';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Execution } from './build-execution';
-import { awsConfig } from './config/build-stack';
+import { storage } from './config/storage';
 import { projectSourceDirectory } from './source-files';
-
-const storage = new S3Client({ ...awsConfig, requestChecksumCalculation: 'WHEN_REQUIRED' });
 
 export function buildObjects(bucket: string, job: Execution) {
   const path = job.deploymentId + '/' + job.attempts + '.tgz';
