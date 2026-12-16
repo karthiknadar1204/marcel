@@ -8,14 +8,16 @@ import { detachTenant, refreshTenant } from '../integrations/aws/domain-tenant';
 import { domains } from '../models';
 import { lockDomain, lockDomains, requireProduction } from '../repositories/domain';
 import type { DomainRequest } from '../validators/domain';
-import { domainDetails, verifyOwnership, type Domain } from './domain-dns';
+import { domainActive, verifyOwnership, type Domain } from './domain-dns';
 
 async function reserveHostname(userId: string, projectId: string, id: string) {
   return db.transaction(async tx => {
     const { row } = await lockDomain(tx, userId, projectId, id);
-    if (row.removing || row.tenantId) return;
+    if (row.removing || row.tenantId) return false;
     await verifyOwnership(row, new Resolver({ timeout: 2500, tries: 2 }));
-    if (!row.verifiedAt) await tx.update(domains).set({ verifiedAt: new Date() }).where(eq(domains.id, id));
+    if (row.verifiedAt) return false;
+    await tx.update(domains).set({ verifiedAt: new Date() }).where(eq(domains.id, id));
+    return true;
   });
 }
 
@@ -39,7 +41,7 @@ function save(tx: Transaction, row: Domain) {
 }
 
 function redirectConfig(rows: Domain[]) {
-  const primary = rows.find(item => item.primary && domainDetails(item).active);
+  const primary = rows.find(item => item.primary && domainActive(item));
   return {
     target: primary?.hostname ?? null,
     sources: rows.filter(item => item.redirect && !item.removing).map(item => item.hostname).sort(),
@@ -66,18 +68,18 @@ async function updateDomain(tx: Transaction, row: Domain, rows: Domain[], input:
     if (!row.verifiedAt) throw new ServiceError(409, 'Verify DNS ownership first.');
     await requireProduction(tx, projectId);
     Object.assign(row, await cloud(refreshTenant(row)));
-    if (!row.hostname.startsWith('*.') && domainDetails(row).active && !rows.some(item => item.primary)) row.primary = true;
+    if (!row.hostname.startsWith('*.') && domainActive(row) && !rows.some(item => item.primary)) row.primary = true;
     return save(tx, row);
   }
   if (row.hostname.startsWith('*.')) throw new ServiceError(409, 'Choose a specific hostname for the primary domain or a redirect.');
   if (input.action === 'redirect') {
-    if (input.enabled && (!domainDetails(row).active || row.primary || !redirectConfig(rows).target)) {
+    if (input.enabled && (!domainActive(row) || row.primary || !redirectConfig(rows).target)) {
       throw new ServiceError(409, 'Redirects require two connected domains. Choose a primary domain first.');
     }
     row.redirect = input.enabled;
     return save(tx, row);
   }
-  if (!domainDetails(row).active) throw new ServiceError(409, 'Connect this domain before making it primary.');
+  if (!domainActive(row)) throw new ServiceError(409, 'Connect this domain before making it primary.');
   const previous = rows.find(item => item.primary);
   if (previous && previous.id !== id) {
     previous.primary = false;
@@ -90,7 +92,7 @@ async function updateDomain(tx: Transaction, row: Domain, rows: Domain[], input:
 
 export async function manageDomain(userId: string, projectId: string, input: DomainRequest) {
   try {
-    if (input.action === 'check') await reserveHostname(userId, projectId, input.id);
+    if (input.action === 'check' && await reserveHostname(userId, projectId, input.id)) return;
     await db.transaction(async tx => {
       if (input.action === 'add') {
         const rows = await lockDomains(tx, userId, projectId);

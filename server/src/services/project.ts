@@ -3,8 +3,8 @@ import { rm } from 'node:fs/promises';
 import { removeRelease } from '../integrations/aws/storage';
 import { deleteRuntime } from '../integrations/aws/runtime';
 import { projectDomains } from '../repositories/domain';
-import { domainDetails } from './domain-dns';
-import { deleteTemplate } from '../integrations/aws/domain-routing';
+import { domainDetails, usesManagedDns } from './domain-dns';
+import { defaultConnectionGroup, deleteTemplate } from '../integrations/aws/domain-routing';
 import { deleteDistribution } from '../integrations/aws/cdn';
 import {
   findProject, findProjectName, insertProject, listOwnedProjects, listVariables, removeProject, saveProject,
@@ -60,7 +60,13 @@ export async function getDomains(userId: string, id: string) {
   const project = await findProjectName(userId, id);
   if (!project) throw new ServiceError(404, 'Project not found.');
   const [production, branches, rows] = await Promise.all([productionState(project), branchDomains(id), projectDomains(id)]);
-  return { production, branches, custom: rows.map(domainDetails) };
+  const productionReady = !!production.current && new URL(production.generatedUrl).hostname.endsWith('.cloudfront.net');
+  const needsTarget = rows.some(row => row.verifiedAt && !row.removing && !row.target && usesManagedDns(row));
+  const group = productionReady && needsTarget ? await defaultConnectionGroup().catch(error => {
+    console.warn('Could not load the default CloudFront connection group', error.name);
+    return undefined;
+  }) : undefined;
+  return { production, productionReady, branches, custom: rows.map(row => domainDetails(row, group?.target)) };
 }
 
 export async function getHistory(userId: string, id: string, query: HistoryQuery) {

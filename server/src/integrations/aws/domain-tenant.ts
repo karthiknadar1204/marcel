@@ -3,11 +3,13 @@ import {
   GetDistributionTenantCommand, GetManagedCertificateDetailsCommand, UpdateDistributionTenantCommand,
   VerifyDnsConfigurationCommand,
 } from '@aws-sdk/client-cloudfront';
+import { Resolver } from 'node:dns/promises';
 import { wildcardCertificate } from '../../config/wildcard';
 import { ServiceError } from '../../errors/service-error';
 import type { domains } from '../../models/domain';
 import { cdn } from './cdn';
-import { ensureTemplate } from './domain-routing';
+import { cloudFrontChallenge, usesManagedDns, verifyChallenge } from '../../services/domain-dns';
+import { defaultConnectionGroup, ensureTemplate } from './domain-routing';
 
 type Domain = typeof domains.$inferSelect;
 const name = (row: Domain) => 'marcel-' + row.id;
@@ -25,14 +27,29 @@ async function findTenant(row: Domain) {
   return { tenant, etag: result!.ETag };
 }
 
+async function managedGroup(row: Domain) {
+  const group = await defaultConnectionGroup();
+  if (!group) throw new ServiceError(503, 'CloudFront is preparing the DNS target. Refresh in a minute.');
+  const challenge = cloudFrontChallenge(row, group.target);
+  if (challenge) await verifyChallenge(challenge, new Resolver({ timeout: 2500, tries: 2 }));
+  return group;
+}
+
 async function createTenant(row: Domain) {
   const Arn = wildcardCertificate(row.hostname);
   const DistributionId = await ensureTemplate(row.projectId);
+  const group = usesManagedDns(row) ? await managedGroup(row) : undefined;
   const result = await cdn.send(new CreateDistributionTenantCommand({
+    ConnectionGroupId: group?.id,
     Name: name(row), DistributionId, Domains: [{ Domain: row.hostname }], Enabled: true, OnDomainTakeover: 'reject',
     Customizations: Arn ? { Certificate: { Arn } } : undefined,
     ManagedCertificateRequest: Arn ? undefined : { PrimaryDomainName: row.hostname, ValidationTokenHost: row.mode },
-  }));
+  })).catch(error => {
+    if (!group || error.name !== 'InvalidArgument' || !/could not verify domain name ownership/i.test(error.message)) throw error;
+    const challenge = cloudFrontChallenge(row, group.target);
+    const record = challenge ? '_cf-challenge TXT' : 'CNAME';
+    throw new ServiceError(422, `CloudFront could not verify the ${record} record yet. Check the target and retry after DNS updates.`);
+  });
   return { tenant: result.DistributionTenant!, etag: result.ETag };
 }
 

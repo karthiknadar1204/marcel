@@ -1,12 +1,23 @@
 import {
   CreateDistributionCommand, CreateFunctionCommand, DeleteFunctionCommand, DescribeFunctionCommand,
-  ListDistributionsByConnectionModeCommand, PublishFunctionCommand, UpdateFunctionCommand,
+  ListConnectionGroupsCommand, ListDistributionsByConnectionModeCommand, PublishFunctionCommand, UpdateFunctionCommand,
 } from '@aws-sdk/client-cloudfront';
 import { cdn, destroyDistribution } from './cdn';
 import { productionOrigin } from './runtime';
 
 const name = (projectId: string) => 'marcel-domains-' + projectId;
 const comment = (projectId: string) => 'Marcel domains ' + projectId;
+
+export async function defaultConnectionGroup() {
+  const abortSignal = AbortSignal.timeout(5000);
+  let Marker: string | undefined;
+  do {
+    const page = await cdn.send(new ListConnectionGroupsCommand({ Marker }), { abortSignal });
+    const group = page.ConnectionGroups?.find(item => item.IsDefault && item.Enabled);
+    if (group?.Id && group.RoutingEndpoint) return { id: group.Id, target: group.RoutingEndpoint };
+    Marker = page.NextMarker;
+  } while (Marker);
+}
 
 export function redirectCode(hostnames: string[], primary: string | null) {
   return `function handler(event) {

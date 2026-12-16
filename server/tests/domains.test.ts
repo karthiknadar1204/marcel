@@ -8,7 +8,7 @@ import { auth } from '../src/config/auth';
 import { db } from '../src/config/db';
 import { deployments, domains, productionRoutes, projects, user } from '../src/models';
 import { domainRequest } from '../src/validators/domain';
-import { verifyOwnership } from '../src/services/domain-dns';
+import { cloudFrontChallenge, verifyChallenge, verifyOwnership } from '../src/services/domain-dns';
 
 test('normalizes hostnames, rejects invalid targets and prohibits arbitrary redirect URLs', () => {
   const add = (hostname: string) => domainRequest.safeParse({ action: 'add', hostname, mode: 'cloudfront' });
@@ -24,13 +24,24 @@ test('normalizes hostnames, rejects invalid targets and prohibits arbitrary redi
   expect(domainRequest.safeParse({ action: 'redirect', id: crypto.randomUUID(), enabled: true, target: 'outside.com' }).success).toBe(false);
 });
 
+test('only managed root domains require the CloudFront TXT step', () => {
+  const target = 'group.cloudfront.net';
+  const challenge = cloudFrontChallenge({ hostname: 'shop.co.uk', mode: 'cloudfront' }, target);
+  expect(challenge).toEqual({ name: '_cf-challenge.shop.co.uk', value: target });
+  expect(cloudFrontChallenge({ hostname: 'www.shop.co.uk', mode: 'cloudfront' }, target)).toBeNull();
+  expect(cloudFrontChallenge({ hostname: '*.shop.co.uk', mode: 'cloudfront' }, target)).toBeNull();
+  expect(cloudFrontChallenge({ hostname: 'shop.co.uk', mode: 'self-hosted' }, target)).toBeNull();
+});
+
 const dnsmasq = process.env.TEST_DNSMASQ;
-test.skipIf(!dnsmasq)('checks the exact project token against a local DNS server', async () => {
+test.skipIf(!dnsmasq)('checks both independent TXT records against a local DNS server', async () => {
   const row = { hostname: 'docs.example.com', token: crypto.randomUUID() };
+  const challenge = cloudFrontChallenge({ hostname: 'example.com', mode: 'cloudfront' }, 'group.cloudfront.net')!;
   const port = 20000 + Math.floor(Math.random() * 30000);
   const dns = Bun.spawn(['sh', '-c', 'ulimit -n 1024 && exec "$@"', 'dns', dnsmasq!, '--no-daemon', '--no-resolv', '--no-hosts', '--conf-file=/dev/null',
-    '--bind-interfaces', '--listen-address=127.0.0.1', '--port=' + port,
-    '--txt-record=_marcel.docs.example.com,marcel-verification=' + row.token], { stderr: 'pipe' });
+    '--bind-interfaces', '--listen-address=127.0.0.1', '--port=' + port, '--local=/example.org/',
+    '--txt-record=_marcel.docs.example.com,marcel-verification=' + row.token,
+    '--txt-record=_cf-challenge.example.com,GROUP.cloudfront.net.'], { stderr: 'pipe' });
   try {
     const resolver = new Resolver({ timeout: 1000, tries: 2 });
     resolver.setServers(['127.0.0.1:' + port]);
@@ -40,6 +51,9 @@ test.skipIf(!dnsmasq)('checks the exact project token against a local DNS server
     }
     await verifyOwnership(row, resolver);
     await expect(verifyOwnership({ ...row, token: crypto.randomUUID() }, resolver)).rejects.toMatchObject({ status: 422 });
+    await verifyChallenge(challenge, resolver);
+    await expect(verifyChallenge({ ...challenge, value: 'wrong.cloudfront.net' }, resolver)).rejects.toMatchObject({ status: 422 });
+    await expect(verifyChallenge({ ...challenge, name: '_cf-challenge.example.org' }, resolver)).rejects.toThrow('_cf-challenge');
   } finally {
     dns.kill();
     await dns.exited;
@@ -71,7 +85,8 @@ test.skipIf(!process.env.TEST_MARCEL_FEATURES)('project domain API enforces owne
     expect((await post(add, headers)).status).toBe(409);
     expect((await post({ ...add, hostname: '*.' + hostname }, headers)).status).toBe(422);
     const [domain] = await read();
-    expect(domain).toMatchObject({ active: false, verified: false, target: null, ownership: { name: '_marcel.' + hostname } });
+    expect(domain).toMatchObject({ active: false, verified: false, target: null, provisioned: false, zone: 'example.com',
+      challenge: null, ownership: { name: '_marcel.' + hostname } });
     expect((await post({ action: 'check', id: domain.id }, headers)).status).toBe(422);
     expect((await post({ action: 'primary', id: domain.id }, headers)).status).toBe(409);
     expect((await post({ action: 'redirect', id: domain.id, enabled: true }, headers)).status).toBe(409);

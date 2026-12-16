@@ -1,4 +1,4 @@
-import type { ErrorHandler, MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
@@ -23,7 +23,7 @@ export const projectBodyLimit = bodyLimit({
   onError: c => c.json({ error: 'Project settings exceed 512 KB.' }, 413),
 });
 
-export const projectErrorHandler: ErrorHandler<SessionEnv> = (error, c) => {
+export function projectErrorHandler<E extends SessionEnv>(error: Error, c: Context<E>) {
   if (error instanceof ServiceError || error instanceof HTTPException) return c.json({ error: error.message }, error.status);
   const cause = error.cause;
   if (cause instanceof Error && 'code' in cause && cause.code === '23505') {
@@ -32,4 +32,4 @@ export const projectErrorHandler: ErrorHandler<SessionEnv> = (error, c) => {
   console.error('Project request failed', c.req.method, error.name, cause?.constructor?.name,
     cause && typeof cause === 'object' && 'code' in cause ? cause.code : 'unknown');
   return c.json({ error: 'Unable to access project data. Try again.' }, 500);
-};
+}
