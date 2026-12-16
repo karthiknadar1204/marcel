@@ -6,7 +6,7 @@ import type { PlayerState, StudioCreate, StudioDesign } from '../validators/worl
 import { activePrimary } from './production';
 import { categoryFor, place, weekStart } from '../services/world-competition';
 import { owns, reservedDomain, siteUrl, type Identity } from './world-directory';
-import { changeWeek } from './world-week';
+import { changeWeek, fillVacancies } from './world-week';
 
 const owned = (identity: Identity, slug: string) => and(owns(worldStudios, identity), eq(worldStudios.slug, slug));
 const saved = (identity: Identity, slug: string) => and(owns(worldDesigns, identity), eq(worldDesigns.slug, slug));
@@ -72,8 +72,7 @@ async function checkHostedProject(tx: Transaction, ownerId: string | null, proje
 async function publish(tx: Transaction, identity: Identity, slug: string, input: StudioCreate) {
   const submittedUrl = 'projectId' in input ? await checkHostedProject(tx, identity.ownerId, input.projectId) : null;
   if ('url' in input) await checkExternalDomain(tx, input.url);
-  const occupied = await tx.select({ slot: worldStudios.slot }).from(worldStudios).where(isNotNull(worldStudios.slot));
-  const slot = place(new Set(occupied.map(s => s.slot!)), input.category);
+  const slot = place(await fillVacancies(tx), input.category);
   await tx.insert(worldStudios).values({ ...input, ...identity, slug, slot, submittedUrl, banner: input.banner || null });
 }
 
@@ -106,14 +105,19 @@ export function editStudio(identity: Identity, slug: string, design: StudioDesig
 
 export function removeStudio(identity: Identity, slug: string) {
   return changeWeek(async tx => {
-    const [row] = await tx.delete(worldStudios).where(owned(identity, slug)).returning({ slug: worldStudios.slug });
-    if (row) return;
+    const [row] = await tx.delete(worldStudios).where(owned(identity, slug)).returning({ slot: worldStudios.slot });
+    if (row) {
+      if (row.slot !== null) await fillVacancies(tx);
+      return;
+    }
     const [past] = await tx.delete(worldDesigns).where(saved(identity, slug)).returning({ slug: worldDesigns.slug });
     if (!past) throw missingStudio();
   });
 }
 
 export async function vote(slug: string, voter: string, week: string) {
+  const start = new Date(week).getTime();
+  if (start !== weekStart(new Date()).getTime()) throw new ServiceError(409, 'A new week has started. Refresh the world.');
   const [, [current], added] = await previewDb.batch([
     previewDb.execute(sql`select pg_advisory_xact_lock_shared(hashtext('marcel.world.slot'))`),
     previewDb.select({ startsAt: worldWeeks.startsAt }).from(worldWeeks)
@@ -130,7 +134,7 @@ export async function vote(slug: string, voter: string, week: string) {
       update world_studios set votes = votes + 1, last_vote_at = clock_timestamp()
       where slug in (select slug from ballot) returning slug`),
   ]);
-  if (!current || current.startsAt.toISOString() !== week || new Date(week).getTime() !== weekStart(new Date()).getTime()) {
+  if (current?.startsAt.getTime() !== start || start !== weekStart(new Date()).getTime()) {
     throw new ServiceError(409, 'A new week has started. Refresh the world.');
   }
   return added.rows.length > 0;

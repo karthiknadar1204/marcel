@@ -1,4 +1,4 @@
-import { asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db, type Transaction } from '../config/db';
 import { ServiceError } from '../errors/service-error';
 import { worldDesigns, worldStudios, worldWeeks, type Standing } from '../models';
@@ -50,17 +50,18 @@ async function archive(tx: Transaction, startsAt: Date) {
   if (rows.length) await tx.delete(studios).where(inArray(studios.slug, rows.map(row => row.slug)));
 }
 
-async function promote(tx: Transaction) {
-  const queue = await tx.select({ slug: studios.slug, category: studios.category }).from(studios)
-    .where(isNull(studios.slot)).orderBy(asc(studios.createdAt), asc(studios.slug)).limit(capacity);
-  if (!queue.length) return false;
-  const occupied = new Set<number>();
+export async function fillVacancies(tx: Transaction) {
+  const lineup = await tx.select({ slug: studios.slug, category: studios.category, slot: studios.slot }).from(studios)
+    .orderBy(sql`${studios.slot} asc nulls last`, asc(studios.createdAt), asc(studios.slug)).limit(capacity);
+  const occupied = new Set(lineup.flatMap(row => row.slot === null ? [] : [row.slot]));
+  const queue = lineup.filter(row => row.slot === null);
+  if (!queue.length) return occupied;
   const moves = queue.map(item => sql`(${item.slug}, ${place(occupied, item.category)}::int, ${categoryFor(item.category)})`);
   await tx.execute(sql`
     update world_studios as s set slot = p.slot, category = p.category, updated_at = now()
     from (values ${sql.join(moves, sql`, `)}) as p(slug,slot,category)
     where s.slug = p.slug`);
-  return true;
+  return occupied;
 }
 
 async function rotate(tx: Transaction, now: Date) {
@@ -68,15 +69,15 @@ async function rotate(tx: Transaction, now: Date) {
   const [latest] = await currentWeek(tx);
   if (!latest) {
     await tx.update(studios).set({ slot: null }).where(isNotNull(studios.slot));
-    await promote(tx);
+    await fillVacancies(tx);
     await tx.insert(worldWeeks).values({ startsAt: now });
     return;
   }
   let start = latest.startsAt;
   while (start < now) {
     await archive(tx, start);
-    const filled = await promote(tx);
-    start = filled ? new Date(start.getTime() + weekDuration) : now;
+    const filled = await fillVacancies(tx);
+    start = filled.size ? new Date(start.getTime() + weekDuration) : now;
     await tx.insert(worldWeeks).values({ startsAt: start });
   }
 }
@@ -91,5 +92,5 @@ export function changeWeek<T>(apply: (tx: Transaction, startsAt: Date) => Promis
 }
 
 export function openWeek() {
-  return changeWeek(async (_tx, startsAt) => startsAt);
+  return changeWeek(fillVacancies);
 }

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { directory, listings, siteUrl, type Identity, type StudioRow } from '../repositories/world-directory';
 import { openWeek } from '../repositories/world-week';
 import { previewDb } from '../config/db';
-import { categoryFor, weekDuration, weekStart } from './world-competition';
+import { capacity, categoryFor, weekDuration, weekStart } from './world-competition';
 import { ServiceError } from '../errors/service-error';
 import * as repo from '../repositories/world';
 import type { PlayerUpdate, StudioCreate, StudioDesign, StudioEvent } from '../validators/world';
@@ -50,7 +50,9 @@ export async function savePlayer(currentUserId: string, update: PlayerUpdate) {
 
 async function readDirectory(identity: Identity, voter: string) {
   const data = await directory(identity, voter);
-  if (!data[5].length && data[0][0]?.startsAt.getTime() === weekStart(new Date()).getTime()) return data;
+  const [[week], listings, [{ queued }], , , unavailable] = data;
+  const vacancy = queued > 0 && listings.filter(studio => studio.slot !== null).length < capacity;
+  if (!vacancy && !unavailable.length && week?.startsAt.getTime() === weekStart(new Date()).getTime()) return data;
   await openWeek();
   refreshStudios();
   return directory(identity, voter);
@@ -105,7 +107,9 @@ export async function editStudio(identity: Identity, voter: string, slug: string
 
 export async function upvoteStudio(identity: Identity, voter: string, slug: string, startsAt: string) {
   const added = await repo.vote(slug, voter, startsAt);
-  return changed(identity, voter, slug, added);
+  const result = await changed(identity, voter, slug, added);
+  if (result.studio.status !== 'active') throw new ServiceError(409, 'Voting opens when the studio joins the city.');
+  return result;
 }
 
 export async function resubmitStudio(identity: Identity, voter: string, slug: string) {

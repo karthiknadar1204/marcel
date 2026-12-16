@@ -384,15 +384,27 @@ test.skipIf(!process.env.TEST_BRANCH)('only the owner can opt in a live producti
     const { studio: theirs } = await second.json();
     expect(ours.slot).not.toBe(theirs.slot);
     expect(ours).toMatchObject({ projectId: project.id, mine: true, verified: true, hosted: true, url: 'https://' + host });
-    const hostname = owner.workspaceSlug + '.example.com';
+    const hostname = other.workspaceSlug + '.example.com';
     await db.insert(domains).values({
       hostname, projectId: project.id, mode: 'self-hosted', primary: true, routing: true, verifiedAt: new Date(), tls: 'active',
     });
     const directory = await other.get();
     expect(directory.studios).toContainEqual(expect.objectContaining({ slug: ours.slug, slot: ours.slot, url: 'https://' + hostname, projectId: null }));
+    expect(directory.studios.some((entry: { slug: string }) => entry.slug === theirs.slug)).toBeFalse();
+    expect(directory.mine).toContainEqual(expect.objectContaining({ slug: theirs.slug, status: 'past', rank: null }));
     expect(JSON.stringify(directory)).not.toContain(project.id);
     expect(JSON.stringify(directory)).not.toContain(deployment.commitMessage);
     expect((await other.send('POST', '/studios', { ...style, url: 'https://' + hostname })).status).toBe(409);
+    await db.update(productionRoutes).set({ currentId: null }).where(eq(productionRoutes.projectId, project.id));
+    const withdrawn = await owner.get();
+    expect(withdrawn.mine).toContainEqual(expect.objectContaining({ slug: ours.slug, status: 'past', rank: null }));
+    expect(JSON.stringify(await other.get())).not.toContain(ours.slug);
+    const resubmit = '/studios/' + ours.slug + '/resubmit';
+    expect((await owner.send('POST', resubmit, {})).status).toBe(404);
+    await db.update(productionRoutes).set({ currentId: deployment.id }).where(eq(productionRoutes.projectId, project.id));
+    const reopened = await owner.send('POST', resubmit, {});
+    expect(reopened.status).toBe(200);
+    expect((await reopened.json()).studio).toMatchObject({ slug: ours.slug, status: 'active', url: 'https://' + hostname });
     await db.delete(projects).where(eq(projects.id, project.id));
     expect(JSON.stringify(await other.get())).not.toContain(ours.slug);
   } finally {
