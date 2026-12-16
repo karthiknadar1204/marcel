@@ -17,10 +17,28 @@
 .custom-state svg { width: 16px; height: 16px; }
 .custom-domain p[role=alert] { color: #ff9d9d; }
 .custom-domain label { margin-top: .85rem; border-top: 1px solid var(--ws-rule); padding-top: .9rem; }
-.dns-record { display: grid; grid-template-columns: auto minmax(0, 2fr) minmax(0, 3fr); gap: .85rem; margin-top: .9rem; padding: .8rem; border: 1px solid var(--ws-rule); background: #050505; border-radius: 8px; }
+.domain-steps { margin-top: .85rem; border-top: 1px solid var(--ws-rule); }
+.domain-step { border-color: var(--ws-rule); }
+.domain-step [data-slot=accordion-trigger] { align-items: center; justify-content: flex-start; padding: .8rem 0; gap: .65rem; }
+.domain-step [data-slot=accordion-trigger]:disabled { color: #999; opacity: 1; }
+.domain-step [data-slot=accordion-trigger]:disabled svg { display: none; }
+.step-number { display: grid; place-items: center; flex: none; height: 1.375rem; width: 1.375rem; color: #aaa; font-size: .74rem; border: 1px solid #393939; border-radius: 50%; }
+[aria-current=step] .step-number { background: #ededed; border-color: #ededed; color: #090909; }
+.step-number[data-complete=true] { color: #51d9a5; background: #072b20; border-color: #114936; }
+.step-number svg { width: 14px; height: 14px; }
+.domain-step [data-slot=accordion-content] > div { padding: 0 0 1.05rem 2rem; }
+.domain-step [data-slot=accordion-content] p { margin: 0; }
+.dns-record { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.8fr); gap: 1.2rem; margin-top: .9rem; padding: .8rem; border: 1px solid var(--ws-rule); background: #050505; border-radius: 8px; }
 .dns-record dt { font-size: .76rem; color: #aaa; margin-bottom: .2rem; }
 .dns-record dd { justify-content: space-between; font: .75rem/1.6 var(--font-geist-mono), monospace; min-height: 24px; }
 .dns-record.validation { grid-template-columns: minmax(0, 1fr); }
+.dns-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; font-size: .75rem; color: #a3a3a3; line-height: 1.5; margin-top: .65rem; }
+.dns-hint dl > div, .dns-hint dd { display: flex; align-items: center; gap: .35rem; }
+.dns-hint dt { flex: none; }
+.dns-hint dl, .dns-hint dd, .dns-record code { min-width: 0; }
+.dns-hint code { color: #d4d4d4; }
+.dns-hint button { flex-shrink: 0; }
 @media(max-width: 940px) {
-  .dns-record { grid-template-columns: minmax(0, 1fr); }
+  .dns-record { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+  .domain-step [data-slot=accordion-content] > div { padding-left: 0; }
 }

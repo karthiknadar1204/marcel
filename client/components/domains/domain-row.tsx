@@ -1,6 +1,7 @@
 "use client";
 
 import { IconCircleCheck, IconClock, IconRefresh, IconTrash } from "@tabler/icons-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { changeDomain } from "@/actions/domain";
@@ -11,27 +12,21 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import type { CustomDomain, DomainChange } from "@/types/domain";
 import { Records } from "./records";
+import { domainSetup, steps } from "./setup";
 
-function status(domain: CustomDomain) {
-  if (domain.removing) return "Removing";
-  if (!domain.verified) return "Verify ownership";
-  if (domain.active) return "Connected";
-  if (!domain.target) return "Configuring";
-  if (!domain.routing && (domain.mode === "cloudfront" || domain.tls === "active")) return "DNS pending";
-  return "HTTPS pending";
-}
+type Props = { workspace: string; projectId: string; domain: CustomDomain; primary?: string; productionReady: boolean };
 
-type Props = { workspace: string; projectId: string; domain: CustomDomain; primary?: string };
-
-export function DomainRow({ workspace, projectId, domain, primary }: Props) {
+export function DomainRow({ workspace, projectId, domain, primary, productionReady }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const { id, hostname, active, removing, verified } = domain;
+  const { id, hostname, active, removing } = domain;
+  const setup = domainSetup(domain, productionReady);
+  const step = removing || active ? undefined : setup.current;
   const wildcard = hostname.startsWith("*.");
-  const waiting = removing || (verified && domain.target && !active && ["pending", "pending-validation", "issued", "active"].includes(domain.tls));
+  const waiting = removing || (domain.provisioned && !active && ["pending", "pending-validation", "issued", "active"].includes(domain.tls));
 
   useEffect(() => {
     if (!waiting || error || pending || open) return;
@@ -60,9 +55,11 @@ export function DomainRow({ workspace, projectId, domain, primary }: Props) {
         {domain.primary && <span>Primary</span>}
       </div>
       <div className="custom-controls">
-        <Button variant="outline" size="sm" disabled={pending} onClick={() => apply({ action: "check", id })}>
-          {pending ? <Spinner /> : <IconRefresh />}{verified ? "Refresh" : "Verify"}
-        </Button>
+        {step === "production" ? <Button size="sm" variant="outline" nativeButton={false}
+          render={<Link href={`/${workspace}/projects/${projectId}/deployments`} />}>{steps[step].action}</Button>
+          : <Button variant="outline" size="sm" disabled={pending} onClick={() => apply({ action: "check", id })}>
+            {pending ? <Spinner /> : <IconRefresh />}{step ? steps[step].action : "Refresh"}
+          </Button>}
         {active && !wildcard && !domain.primary && <Button variant="outline" size="sm" disabled={pending}
           onClick={() => apply({ action: "primary", id })}>Make primary</Button>}
         {!removing && <Dialog open={open} onOpenChange={next => { if (!pending) setOpen(next); }}>
@@ -85,14 +82,15 @@ export function DomainRow({ workspace, projectId, domain, primary }: Props) {
     </header>
     <div role="status" className="custom-state">
       {active ? <IconCircleCheck className="text-emerald-400" /> : <IconClock className="text-amber-400" />}
-      {status(domain)}{active && " · HTTPS"}{message && <span> · {message}</span>}
+      {step && `Step ${setup.order.indexOf(step) + 1} of ${setup.order.length}`}
+      {removing && "Removing"}{active && "Connected · HTTPS"}{message && <span> · {message}</span>}
     </div>
-    {!active && <Records domain={domain} />}
+    {error && <p role="alert">{error}</p>}
+    {!active && <Records domain={domain} setup={setup} />}
     {!wildcard && !domain.primary && (domain.redirect || (active && primary)) && <label>
       Redirect to {primary || "primary domain"} (308)
       <Switch disabled={pending} checked={domain.redirect}
         onCheckedChange={enabled => apply({ action: "redirect", id, enabled })} />
     </label>}
-    {error && <p role="alert">{error}</p>}
   </article>;
 }

@@ -13,6 +13,7 @@ export async function changeDomain(workspace: string, id: string, input: DomainC
   if (response === null || response?.status === 401) redirect("/login");
   if (!response?.ok) {
     const body = await response?.json().catch(() => null);
+    if (input.action === "check") revalidatePath(`/${user.workspaceSlug}/projects/${id}/domains`);
     return String(body?.error ?? "Couldn’t update this domain. Try again.");
   }
   revalidatePath(`/${user.workspaceSlug}`, "layout");

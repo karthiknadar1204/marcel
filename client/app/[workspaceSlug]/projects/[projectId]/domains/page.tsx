@@ -18,7 +18,7 @@ export default async function Domains({ params }: PageProps<"/[workspaceSlug]/pr
     <div className="domain-heading"><h1>Domains</h1><AddDomain workspace={workspaceSlug} projectId={projectId} /></div>
     <h2>Custom domains</h2>
     {custom.length ? custom.map(domain => <DomainRow key={domain.id} workspace={workspaceSlug} projectId={projectId}
-      domain={domain} primary={primary} />) : <div className="workspace-panel domain-list">
+      domain={domain} primary={primary} productionReady={result.productionReady} />) : <div className="workspace-panel domain-list">
       <p>Connect a domain you own to production. Marcel manages HTTPS and keeps the domain on your live release.</p>
     </div>}
     <h2>Production</h2>

@@ -49,7 +49,7 @@ export function AddDomain({ workspace, projectId }: { workspace: string; project
           </label>
           <p className="mt-1 text-xs leading-relaxed text-neutral-400">{serving
             ? "Set up a temporary validation redirect on your current host. Switch DNS after HTTPS is ready."
-            : "Verify ownership with a TXT record, then point DNS to Marcel for automatic HTTPS."}</p>
+            : "Verify ownership with a TXT record. Marcel will show the remaining DNS records before you switch traffic."}</p>
         </div>
         {error && <p className="text-sm text-red-300" role="alert">{error}</p>}
         <DialogFooter>
