@@ -122,6 +122,8 @@ function ControlsPanel({ w }: { w: WorldState }) {
           "Take a car, exit a ride or enter a studio",
           "Q / C",
           "Climb / descend",
+          "Click ground / X",
+          "Mouse look · Esc releases the cursor",
           "Drag / scroll",
           "Look around or zoom",
           "1  2  3  4  5",

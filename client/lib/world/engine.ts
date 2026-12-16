@@ -25,6 +25,7 @@ export type Hud = {
   heading: number;
   fps: number;
   first: boolean;
+  mouseLook: boolean;
   nearbyCar: string | null;
   race: { elapsed: number; index: number; flight: boolean } | null;
 };
@@ -33,6 +34,7 @@ export const initialHud: Hud = {
   heading: spawn.yaw,
   fps: 0,
   first: false,
+  mouseLook: false,
   nearbyCar: null,
   race: null,
 };
@@ -45,6 +47,7 @@ type Events = {
   finish: (time: number, flight: boolean) => void;
   land: (name: string, score: number) => void;
   lost: () => void;
+  notify: (message: string) => void;
 };
 export type Game = ReturnType<typeof createGame>;
 
@@ -111,12 +114,13 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     const slot = slotAt(x, y);
     if (typeof slot === "string") events.award(slot);
     else if (slot >= 0) events.pick(slot);
+    return slot !== -1;
   }
-  const controls = new Controls(canvas, motion, pick, abort.signal);
+  const controls = new Controls(canvas, motion, pick, events.notify, abort.signal);
   canvas.addEventListener(
     "pointermove",
     (event) => {
-      if (event.pointerType !== "mouse" || event.buttons || controls.paused) return;
+      if (event.pointerType !== "mouse" || event.buttons || controls.paused || controls.mouseLook) return;
       canvas.toggleAttribute("data-interactive", slotAt(event.clientX, event.clientY) !== -1);
     },
     { signal: abort.signal },
@@ -135,6 +139,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     camera.first = false;
     actor.setFirstPerson(false);
     if (studio) {
+      controls.releaseMouse();
       room.attach(actor.root, players.root);
       motion.teleport({ ...target, mode: "walk", district: Math.floor(studio.slot / lots.length) });
     } else {
@@ -285,6 +290,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
         motion.heading !== lastHud.heading ||
         fps !== lastHud.fps ||
         camera.first !== lastHud.first ||
+        controls.mouseLook !== lastHud.mouseLook ||
         race ||
         lastHud.race
       ) {
@@ -294,6 +300,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
           heading: motion.heading,
           fps,
           first: camera.first,
+          mouseLook: controls.mouseLook,
           race: race && { elapsed: race.elapsed, index: race.index, flight: race.flight },
         };
         events.hud(lastHud);
@@ -305,7 +312,8 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     cancelAnimationFrame(frame);
     controls.clear();
     last = frames = lastMeasure = 0;
-    if (!document.hidden) frame = requestAnimationFrame(update);
+    if (document.hidden) controls.releaseMouse();
+    else frame = requestAnimationFrame(update);
   }
   document.addEventListener("visibilitychange", visibility, { signal: abort.signal });
   frame = requestAnimationFrame(update);
@@ -335,6 +343,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     },
     pause(active: boolean) {
       controls.paused = active;
+      if (active) controls.releaseMouse();
       controls.clear();
     },
     setRankings(studios: Studio[], winners: Winner[]) {

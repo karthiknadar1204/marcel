@@ -254,6 +254,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
         hud: syncRadio,
         pick: onPick,
         award: onAward,
+        notify: toast,
         lost,
         collect(i) {
           sound.collect();
