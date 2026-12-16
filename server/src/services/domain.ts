@@ -1,4 +1,3 @@
-import { Resolver } from 'node:dns/promises';
 import { eq } from 'drizzle-orm';
 import { wildcardCertificate } from '../config/wildcard';
 import { db, type Transaction } from '../config/db';
@@ -8,13 +7,13 @@ import { detachTenant, refreshTenant } from '../integrations/aws/domain-tenant';
 import { domains } from '../models';
 import { lockDomain, lockDomains, requireProduction } from '../repositories/domain';
 import type { DomainRequest } from '../validators/domain';
-import { domainActive, verifyOwnership, type Domain } from './domain-dns';
+import { domainActive, domainResolvers, verifyOwnership, type Domain } from './domain-dns';
 
 async function reserveHostname(userId: string, projectId: string, id: string) {
   return db.transaction(async tx => {
     const { row } = await lockDomain(tx, userId, projectId, id);
     if (row.removing || row.tenantId) return false;
-    await verifyOwnership(row, new Resolver({ timeout: 2500, tries: 2 }));
+    await verifyOwnership(row, domainResolvers());
     if (row.verifiedAt) return false;
     await tx.update(domains).set({ verifiedAt: new Date() }).where(eq(domains.id, id));
     return true;

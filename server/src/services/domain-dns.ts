@@ -1,4 +1,4 @@
-import type { Resolver } from 'node:dns/promises';
+import { Resolver } from 'node:dns/promises';
 import { getDomain } from 'tldts';
 import { ServiceError } from '../errors/service-error';
 import type { domains } from '../models';
@@ -40,24 +40,56 @@ export function domainDetails(row: Domain, defaultTarget: string | undefined) {
   };
 }
 
-async function txtValues(name: string, resolver: Resolver) {
-  const records = await resolver.resolveTxt(name).catch(error => {
-    if (['ENODATA', 'ENOTFOUND'].includes(error.code)) return [];
-    throw new ServiceError(503, 'The DNS lookup failed. Try again shortly.');
-  });
-  return records.map(parts => parts.join(''));
+export function domainResolvers() {
+  const options = { timeout: 1500, tries: 2 };
+  const fallback = new Resolver(options);
+  fallback.setServers(['1.1.1.1', '8.8.8.8']);
+  return [new Resolver(options), fallback];
 }
 
-export async function verifyOwnership(row: Pick<Domain, 'hostname' | 'token'>, resolver: Resolver) {
+function missingRecord(error: NodeJS.ErrnoException) {
+  return error.code === 'ENODATA' || error.code === 'ENOTFOUND';
+}
+
+async function matchesDns(resolvers: Resolver[], check: (resolver: Resolver) => Promise<boolean>) {
+  let answered = false;
+  for (const resolver of resolvers) {
+    const match = await check(resolver).catch(error => missingRecord(error) ? false : null);
+    if (match === null) continue;
+    answered = true;
+    if (match) return true;
+  }
+  if (!answered) throw new ServiceError(503, 'The DNS lookup failed. Try again shortly.');
+  return false;
+}
+
+function matchesTxt(name: string, resolvers: Resolver[], matches: (value: string) => boolean) {
+  return matchesDns(resolvers, async resolver => {
+    const records = await resolver.resolveTxt(name);
+    return records.some(parts => matches(parts.join('')));
+  });
+}
+
+export function hasAddress(hostname: string, resolvers: Resolver[]) {
+  return matchesDns(resolvers, async resolver => {
+    const answers = await Promise.allSettled([resolver.resolve4(hostname), resolver.resolve6(hostname)]);
+    if (answers.some(answer => answer.status === 'fulfilled' && answer.value.length)) return true;
+    for (const answer of answers) {
+      if (answer.status === 'rejected' && !missingRecord(answer.reason)) throw answer.reason;
+    }
+    return false;
+  });
+}
+
+export async function verifyOwnership(row: Pick<Domain, 'hostname' | 'token'>, resolvers: Resolver[]) {
   const record = ownership(row);
-  if (!(await txtValues(record.name, resolver)).includes(record.value)) {
+  if (!await matchesTxt(record.name, resolvers, value => value === record.value)) {
     throw new ServiceError(422, 'The _marcel TXT record is missing or has a different value. Check the record and allow time for DNS to update.');
   }
 }
 
-export async function verifyChallenge(record: { name: string; value: string }, resolver: Resolver) {
-  const values = await txtValues(record.name, resolver);
-  if (!values.some(value => value.toLowerCase().replace(/\.$/, '') === record.value)) {
+export async function verifyChallenge(record: { name: string; value: string }, resolvers: Resolver[]) {
+  if (!await matchesTxt(record.name, resolvers, value => value.toLowerCase().replace(/\.$/, '') === record.value)) {
     throw new ServiceError(422, 'The _cf-challenge TXT record is missing or has a different value. Check the record and allow time for DNS to update.');
   }
 }

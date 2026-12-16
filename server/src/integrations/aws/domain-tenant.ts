@@ -3,12 +3,11 @@ import {
   GetDistributionTenantCommand, GetManagedCertificateDetailsCommand, UpdateDistributionTenantCommand,
   VerifyDnsConfigurationCommand,
 } from '@aws-sdk/client-cloudfront';
-import { Resolver } from 'node:dns/promises';
 import { wildcardCertificate } from '../../config/wildcard';
 import { ServiceError } from '../../errors/service-error';
 import type { domains } from '../../models/domain';
 import { cdn } from './cdn';
-import { cloudFrontChallenge, usesManagedDns, verifyChallenge } from '../../services/domain-dns';
+import { cloudFrontChallenge, domainResolvers, hasAddress, usesManagedDns, verifyChallenge } from '../../services/domain-dns';
 import { defaultConnectionGroup, ensureTemplate } from './domain-routing';
 import { certificateClient } from './domain-certificates';
 
@@ -32,7 +31,7 @@ async function managedGroup(row: Domain) {
   const group = await defaultConnectionGroup();
   if (!group) throw new ServiceError(503, 'CloudFront is preparing the DNS target. Refresh in a minute.');
   const challenge = cloudFrontChallenge(row, group.target);
-  if (challenge) await verifyChallenge(challenge, new Resolver({ timeout: 2500, tries: 2 }));
+  if (challenge) await verifyChallenge(challenge, domainResolvers());
   return group;
 }
 
@@ -80,9 +79,10 @@ export async function refreshTenant(row: Domain) {
       tls = 'active';
     }
   }
+  const routed = dns.DnsConfigurationList?.some(item => item.Domain === row.hostname && item.Status === 'valid-configuration');
   return {
     tenantId: Id, target: group.ConnectionGroup?.RoutingEndpoint ?? null, tls,
-    routing: !!dns.DnsConfigurationList?.some(item => item.Domain === row.hostname && item.Status === 'valid-configuration'),
+    routing: !!routed && (row.hostname.startsWith('*.') || await hasAddress(row.hostname, domainResolvers())),
     validationUrl: validation?.RedirectFrom ?? null, validationRedirect: validation?.RedirectTo ?? null,
   };
 }

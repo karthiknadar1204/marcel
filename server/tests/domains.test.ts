@@ -9,7 +9,7 @@ import { db } from '../src/config/db';
 import { deployments, domains, productionRoutes, projects, user } from '../src/models';
 import { pendingDomains } from '../src/repositories/domain';
 import { domainRequest } from '../src/validators/domain';
-import { cloudFrontChallenge, verifyChallenge, verifyOwnership } from '../src/services/domain-dns';
+import { cloudFrontChallenge, hasAddress, verifyChallenge, verifyOwnership } from '../src/services/domain-dns';
 
 test('normalizes hostnames, rejects invalid targets and prohibits arbitrary redirect URLs', () => {
   const add = (hostname: string) => domainRequest.safeParse({ action: 'add', hostname, mode: 'cloudfront' });
@@ -35,29 +35,44 @@ test('only managed root domains require the CloudFront TXT step', () => {
 });
 
 const dnsmasq = process.env.TEST_DNSMASQ;
-test.skipIf(!dnsmasq)('checks both independent TXT records against a local DNS server', async () => {
+function startDns(port: number, token: string, target: string) {
+  const dns = Bun.spawn(['sh', '-c', 'ulimit -n 1024 && exec "$@"', 'dns', dnsmasq!, '--no-daemon', '--no-resolv', '--no-hosts', '--conf-file=/dev/null',
+    '--bind-interfaces', '--listen-address=127.0.0.1', '--port=' + port, '--local=/example.org/',
+    '--host-record=v4.example.com,192.0.2.1', '--host-record=v6.example.com,2001:db8::1',
+    '--txt-record=_marcel.docs.example.com,marcel-verification=' + token,
+    '--txt-record=_cf-challenge.example.com,' + target], { stderr: 'pipe' });
+  const resolver = new Resolver({ timeout: 1000, tries: 2 });
+  resolver.setServers(['127.0.0.1:' + port]);
+  return { dns, resolver };
+}
+
+test.skipIf(!dnsmasq)('checks fresh DNS after stale ownership and CloudFront records and requires a routed address', async () => {
   const row = { hostname: 'docs.example.com', token: crypto.randomUUID() };
   const challenge = cloudFrontChallenge({ hostname: 'example.com', mode: 'cloudfront' }, 'group.cloudfront.net')!;
   const port = 20000 + Math.floor(Math.random() * 30000);
-  const dns = Bun.spawn(['sh', '-c', 'ulimit -n 1024 && exec "$@"', 'dns', dnsmasq!, '--no-daemon', '--no-resolv', '--no-hosts', '--conf-file=/dev/null',
-    '--bind-interfaces', '--listen-address=127.0.0.1', '--port=' + port, '--local=/example.org/',
-    '--txt-record=_marcel.docs.example.com,marcel-verification=' + row.token,
-    '--txt-record=_cf-challenge.example.com,GROUP.cloudfront.net.'], { stderr: 'pipe' });
+  const stale = startDns(port, crypto.randomUUID(), 'old.cloudfront.net');
+  const fresh = startDns(port + 1, row.token, 'GROUP.cloudfront.net.');
+  const resolvers = [stale.resolver, fresh.resolver];
   try {
-    const resolver = new Resolver({ timeout: 1000, tries: 2 });
-    resolver.setServers(['127.0.0.1:' + port]);
-    for (let i = 0; i < 20; i++) {
-      if (await resolver.resolveTxt('_marcel.' + row.hostname).catch(() => null)) break;
-      await Bun.sleep(50);
+    for (const resolver of resolvers) {
+      for (let i = 0; i < 20; i++) {
+        if (await resolver.resolveTxt('_marcel.' + row.hostname).catch(() => null)) break;
+        await Bun.sleep(50);
+      }
     }
-    await verifyOwnership(row, resolver);
-    await expect(verifyOwnership({ ...row, token: crypto.randomUUID() }, resolver)).rejects.toMatchObject({ status: 422 });
-    await verifyChallenge(challenge, resolver);
-    await expect(verifyChallenge({ ...challenge, value: 'wrong.cloudfront.net' }, resolver)).rejects.toMatchObject({ status: 422 });
-    await expect(verifyChallenge({ ...challenge, name: '_cf-challenge.example.org' }, resolver)).rejects.toThrow('_cf-challenge');
+    await expect(verifyOwnership(row, [stale.resolver])).rejects.toMatchObject({ status: 422 });
+    await verifyOwnership(row, resolvers);
+    await expect(verifyOwnership({ ...row, token: crypto.randomUUID() }, resolvers)).rejects.toMatchObject({ status: 422 });
+    await verifyChallenge(challenge, resolvers);
+    await expect(verifyChallenge({ ...challenge, value: 'wrong.cloudfront.net' }, resolvers)).rejects.toMatchObject({ status: 422 });
+    await expect(verifyChallenge({ ...challenge, name: '_cf-challenge.example.org' }, resolvers)).rejects.toThrow('_cf-challenge');
+    expect(await hasAddress('example.org', resolvers)).toBe(false);
+    expect(await hasAddress('v4.example.com', resolvers)).toBe(true);
+    expect(await hasAddress('v6.example.com', resolvers)).toBe(true);
   } finally {
-    dns.kill();
-    await dns.exited;
+    stale.dns.kill();
+    fresh.dns.kill();
+    await Promise.all([stale.dns.exited, fresh.dns.exited]);
   }
 });
 
