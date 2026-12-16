@@ -1,3 +1,9 @@
+import { Button } from '@/components/ui/button';
+import {
+  Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxTrigger,
+} from '@/components/ui/combobox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
 const FALLBACK_TIMEZONES = ['UTC', 'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'America/Sao_Paulo', 'Asia/Kolkata', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney'];
 
 let timezones: { value: string; label: string }[] | undefined;
@@ -19,30 +25,39 @@ function timezoneOptions() {
   return timezones;
 }
 
-export function TimezoneSelect({ value, onChange }: { value: string; onChange: (tz: string) => void }) {
-  const options = timezoneOptions();
-  return (
-    <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
+type ChoiceProps = { id: string; value: string; onChange: (value: string) => void };
 
-      {!options.some((o) => o.value === value) && <option value={value}>{value}</option>}
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  );
+export function TimezoneSelect({ id, value, onChange }: ChoiceProps) {
+  const zones = timezoneOptions();
+  const selected = zones.find(zone => zone.value === value);
+  const options = selected ? zones : [{ value, label: value }, ...zones];
+  return <Combobox items={options} value={selected ?? options[0]} autoHighlight
+    itemToStringLabel={item => item.label} isItemEqualToValue={(a, b) => a.value === b.value}
+    onValueChange={item => { if (item) onChange(item.value); }}>
+    <ComboboxTrigger id={id} render={<Button type="button" variant="outline" className="h-10 w-full min-w-0 justify-between" />}>
+      <span className="truncate">{selected?.label ?? value}</span>
+    </ComboboxTrigger>
+    <ComboboxContent className="min-w-0">
+      <ComboboxInput aria-label="Search time zones" showTrigger={false} placeholder="Search time zones…" />
+      <ComboboxEmpty>No matching time zones</ComboboxEmpty>
+      <ComboboxList>{(zone: typeof options[number]) =>
+        <ComboboxItem key={zone.value} value={zone}>{zone.label}</ComboboxItem>}
+      </ComboboxList>
+    </ComboboxContent>
+  </Combobox>;
 }
 
-const CURRENCIES = ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'SGD', 'JPY', 'BRL'];
+export function Choice({ id, value, onChange, options }: ChoiceProps & { options: string[] }) {
+  return <Select value={value} onValueChange={item => { if (item) onChange(item); }}>
+    <SelectTrigger id={id} className="min-h-10 w-full"><SelectValue /></SelectTrigger>
+    <SelectContent align="start" alignItemWithTrigger={false}>
+      {options.map(option => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+    </SelectContent>
+  </Select>;
+}
 
-export function CurrencySelect({ value, onChange }: { value: string; onChange: (currency: string) => void }) {
-  return (
-    <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
-      {!CURRENCIES.includes(value) && <option value={value}>{value}</option>}
-      {CURRENCIES.map((c) => (
-        <option key={c}>{c}</option>
-      ))}
-    </select>
-  );
+const currencies = ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'SGD', 'JPY', 'BRL'];
+
+export function CurrencySelect(props: ChoiceProps) {
+  return <Choice {...props} options={currencies.includes(props.value) ? currencies : [props.value, ...currencies]} />;
 }

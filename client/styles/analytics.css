@@ -148,3 +148,49 @@
 @keyframes ml-rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes ml-fade { from { opacity: 0; } }
 @keyframes ml-pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+
+.analytics-settings { gap: 0; min-width: 0; }
+.analytics-settings-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .7rem;
+  padding-block: .8rem;
+  border-bottom: 1px solid var(--ws-rule);
+}
+.analytics-settings-bar [data-slot="tabs-list"] { max-width: 100%; flex-wrap: wrap; height: auto; justify-content: start; padding: 0; }
+.analytics-settings-bar [data-slot="tabs-trigger"] { flex: none; height: 32px; padding-inline: .6rem; font-size: .84rem; }
+.analytics-settings-bar [data-slot="tabs-trigger"][data-active] { color: white; background: #1e1e1e; }
+.analytics-settings-bar [data-slot="tabs-trigger"]::after { display: none; }
+.analytics-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 31%);
+  gap: 1.15rem;
+  align-items: start;
+  margin-top: 1.4rem;
+}
+.analytics-guide {
+  border-radius: .5rem;
+  background: var(--ws-surface);
+  border: 1px solid var(--ws-rule);
+  padding: 1.25rem;
+}
+.analytics-guide h2 { margin-bottom: 1.15rem; }
+.analytics-guide ol { display: grid; gap: 1.4rem; }
+.analytics-guide li { display: flex; gap: .7rem; font-size: .875rem; }
+.analytics-guide li svg { width: 18px; height: 18px; flex: none; color: #bbb; margin-top: 2px; }
+.analytics-guide li p, .analytics-guide dt { color: var(--ws-muted); font-size: .81rem; line-height: 1.55; }
+.analytics-guide li p, .analytics-guide dd { margin-top: .25rem; }
+.analytics-sections { display: grid; gap: 1rem; margin-block: 1.4rem; grid-template-columns: minmax(0, 1fr); max-width: 60rem; }
+.analytics-settings [data-slot="tabs-content"] { min-width: 0; }
+.analytics-settings [data-slot="tabs-content"][hidden] { display: none; }
+@media (max-width: 880px), (min-width: 1001px) and (max-width: 1140px) {
+  .analytics-setup { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 639px) {
+  .analytics-settings-bar [data-slot="tabs-list"] { width: 100%; gap: 0; justify-content: space-between; }
+  .analytics-settings-bar [data-slot="tabs-trigger"] { padding-inline: clamp(.22rem, 1.4vw, .6rem); font-size: .78rem; }
+  .analytics-settings [data-slot="tabs-trigger"] svg { display: none; }
+  .analytics-setup { gap: 1rem; margin-top: 1rem; }
+}

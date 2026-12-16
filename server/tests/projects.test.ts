@@ -46,7 +46,7 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
   const [owner] = accounts;
   const { test: helpers } = await betterAuth({ ...auth.options, plugins: [testUtils()] }).$context;
   const login = await helpers.login({ userId: owner.userId });
-  const other = await helpers.saveUser(helpers.createUser({ email: `${crypto.randomUUID()}@example.test` }));
+  const other = await helpers.saveUser(helpers.createUser({ workspaceSlug: crypto.randomUUID(), email: `${crypto.randomUUID()}@example.test` }));
   const guest = await helpers.login({ userId: other.id });
   const name = `test-${crypto.randomUUID()}`;
   const value = crypto.randomUUID();

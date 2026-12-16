@@ -15,7 +15,7 @@ test('analytics requires a Marcel session',async () => {
 
 test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attribution and privacy', async () => {
   const { test: helpers } = await betterAuth({ ...auth.options, plugins: [testUtils()] }).$context;
-  const create = async () => helpers.saveUser(helpers.createUser({ email: `${crypto.randomUUID()}@example.test` }));
+  const create = async () => helpers.saveUser(helpers.createUser({ workspaceSlug: crypto.randomUUID(), email: `${crypto.randomUUID()}@example.test` }));
   const owner = await create();
   const guest = await create();
   try {

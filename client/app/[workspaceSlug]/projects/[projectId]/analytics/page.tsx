@@ -7,6 +7,8 @@ export default async function AnalyticsPage({ params }: PageProps<"/[workspaceSl
   const { projectId } = await params;
   const [project, domains] = await Promise.all([getProject(projectId), getDomains(projectId)]);
   if (!project) return null;
-  return <ProjectAnalytics name={project.name} production={project.production.url}
-    previews={domains?.branches.map(branch => branch.url) ?? []} />;
+  const previews = new Set(domains?.branches.map(branch => branch.url));
+  if (project.fallback?.environment === "preview" && project.fallback.previewUrl) previews.add(project.fallback.previewUrl);
+  return <ProjectAnalytics name={project.name} production={project.production.current ? project.production.url : ""}
+    previews={[...previews]} />;
 }
