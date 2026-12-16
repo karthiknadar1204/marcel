@@ -7,6 +7,7 @@ import app from '../src/app';
 import { auth } from '../src/config/auth';
 import { db } from '../src/config/db';
 import { deployments, domains, productionRoutes, projects, user } from '../src/models';
+import { pendingDomains } from '../src/repositories/domain';
 import { domainRequest } from '../src/validators/domain';
 import { cloudFrontChallenge, verifyChallenge, verifyOwnership } from '../src/services/domain-dns';
 
@@ -102,6 +103,13 @@ test.skipIf(!process.env.TEST_MARCEL_FEATURES)('project domain API enforces owne
     expect((await post(add, headers)).status).toBe(200);
     const [reassigned] = await read();
     expect(reassigned.ownership.value).not.toBe(domain.ownership.value);
+    const queued = async () => (await pendingDomains()).some(row => row.id === reassigned.id);
+    const update = (state: Partial<typeof domains.$inferInsert>) =>
+      db.update(domains).set(state).where(eq(domains.id, reassigned.id));
+    const verifiedAt = new Date();
+    await update({ verifiedAt });
+    expect(await queued()).toBe(false);
+    await update({ verifiedAt: null });
 
     const [release] = await db.insert(deployments).values({
       projectId: one.id, repository: one.repository, repositoryId: one.repositoryId, commitSha: 'a'.repeat(40),
@@ -110,8 +118,15 @@ test.skipIf(!process.env.TEST_MARCEL_FEATURES)('project domain API enforces owne
     }).returning();
     const host = one.id + '.cloudfront.net';
     await db.insert(productionRoutes).values({ projectId: one.id, host, currentId: release.id });
-    await db.update(domains).set({ verifiedAt: new Date(), tls: 'active', routing: true })
-      .where(eq(domains.id, reassigned.id));
+    expect(await queued()).toBe(false);
+    await update({ verifiedAt });
+    expect(await queued()).toBe(true);
+    await update({ verifiedAt: new Date(Date.now() - 73 * 3600000) });
+    expect(await queued()).toBe(false);
+    await update({ verifiedAt, tenantId: 'dt_test', tls: 'issued' });
+    expect(await queued()).toBe(true);
+    await update({ tls: 'active', routing: true });
+    expect(await queued()).toBe(false);
     expect((await post({ action: 'primary', id: reassigned.id }, headers)).status).toBe(200);
     const production = async () => (await (await app.request(path, { headers })).json()).production;
     expect(await production()).toMatchObject({ url: 'https://' + hostname, generatedUrl: 'https://' + host });
@@ -119,6 +134,7 @@ test.skipIf(!process.env.TEST_MARCEL_FEATURES)('project domain API enforces owne
     expect(list.projects[0].productionUrl).toBe('https://' + hostname);
     await db.update(domains).set({ routing: false }).where(eq(domains.id, reassigned.id));
     expect((await production()).url).toBe('https://' + host);
+    expect(await queued()).toBe(true);
   } finally {
     await db.delete(user).where(inArray(user.id, ids));
   }

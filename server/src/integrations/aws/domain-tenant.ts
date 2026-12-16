@@ -38,8 +38,8 @@ async function managedGroup(row: Domain) {
 
 async function createTenant(row: Domain) {
   const Arn = wildcardCertificate(row.hostname);
-  const DistributionId = await ensureTemplate(row.projectId);
   const group = usesManagedDns(row) ? await managedGroup(row) : undefined;
+  const DistributionId = await ensureTemplate(row.projectId);
   const result = await certificateClient().send(new CreateDistributionTenantCommand({
     ConnectionGroupId: group?.id,
     Tags: { Items: [{ Key: 'Marcel', Value: 'custom-domain' }] },

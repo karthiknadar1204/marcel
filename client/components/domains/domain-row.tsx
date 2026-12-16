@@ -20,30 +20,31 @@ export function DomainRow({ workspace, projectId, domain, primary, productionRea
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ message: string; step?: string } | null>(null);
   const [message, setMessage] = useState("");
   const { id, hostname, active, removing } = domain;
   const setup = domainSetup(domain, productionReady);
   const step = removing || active ? undefined : setup.current;
   const wildcard = hostname.startsWith("*.");
-  const waiting = removing || (domain.provisioned && !active && ["pending", "pending-validation", "issued", "active"].includes(domain.tls));
+  const waiting = removing || (productionReady && domain.verified && !active &&
+    ["pending", "pending-validation", "issued", "active"].includes(domain.tls));
 
   useEffect(() => {
-    if (!waiting || error || pending || open) return;
+    if (!waiting || pending || open) return;
     const timer = setInterval(() => {
       if (document.visibilityState !== "visible") return;
       router.refresh();
     }, 30000);
     return () => clearInterval(timer);
-  }, [waiting, error, pending, open, router]);
+  }, [waiting, pending, open, router]);
 
   function apply(input: DomainChange) {
-    setError("");
+    setError(null);
     setMessage("");
     start(async () => {
       const problem = await changeDomain(workspace, projectId, input);
       setOpen(false);
-      if (problem) setError(problem);
+      if (problem) setError({ message: problem, step: input.action === "check" ? step : undefined });
       else if (input.action === "check") setMessage("Checked just now");
     });
   }
@@ -85,7 +86,7 @@ export function DomainRow({ workspace, projectId, domain, primary, productionRea
       {step && `Step ${setup.order.indexOf(step) + 1} of ${setup.order.length}`}
       {removing && "Removing"}{active && "Connected · HTTPS"}{message && <span> · {message}</span>}
     </div>
-    {error && <p role="alert">{error}</p>}
+    {error && (!error.step || error.step === step) && <p role="alert">{error.message}</p>}
     {!active && <Records domain={domain} setup={setup} />}
     {!wildcard && !domain.primary && (domain.redirect || (active && primary)) && <label>
       Redirect to {primary || "primary domain"} (308)

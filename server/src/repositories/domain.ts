@@ -11,8 +11,10 @@ export function projectDomains(projectId: string) {
 export function pendingDomains() {
   return db.select({ id: domains.id, projectId: domains.projectId, userId: projects.userId })
     .from(domains).innerJoin(projects, eq(domains.projectId, projects.id))
+    .leftJoin(productionRoutes, eq(domains.projectId, productionRoutes.projectId))
     .where(or(eq(domains.removing, true), and(
-      isNotNull(domains.tenantId), sql`${domains.verifiedAt} > now() - interval '72 hours'`,
+      sql`${domains.verifiedAt} > now() - interval '72 hours'`,
+      isNotNull(productionRoutes.currentId), sql`${productionRoutes.host} like '%.cloudfront.net'`,
       or(inArray(domains.tls, ['pending', 'pending-validation', 'issued']),
         and(eq(domains.tls, 'active'), eq(domains.routing, false))),
     )));

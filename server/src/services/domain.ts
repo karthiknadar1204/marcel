@@ -27,7 +27,11 @@ async function cloud<T>(operation: Promise<T>): Promise<T> {
   } catch (error) {
     if (error instanceof ServiceError) throw error;
     const name = error instanceof Error ? error.name : 'unknown';
-    console.error('CloudFront domain request failed', name);
+    const requestId = (error as { $metadata?: { requestId?: string } })?.$metadata?.requestId;
+    console.error('CloudFront domain request failed', name, requestId);
+    if (['AccessDenied', 'AccessDeniedException', 'InvalidClientTokenId', 'ExpiredToken', 'CredentialsProviderError'].includes(name)) {
+      throw new ServiceError(503, 'Marcel could not access AWS to configure this domain. Keep your DNS records in place.');
+    }
     if (['CNAMEAlreadyExists', 'EntityAlreadyExists', 'DomainConflict', 'PreconditionFailed'].includes(name)) {
       throw new ServiceError(409, 'The domain is already in use or being updated. Check its existing connection before retrying.');
     }
