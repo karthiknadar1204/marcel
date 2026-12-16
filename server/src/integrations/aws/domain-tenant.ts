@@ -10,6 +10,7 @@ import type { domains } from '../../models/domain';
 import { cdn } from './cdn';
 import { cloudFrontChallenge, usesManagedDns, verifyChallenge } from '../../services/domain-dns';
 import { defaultConnectionGroup, ensureTemplate } from './domain-routing';
+import { certificateClient } from './domain-certificates';
 
 type Domain = typeof domains.$inferSelect;
 const name = (row: Domain) => 'marcel-' + row.id;
@@ -39,8 +40,9 @@ async function createTenant(row: Domain) {
   const Arn = wildcardCertificate(row.hostname);
   const DistributionId = await ensureTemplate(row.projectId);
   const group = usesManagedDns(row) ? await managedGroup(row) : undefined;
-  const result = await cdn.send(new CreateDistributionTenantCommand({
+  const result = await certificateClient().send(new CreateDistributionTenantCommand({
     ConnectionGroupId: group?.id,
+    Tags: { Items: [{ Key: 'Marcel', Value: 'custom-domain' }] },
     Name: name(row), DistributionId, Domains: [{ Domain: row.hostname }], Enabled: true, OnDomainTakeover: 'reject',
     Customizations: Arn ? { Certificate: { Arn } } : undefined,
     ManagedCertificateRequest: Arn ? undefined : { PrimaryDomainName: row.hostname, ValidationTokenHost: row.mode },
@@ -70,7 +72,7 @@ export async function refreshTenant(row: Domain) {
   let tls: string = details?.CertificateStatus ?? (arn ? 'issued' : 'pending');
   if (deployed && tls === 'issued' && arn) {
     if (tenant.Customizations?.Certificate?.Arn !== arn) {
-      await cdn.send(new UpdateDistributionTenantCommand({
+      await certificateClient().send(new UpdateDistributionTenantCommand({
         Id, IfMatch: etag, Enabled: true, OnDomainTakeover: 'reject',
         Customizations: { ...tenant.Customizations, Certificate: { Arn: arn } },
       }));
