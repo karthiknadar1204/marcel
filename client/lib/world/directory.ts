@@ -102,23 +102,36 @@ export function cleanUrl(raw: string) {
   return url.origin + url.pathname.replace(/\/+$/, "");
 }
 
-export async function request(path: string, method: string, body?: unknown) {
-  const response = await fetch("/api/world" + path, {
-    method,
-    cache: "no-store",
-    signal: AbortSignal.timeout(12000),
-    ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-  });
+async function readResponse(response: Response) {
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error ?? "Marcel couldn't reach the world. Please retry.");
   return data;
 }
 
-export async function directoryData() {
-  return worldSchema.parse(await request("", "GET"));
+type Mutation = "POST" | "PATCH" | "DELETE";
+
+export async function request(path: string, method: Mutation, body: unknown) {
+  const response = await fetch("/api/world" + path, {
+    method,
+    signal: AbortSignal.timeout(12000),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return readResponse(response);
 }
 
-export async function updateStudio(path: string, method: string, body: unknown) {
+export async function directoryData() {
+  const load = (timeout: number) =>
+    fetch("/api/world", { cache: "no-store", signal: AbortSignal.timeout(timeout) });
+  let response = await load(4000).catch(() => null);
+  if (!response || response.status >= 500) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    response = await load(7500);
+  }
+  return worldSchema.parse(await readResponse(response));
+}
+
+export async function updateStudio(path: string, method: Mutation, body: unknown) {
   return studioSchema.parse((await request("/studios" + path, method, body)).studio);
 }
 
