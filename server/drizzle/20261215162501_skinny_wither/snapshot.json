@@ -1,0 +1,76 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1b0aec88-029a-440e-94d4-97230fd2ec6a",
+  "prevIds": [
+    "cdf43bff-9ed7-4532-8192-4751afd60958"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "world_studios",
+        "submitted_url"
+      ],
+      "writes": [
+        "s|col|public.world_studios.submitted_url",
+        "n|col|public.world_studios.submitted_url",
+        "e|col|public.world_studios.submitted_url"
+      ],
+      "reads": [
+        "n|tbl|public.world_studios",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_studios"
+      ],
+      "writes": [
+        "s|ck|public.world_studios.world_studio_weekly_limit",
+        "n|ck|public.world_studios.world_studio_weekly_limit",
+        "e|ck|public.world_studios.world_studio_weekly_limit",
+        "n|con|public.world_studios.world_studio_weekly_limit"
+      ],
+      "reads": [
+        "n|tbl|public.world_studios",
+        "n|sch|public",
+        "n|col|public.world_studios.slot"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_studios",
+        "name": "submitted_url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_studios",
+        "name": "world_studio_weekly_limit",
+        "value": "\"slot\" < 100",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

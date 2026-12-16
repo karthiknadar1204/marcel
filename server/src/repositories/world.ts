@@ -1,11 +1,11 @@
-import { and, asc, eq, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import { previewDb, type Transaction } from '../config/db';
 import { ServiceError } from '../errors/service-error';
 import { domains, productionRoutes, projects, worldEvents, worldPlayers, worldStudios, worldDesigns, worldWeeks } from '../models';
 import type { PlayerState, StudioCreate, StudioDesign } from '../validators/world';
 import { activePrimary } from './production';
 import { categoryFor, place, weekStart } from '../services/world-competition';
-import { owns, siteUrl, type Identity } from './world-directory';
+import { owns, reservedDomain, siteUrl, type Identity } from './world-directory';
 import { changeWeek } from './world-week';
 
 const owned = (identity: Identity, slug: string) => and(owns(worldStudios, identity), eq(worldStudios.slug, slug));
@@ -47,13 +47,7 @@ export function studioDomain(url: string) {
 
 async function checkExternalDomain(tx: Transaction, url: string) {
   const host = studioDomain(url);
-  const aliases = [host, 'www.' + host];
-  const reserved = [...aliases, ...aliases.map(name => name.replace(/^[^.]+/, '*'))];
-  const [row] = await tx.select({
-    occupied: sql<boolean>`exists(select 1 from ${domains} where ${isNotNull(domains.verifiedAt)}
-      and ${inArray(domains.hostname, reserved)}) or exists(select 1 from ${productionRoutes}
-      where ${inArray(productionRoutes.host, aliases)})`,
-  }).from(sql`(values (1)) v`);
+  const [row] = await tx.select({ occupied: reservedDomain(sql<string>`${host}::text`) }).from(sql`(values (1)) v`);
   if (row.occupied) throw new ServiceError(409, 'This domain belongs to a Marcel project. Add it from the project list.');
 }
 
@@ -72,14 +66,15 @@ async function checkHostedProject(tx: Transaction, ownerId: string | null, proje
     .where(eq(sql`regexp_replace(lower(rtrim(${host}, '.')), '^www[.]', '')`, studioDomain(url)))
     .limit(1);
   if (duplicate) throw new ServiceError(409, 'This domain already has a studio.');
+  return url;
 }
 
 async function publish(tx: Transaction, identity: Identity, slug: string, input: StudioCreate) {
+  const submittedUrl = 'projectId' in input ? await checkHostedProject(tx, identity.ownerId, input.projectId) : null;
   if ('url' in input) await checkExternalDomain(tx, input.url);
-  else await checkHostedProject(tx, identity.ownerId, input.projectId);
   const occupied = await tx.select({ slot: worldStudios.slot }).from(worldStudios).where(isNotNull(worldStudios.slot));
   const slot = place(new Set(occupied.map(s => s.slot!)), input.category);
-  await tx.insert(worldStudios).values({ ...input, ...identity, slug, slot, banner: input.banner || null });
+  await tx.insert(worldStudios).values({ ...input, ...identity, slug, slot, submittedUrl, banner: input.banner || null });
 }
 
 export function insertStudio(identity: Identity, slug: string, input: StudioCreate) {

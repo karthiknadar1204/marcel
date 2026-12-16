@@ -50,7 +50,7 @@ export async function savePlayer(currentUserId: string, update: PlayerUpdate) {
 
 async function readDirectory(identity: Identity, voter: string) {
   const data = await directory(identity, voter);
-  if (data[0][0]?.startsAt.getTime() === weekStart(new Date()).getTime()) return data;
+  if (!data[5].length && data[0][0]?.startsAt.getTime() === weekStart(new Date()).getTime()) return data;
   await openWeek();
   refreshStudios();
   return directory(identity, voter);

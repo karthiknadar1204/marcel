@@ -1,9 +1,9 @@
-import { asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db, type Transaction } from '../config/db';
 import { ServiceError } from '../errors/service-error';
 import { worldDesigns, worldStudios, worldWeeks, type Standing } from '../models';
 import { capacity, categoryFor, place, weekDuration, weekStart } from '../services/world-competition';
-import { currentWeek, listings, siteUrl, type StudioRow } from './world-directory';
+import { currentWeek, listings, siteUrl, withdrawn, type StudioRow } from './world-directory';
 
 const studios = worldStudios;
 const lock = sql`select pg_advisory_xact_lock(hashtext('marcel.world.slot'))`;
@@ -15,21 +15,39 @@ function snapshot(row: StudioRow): Standing {
   return { slug, name, url, color, category, rank, votes, visits, clicks };
 }
 
+async function preserve(tx: Transaction, entries: (typeof worldDesigns.$inferInsert)[]) {
+  if (!entries.length) return;
+  await tx.insert(worldDesigns).values(entries.map(entry => ({
+    ...entry, banner: sql<string | null>`(select banner from world_studios where slug = ${entry.slug})`,
+  })));
+}
+
+async function releaseUnavailable(tx: Transaction) {
+  const unavailable = await withdrawn(tx);
+  if (!unavailable.length) return;
+  const entries = unavailable.map(({ ownerId, guestKey, projectId, externalUrl, submittedUrl, host, ...details }) => {
+    const url = externalUrl ?? submittedUrl ?? siteUrl(null, host);
+    if (!url) throw new ServiceError(409, 'Unable to retain an unavailable studio without a project URL.');
+    return { slug: details.slug, ownerId, guestKey, projectId, design: { ...details, url, rank: null } };
+  });
+  await preserve(tx, entries);
+  await tx.delete(studios).where(inArray(studios.slug, entries.map(entry => entry.slug)));
+}
+
 async function archive(tx: Transaction, startsAt: Date) {
   const rows = await listings(tx, null, null);
   const standings = rows.map(snapshot);
   const designs = rows.map(({ slug, ownerId, guestKey, projectId, furniture, description }, i) => ({
     slug, ownerId, guestKey, projectId, design: { ...standings[i], furniture, description },
-    banner: sql<string | null>`(select banner from world_studios where slug = ${slug})`,
   }));
-  if (designs.length) await tx.insert(worldDesigns).values(designs);
+  await preserve(tx, designs);
   standings.sort((a, b) => a.rank - b.rank);
   const winner = standings[0];
   await tx.update(worldWeeks).set({
     standings,
     banner: winner?.votes ? sql`(select banner from world_studios where slug = ${winner.slug})` : null,
   }).where(eq(worldWeeks.startsAt, startsAt));
-  if (rows.length) await tx.delete(studios).where(isNotNull(studios.slot));
+  if (rows.length) await tx.delete(studios).where(inArray(studios.slug, rows.map(row => row.slug)));
 }
 
 async function promote(tx: Transaction) {
@@ -46,6 +64,7 @@ async function promote(tx: Transaction) {
 }
 
 async function rotate(tx: Transaction, now: Date) {
+  await releaseUnavailable(tx);
   const [latest] = await currentWeek(tx);
   if (!latest) {
     await tx.update(studios).set({ slot: null }).where(isNotNull(studios.slot));

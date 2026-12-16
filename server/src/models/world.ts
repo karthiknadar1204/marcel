@@ -21,6 +21,7 @@ export const worldStudios = pgTable('world_studios', {
   ownerId: text('owner_id').references(() => user.id, { onDelete: 'cascade' }),
   projectId: uuid('project_id').unique().references(() => projects.id, { onDelete: 'cascade' }),
   url: text('url').unique(),
+  submittedUrl: text('submitted_url'),
   token: uuid('token').notNull().defaultRandom(),
   verifiedAt: timestamp('verified_at', { withTimezone: true }),
   name: text('name').notNull(),
@@ -38,6 +39,7 @@ export const worldStudios = pgTable('world_studios', {
 }, table => [
   check('world_studio_owner', sql`num_nonnulls(${table.ownerId}, ${table.guestKey}) = 1`),
   check('world_studio_source', sql`num_nonnulls(${table.projectId}, ${table.url}) = 1`),
+  check('world_studio_weekly_limit', sql`${table.slot} < 100`),
   check('world_studio_slot', sql`${table.slot} >= 0`),
   index('world_studios_owner').on(table.ownerId),
   index('world_studios_guest').on(table.guestKey),
@@ -87,7 +89,7 @@ export const worldDesigns = pgTable('world_designs', {
   ownerId: text('owner_id').references(() => user.id, { onDelete: 'cascade' }),
   guestKey: text('guest_key'),
   projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
-  design: jsonb('design').$type<Standing & { description: string; furniture: Furniture[] | null }>().notNull(),
+  design: jsonb('design').$type<Omit<Standing, 'rank'> & { rank: number | null; description: string; furniture: Furniture[] | null }>().notNull(),
   banner: text('banner'),
   savedAt: timestamp('saved_at', { withTimezone: true }).defaultNow().notNull(),
 }, table => [

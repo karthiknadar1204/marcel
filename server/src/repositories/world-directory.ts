@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { previewDb, type Transaction } from '../config/db';
 import { previewUrl } from '../config/preview';
 import { worldStudios, worldDesigns, worldWeeks, worldVotes, productionRoutes, domains } from '../models';
@@ -18,6 +18,32 @@ export function siteUrl(custom: string | null, host: string | null) {
 }
 
 const studios = worldStudios;
+export function reservedDomain(host: SQL<string>) {
+  return sql<boolean>`exists (
+    select 1 from ${domains} d where d.verified_at is not null
+    and d.hostname in (${host}, 'www.' || ${host}, '*.' || ${host}, regexp_replace(${host}, '^[^.]+[.]', '*.'))
+  ) or exists (
+    select 1 from ${productionRoutes} r where r.host in (${host}, 'www.' || ${host})
+  )`;
+}
+
+const domain = sql<string>`regexp_replace(lower(rtrim(split_part(world_studios.url, '/', 3), '.')), '^www[.]', '')`;
+const unavailable = or(
+  and(isNotNull(studios.projectId), isNull(productionRoutes.currentId)),
+  and(isNotNull(studios.url), sql`(${reservedDomain(domain)})`),
+);
+
+export function withdrawn(tx: Transaction) {
+  return tx.select({
+    slug: studios.slug, name: studios.name, category: studios.category, color: studios.color,
+    ownerId: studios.ownerId, guestKey: studios.guestKey, projectId: studios.projectId,
+    externalUrl: studios.url, submittedUrl: studios.submittedUrl, host: productionRoutes.host,
+    visits: studios.visits, votes: studios.votes, clicks: studios.clicks, description: studios.description,
+    furniture: studios.furniture,
+  }).from(studios).leftJoin(productionRoutes, eq(studios.projectId, productionRoutes.projectId))
+    .where(unavailable);
+}
+
 const active = isNotNull(studios.slot);
 const ranking = sql<number>`row_number() over (
   partition by (${studios.slot} is not null)
@@ -43,7 +69,7 @@ export function listings(connection: Transaction | typeof previewDb, identity: I
   }).from(studios)
     .leftJoin(productionRoutes, eq(studios.projectId, productionRoutes.projectId))
     .leftJoin(domains, activePrimary(productionRoutes.projectId))
-    .where(and(visible, identity ? or(live, owns(studios, identity)) : undefined))
+    .where(and(visible, live))
     .orderBy(asc(studios.slot), asc(studios.createdAt), asc(studios.slug));
 }
 
@@ -67,5 +93,7 @@ export function directory(identity: Identity, voter: string) {
       startsAt: worldWeeks.startsAt, standings: worldWeeks.standings,
       banner: sql<boolean>`${worldWeeks.banner} is not null`,
     }).from(worldWeeks).where(isNotNull(worldWeeks.standings)).orderBy(desc(worldWeeks.startsAt)),
+    previewDb.select({ slug: studios.slug }).from(studios)
+      .leftJoin(productionRoutes, eq(studios.projectId, productionRoutes.projectId)).where(unavailable).limit(1),
   ]);
 }
