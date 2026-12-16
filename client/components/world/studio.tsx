@@ -13,7 +13,16 @@ import { useState } from "react";
 import { IconArrowUpRight, IconBookmark, IconBookmarkFilled, IconCopy, IconFlag } from "@tabler/icons-react";
 import type { WorldState } from "@/hooks/use-world";
 
-import { cleanUrl, directory, isPick, isPreview, record, request, updateStudio } from "@/lib/world/directory";
+import {
+  cleanUrl,
+  directory,
+  isPick,
+  isPreview,
+  isPreviewSlug,
+  record,
+  request,
+  updateStudio,
+} from "@/lib/world/directory";
 import { localProgress, persist } from "@/lib/world/progress";
 import type { Studio } from "@/lib/world/types";
 
@@ -134,7 +143,6 @@ export function StudioForm({ w }: { w: WorldState }) {
       }
       const design = {
         ...look,
-
         ...(!existing && draft?.furniture && { furniture: draft.furniture }),
         ...(banner !== existing?.banner && { banner }),
       };
@@ -168,6 +176,9 @@ export function StudioForm({ w }: { w: WorldState }) {
       setBusy(false);
     }
   }
+  if (w.selected && !isPreviewSlug(w.selected) && !existing) {
+    return <p>This studio has left the weekly lineup. Check My studios for saved layouts.</p>;
+  }
   function discard() {
     w.patch({ draft: null });
     if (!w.me) forgetGuestDraft();
@@ -191,7 +202,7 @@ export function StudioForm({ w }: { w: WorldState }) {
       )}
       {!existing && full && (
         <div className="mw-queue-note">
-          This week is full. {w.week?.queued ?? 0} waiting. The next lineup opens Monday at 00:00 UTC.
+          All {capacity} plots are taken. {w.week?.queued ?? 0} waiting. The queue fills vacancies in order.
         </div>
       )}
       {!existing && available.length > 0 && (
@@ -278,7 +289,10 @@ export function StudioForm({ w }: { w: WorldState }) {
       {status && <p role="alert">{status}</p>}
       {!existing && canPublish && (
         <p>
-          Public until the next Monday reset. Your layout stays in My studios for resubmission.
+          {full
+            ? "Your studio goes live when a plot opens."
+            : "Your studio stays public until Monday at 00:00 UTC."}{" "}
+          After the reset, resubmit your layout from My studios.
           {!w.me && " Keep this browser’s cookies to manage your project."}
         </p>
       )}
@@ -371,7 +385,8 @@ export function StudioDetails({ w }: { w: WorldState }) {
       {s.description && <p>{s.description}</p>}
       {s.status === "queued" && (
         <div className="mw-queue-note">
-          Queue position {s.queuePosition}. Up to 100 projects enter the city each Monday at 00:00 UTC.
+          Queue position {s.queuePosition}. You’ll move in as soon as a plot opens. All {capacity} plots reset on
+          Monday at 00:00 UTC.
         </div>
       )}
       {s.status === "past" && (

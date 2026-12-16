@@ -97,7 +97,7 @@
 .mw-row>span:not(.mw-tile) {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
 .mw-row small {display:block;font-size:12px;font-weight:420;color:#5e7079;margin-top:2px;overflow:hidden;text-overflow:ellipsis;}
 .mw-row b {font-weight:550;color:var(--sea);}
-.mw-tile {display:grid;place-items:center;color:white;width:36px;height:36px;flex-shrink:0;border-radius:11px;font-size:17px;font-weight:650;}
+.mw-tile {background-size:cover;background-position:center;display:grid;place-items:center;color:white;width:36px;height:36px;flex-shrink:0;border-radius:11px;font-size:17px;font-weight:650;}
 .mw-keys {display:grid;grid-template-columns:auto 1fr;gap:6px 22px;font-size:13px;margin:10px 0 20px;}
 .mw-keys span:nth-child(odd) {font-weight:610;}
 .mw-badges {display:flex;flex-wrap:wrap;gap:6px;}
@@ -211,7 +211,6 @@
   .mw-toast {top:234px;max-width:82vw;width:max-content;font-size:12px;}
 }
 @media(max-width:352px){
- .mw-explore svg {display:none;}
  .mw-brand {padding:0 8px;}
  .mw-touch button{height:42px;width:42px;}
  .mw-touch .mw-stick{height:92px;width:92px;}

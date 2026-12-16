@@ -1,7 +1,16 @@
+import { isEmblemUrl } from "../lib/world/weekly-display";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { showcase } from "../lib/world/directory";
-import { areaForSlot, capacity, categories, freeSlot, hallWinners, standings } from "../lib/world/weekly";
+import {
+  areaForSlot,
+  capacity,
+  categories,
+  freeSlot,
+  hallWinners,
+  standings,
+  weekLabel,
+} from "../lib/world/weekly";
 import { worldSchema } from "../lib/world/types";
 import { lots } from "../lib/world/layout";
 
@@ -37,4 +46,16 @@ test("queued projects never rank and a week with no votes has no winner", () => 
     hallWinners(world.history ?? []).map((w) => w.slug),
     [first.slug],
   );
+});
+
+test("the competition displays accept stored project and winner artwork only from World", () => {
+  assert.ok(isEmblemUrl("/api/world/studios/lunar-lens-7654dcba/banner?v=123"));
+  assert.ok(isEmblemUrl("/api/world/weeks/2026-12-14/banner"));
+  assert.equal(isEmblemUrl("/api/world/designs/queued/banner"), false);
+  assert.equal(isEmblemUrl("https://other.example.com/logo.png"), false);
+  assert.equal(isEmblemUrl("/api/world/studios/../../private/banner"), false);
+});
+
+test("a weekly lineup crossing New Year shows both years", () => {
+  assert.match(weekLabel("2026-12-28T00:00:00.000Z"), /2026.*2027/);
 });

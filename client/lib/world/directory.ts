@@ -30,8 +30,12 @@ export function isPick(s: Studio) {
   return showcase.some((p) => p.slug === s.slug && p.url === s.url && !s.mine);
 }
 
+export function isPreviewSlug(slug: string) {
+  return slug === "private-draft" || slug.startsWith("preview:");
+}
+
 export function isPreview(studio: Studio) {
-  return studio.slug === "private-draft" || studio.slug.startsWith("preview:");
+  return isPreviewSlug(studio.slug);
 }
 
 export function personalDirectory(world: World | null, draft: Studio | null) {

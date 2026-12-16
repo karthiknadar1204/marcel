@@ -98,7 +98,11 @@ function ThisWeek({ w }: Props) {
             <span>
               <strong>{rankings.length}</strong> / {capacity} studios
             </span>
-            <span>{week.queued ? week.queued + " queued" : remaining + " open plots"}</span>
+            <span>
+              {week.queued
+                ? week.queued + " queued"
+                : remaining + (remaining === 1 ? " open plot" : " open plots")}
+            </span>
           </div>
         )}
       </div>
@@ -138,8 +142,8 @@ function ThisWeek({ w }: Props) {
         </section>
       )}
       <p className="mw-week-info">
-        One vote per project each week. The lineup resets Monday at 00:00 UTC. Queued projects get the next open
-        plots in order.
+        One upvote per project each week. Ties go to the project that reached the total first. The lineup resets
+        Monday at 00:00 UTC. Queued projects take open plots in order.
       </p>
     </>
   );
@@ -155,7 +159,9 @@ function Hall({ w }: Props) {
         <div>
           <b>Weekly champions</b>
           <small>
-            {w.winners.length ? w.winners.length + " winning weeks" : "Winners are crowned every Monday."}
+            {w.winners.length
+              ? w.winners.length + (w.winners.length === 1 ? " winning week" : " winning weeks")
+              : "Winners are crowned every Monday."}
           </small>
         </div>
       </div>
@@ -179,15 +185,7 @@ function Hall({ w }: Props) {
             <h3>{weekLabel(startsAt)}</h3>
             {first?.votes ? (
               <a className="mw-row" href={first.url} target="_blank" rel="noopener noreferrer">
-                <span
-                  className="mw-tile"
-                  style={{
-                    backgroundColor: first.color,
-                    backgroundImage: first.banner ? "url(" + JSON.stringify(first.banner) + ")" : undefined,
-                  }}
-                >
-                  {!first.banner && first.name[0]}
-                </span>
+                <StudioIcon studio={first} />
                 <span>
                   {first.name}
                   <small>

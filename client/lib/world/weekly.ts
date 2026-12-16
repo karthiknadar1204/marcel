@@ -41,6 +41,9 @@ const dateFormat = new Intl.DateTimeFormat("en", { month: "short", day: "numeric
 export function weekLabel(start: string) {
   const first = new Date(start);
   const end = new Date(first.getTime() + 6 * 86400000);
+  if (first.getUTCFullYear() !== end.getUTCFullYear()) {
+    return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).formatRange(first, end);
+  }
   return dateFormat.formatRange(first, end) + ", " + end.getUTCFullYear();
 }
 

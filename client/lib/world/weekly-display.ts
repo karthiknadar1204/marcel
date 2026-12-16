@@ -52,6 +52,14 @@ export function emblem(
   ctx.restore();
 }
 
+export function isEmblemUrl(source: string | undefined): source is string {
+  return (
+    !!source &&
+    (/^data:image\/(jpeg|png);base64,/.test(source) ||
+      /^\/api\/world\/(studios|weeks)\/[a-z0-9-]+\/banner(?:\?v=\d+)?$/.test(source))
+  );
+}
+
 export function graphic(width: number, height: number) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -74,9 +82,7 @@ export function graphic(width: number, height: number) {
       if (key === last) return;
       last = key;
       cancel();
-      const sources = new Set(
-        projects.map((p) => p.banner).filter((v): v is string => !!v && /^data:image\/(jpeg|png);base64,/.test(v)),
-      );
+      const sources = new Set(projects.map((p) => p.banner).filter(isEmblemUrl));
       for (const source of images.keys()) if (!sources.has(source)) images.delete(source);
       const render = () => {
         ctx.save();

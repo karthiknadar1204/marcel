@@ -184,12 +184,25 @@ export function MapArt({
   );
 }
 
-export function StudioIcon({ studio }: { studio: Studio }) {
+export function StudioIcon({ studio }: { studio: Pick<Studio, "name" | "color" | "banner"> }) {
   return (
-    <span className="mw-tile" style={{ backgroundColor: studio.color }}>
-      {studio.name[0].toUpperCase()}
+    <span
+      className="mw-tile"
+      aria-hidden="true"
+      style={{
+        backgroundColor: studio.color,
+        backgroundImage: studio.banner ? "url(" + JSON.stringify(studio.banner) + ")" : undefined,
+      }}
+    >
+      {!studio.banner && Array.from(studio.name)[0]?.toUpperCase()}
     </span>
   );
+}
+
+function studioArea(studio: Studio) {
+  if (studio.status === "queued" || studio.status === "past")
+    return neighbourhoods.find((n) => n.id === studio.category);
+  return areaForSlot(studio.slot);
 }
 
 export function Directory({ w }: { w: WorldState }) {
@@ -213,18 +226,22 @@ export function Directory({ w }: { w: WorldState }) {
   const inside = current.room && w.studios.find((studio) => studio.slug === current.room);
   const origin = inside ? arrival(inside.slot) : current;
   const includeMine = tab === "Mine" ? (w.inactive ?? []) : [];
-  const list = [...includeMine, ...w.studios].filter(
-    (s) =>
-      (tab === "Saved" ? w.progress.saved.includes(s.slug) : tab === "Mine" ? s.mine : true) &&
-      (!areaFilter || areaForSlot(s.slot)?.id === areaFilter) &&
-      [s.name, s.url, categoryName(s.category), s.description, areaForSlot(s.slot)?.name ?? ""].some((x) =>
+  const list = [...includeMine, ...w.studios].filter((s) => {
+    if (tab === "Saved" && !w.progress.saved.includes(s.slug)) return false;
+    if (tab === "Mine" && !s.mine) return false;
+    const area = studioArea(s);
+    if (areaFilter && area?.id !== areaFilter) return false;
+    return (
+      !filter ||
+      [s.name, s.url, categoryName(s.category), s.description, area?.name ?? ""].some((x) =>
         x.toLowerCase().includes(filter),
-      ),
-  );
+      )
+    );
+  });
   const activeFocus = list.find((s) => s.slug === focus) ?? (filter && list.length ? list[0] : null);
   const area =
     neighbourhoods.find((n) => n.id === areaFilter) ??
-    (activeFocus ? areaForSlot(activeFocus.slot) : neighbourhoodAt(origin.x, origin.z)) ??
+    (activeFocus ? studioArea(activeFocus) : neighbourhoodAt(origin.x, origin.z)) ??
     neighbourhoods[2];
   return (
     <div className="mw-directory">
