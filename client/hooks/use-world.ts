@@ -90,7 +90,8 @@ export function useWorld(world: World | null, target: string, origin: string) {
   const rankings = useMemo(() => standings(data?.studios ?? []), [data]);
   const winners = useMemo(() => hallWinners(data?.history ?? []), [data]);
   const refreshing = useRef<Promise<void> | null>(null);
-  const dirty = useRef(false);
+  const queuedRefresh = useRef<Promise<void> | null>(null);
+  const refreshTimer = useRef(0);
   const [voting, setVoting] = useState<string | null>(null);
   const voteInFlight = useRef(false);
 
@@ -124,18 +125,20 @@ export function useWorld(world: World | null, target: string, origin: string) {
     go(arrival(s.slot));
     if (failed) openStudio(s);
   }
-  function refresh() {
-    dirty.current = true;
-    refreshing.current ??= reconcile().finally(() => {
+  function refresh(): Promise<void> {
+    clearTimeout(refreshTimer.current);
+    refreshTimer.current = 0;
+    if (refreshing.current) {
+      queuedRefresh.current ??= refreshing.current.then(() => {
+        queuedRefresh.current = null;
+        return refresh();
+      });
+      return queuedRefresh.current;
+    }
+    refreshing.current = fetchDirectory().finally(() => {
       refreshing.current = null;
     });
     return refreshing.current;
-  }
-  async function reconcile() {
-    while (dirty.current) {
-      dirty.current = false;
-      await fetchDirectory();
-    }
   }
   async function fetchDirectory() {
     try {
@@ -295,7 +298,11 @@ export function useWorld(world: World | null, target: string, origin: string) {
         setOnline(active);
         setPeople(players);
       },
-      refresh: update,
+      refresh() {
+        if (!document.hidden && !refreshTimer.current) {
+          refreshTimer.current = window.setTimeout(update, 250);
+        }
+      },
     });
     live.current = socket;
     const resume = () => {
@@ -316,6 +323,8 @@ export function useWorld(world: World | null, target: string, origin: string) {
     window.addEventListener("pagehide", pagehide);
     return () => {
       clearInterval(interval);
+      clearTimeout(refreshTimer.current);
+      refreshTimer.current = 0;
       window.removeEventListener("pagehide", pagehide);
       window.removeEventListener("pointerdown", resume);
       document.removeEventListener("visibilitychange", visibility);
