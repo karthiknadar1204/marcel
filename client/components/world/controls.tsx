@@ -148,9 +148,6 @@ export function useShortcuts(w: WorldState) {
             : "Projects",
         );
         break;
-      case "KeyX":
-        void w.runtime()?.controls.toggleMouseLook();
-        break;
       case "KeyF":
         w.runtime()?.camera();
         break;
@@ -171,10 +168,6 @@ export function useShortcuts(w: WorldState) {
         w.setPanel("gestures");
         break;
       case "Escape":
-        if (w.runtime()?.controls.mouseLook) {
-          w.runtime()?.controls.releaseMouse();
-          return;
-        }
         e.preventDefault();
         w.setPanel("menu");
         break;

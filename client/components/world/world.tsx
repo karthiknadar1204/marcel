@@ -265,11 +265,11 @@ function Proximity({ w }: { w: WorldState }) {
       </section>
     );
   }
-  if (!w.progress.tutorial || pose.mode !== "walk" || w.hud.mouseLook) return null;
+  if (!w.progress.tutorial || pose.mode !== "walk") return null;
   return (
     <div className="mw-tutorial mw-glass">
       <span className="mw-desktop">
-        <kbd>W A S D</kbd> Move · Click open ground to look around · <kbd>E</kbd> Interact
+        <kbd>W A S D</kbd> Move · Walk into a studio · <kbd>E</kbd> Take a car
       </span>
       <span className="mw-mobile">Walk in or tap a project pin</span>
       <button className="mw-icon" aria-label="Dismiss controls" onClick={() => w.patch({ tutorial: false })}>
@@ -311,7 +311,6 @@ export default function Experience({
   const { pose } = w.hud;
   const inside = w.studios.find((s) => s.slug === pose.room);
   const ride = rides.find((r) => r.mode === pose.mode);
-  const mouseLook = w.hud.mouseLook && !w.panel && !inside;
   const Vehicle = pose.mode === "walk" ? IconCar : (ride?.icon ?? IconCar);
   const chat = w.messages.at(-1);
   return (
@@ -320,7 +319,7 @@ export default function Experience({
         className="mw-scene"
         ref={canvas}
         tabIndex={0}
-        aria-label="Port Marcel. Move with WASD or arrows. X toggles mouse look. Escape releases the cursor. M opens the map."
+        aria-label="Port Marcel. Move with WASD or arrows, drag to look around. M opens map, Escape opens menu."
       />
       {w.panel === "furnish" && inside?.mine ? (
         <Decorator key={inside.slug} w={w} studio={inside} />
@@ -394,7 +393,6 @@ export default function Experience({
               </button>
             </nav>
           </header>
-          {mouseLook && <span className="mw-aim" aria-hidden="true" />}
           <Activity w={w} />
           {!inside && (
             <div className="mw-location">
@@ -439,11 +437,6 @@ export default function Experience({
             </button>
           </div>
           <div className="mw-side">
-            {mouseLook && (
-              <span className="mw-release mw-glass">
-                <kbd>Esc</kbd> Release cursor
-              </span>
-            )}
             {pose.mode !== "walk" && (
               <div className="mw-vehicle mw-glass">
                 <span className="mw-speed">

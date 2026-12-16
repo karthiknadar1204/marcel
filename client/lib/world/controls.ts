@@ -5,7 +5,7 @@ export class Controls {
   private keys = new Set<string>();
   private pointer: { id: number; x: number; y: number; distance: number } | null = null;
   private pinch: { id: number; x: number; y: number } | null = null;
-  private lastLook = -Infinity;
+  private released = 0;
   private jump = false;
   axis = { x: 0, y: 0 };
   pitch = 0.37;
@@ -16,10 +16,9 @@ export class Controls {
   paused = false;
 
   constructor(
-    private readonly canvas: HTMLCanvasElement,
-    private readonly motion: Motion,
-    select: (x: number, y: number) => boolean,
-    private readonly notify: (message: string) => void,
+    canvas: HTMLCanvasElement,
+    motion: Motion,
+    select: (x: number, y: number) => void,
     signal: AbortSignal,
   ) {
     window.addEventListener(
@@ -42,38 +41,11 @@ export class Controls {
       { signal },
     );
     window.addEventListener("keyup", (e) => this.keys.delete(e.code), { signal });
-    window.addEventListener(
-      "blur",
-      () => {
-        this.releaseMouse();
-        this.clear();
-      },
-      { signal },
-    );
-    signal.addEventListener("abort", () => this.releaseMouse(), { once: true });
-    document.addEventListener(
-      "pointerlockchange",
-      () => {
-        this.pointer = null;
-        this.pinch = null;
-        canvas.removeAttribute("data-interactive");
-        if (this.paused || motion.room || document.hidden) this.releaseMouse();
-      },
-      { signal },
-    );
-    document.addEventListener(
-      "mousemove",
-      (e) => {
-        if (!this.mouseLook || this.paused) return;
-        this.look(e.movementX, e.movementY);
-        this.lastLook = performance.now();
-      },
-      { signal },
-    );
+    window.addEventListener("blur", () => this.clear(), { signal });
     canvas.addEventListener(
       "pointerdown",
       (e) => {
-        if (this.paused || this.pinch || this.mouseLook || e.button !== 0) return;
+        if (this.paused || this.pinch) return;
         if (this.pointer) {
           if (e.pointerType === "touch") {
             this.pointer.distance = Infinity;
@@ -108,7 +80,8 @@ export class Controls {
         const dx = e.clientX - p.x;
         const dy = e.clientY - p.y;
         p.distance += Math.hypot(dx, dy);
-        this.look(dx, dy);
+        if (!motion.room) motion.heading = wrap(motion.heading - dx * 0.005);
+        this.pitch = clamp(this.pitch + dy * 0.004, -0.17, 1.22);
         p.x = e.clientX;
         p.y = e.clientY;
       },
@@ -117,17 +90,10 @@ export class Controls {
     canvas.addEventListener(
       "pointerup",
       (e) => {
-        if (this.paused || e.button !== 0) return;
-        if (this.mouseLook) {
-          const rect = canvas.getBoundingClientRect();
-          select(rect.left + rect.width / 2, rect.top + rect.height / 2);
-          return;
-        }
         if (this.pointer?.id !== e.pointerId) return;
-        const tap = this.pointer.distance < 6;
+        if (this.pointer.distance < 6) select(e.clientX, e.clientY);
         this.pointer = null;
-        this.lastLook = performance.now();
-        if (tap && !select(e.clientX, e.clientY) && e.pointerType === "mouse") void this.toggleMouseLook();
+        this.released = performance.now();
       },
       { signal },
     );
@@ -149,31 +115,6 @@ export class Controls {
     );
   }
 
-  private look(dx: number, dy: number) {
-    if (this.motion.room) return;
-    this.motion.heading = wrap(this.motion.heading - dx * 0.005);
-    this.pitch = clamp(this.pitch + dy * 0.004, -0.17, 1.22);
-  }
-
-  get mouseLook() {
-    return document.pointerLockElement === this.canvas;
-  }
-
-  releaseMouse() {
-    if (this.mouseLook) document.exitPointerLock();
-  }
-
-  async toggleMouseLook() {
-    if (this.mouseLook) return this.releaseMouse();
-    if (this.paused || this.motion.room || this.pointer) return;
-    this.canvas.focus({ preventScroll: true });
-    try {
-      await this.canvas.requestPointerLock();
-    } catch {
-      this.notify("Mouse look unavailable. Drag to look around.");
-    }
-  }
-
   clear() {
     this.keys.clear();
     this.axis = { x: 0, y: 0 };
@@ -184,7 +125,7 @@ export class Controls {
   }
 
   get orbiting() {
-    return !!this.pointer || performance.now() - this.lastLook < 850;
+    return !!this.pointer || performance.now() - this.released < 850;
   }
   stick(x: number, y: number) {
     this.axis = { x, y };

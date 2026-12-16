@@ -217,53 +217,6 @@ test("the stunt park launches the player and surf tricks persist across refresh"
   await expect(page.locator(".mw-body")).toContainText("Best trick");
 });
 
-test("mouse look turns without dragging and releases the cursor for menus", async ({ page }) => {
-  await page.setViewportSize({ width: 1390, height: 835 });
-  await page.goto("/world");
-  await ready(page);
-  const heading = page.locator('.mw-radar g[transform*="rotate"]');
-  const start = await heading.getAttribute("transform");
-  const aim = page.locator(".mw-aim");
-  const locked = () => page.evaluate(() => document.pointerLockElement === document.querySelector(".mw-scene"));
-  await page.mouse.click(565, 570);
-  await expect(aim).toBeVisible();
-  await expect.poll(locked).toBe(true);
-  await page.mouse.move(800, 460, { steps: 12 });
-  await expect(heading).not.toHaveAttribute("transform", start!);
-  await page.keyboard.press("Escape");
-  await expect.poll(locked).toBe(false);
-  await expect(aim).toHaveCount(0);
-  await expect(page.locator(".mw-panel")).toHaveCount(0);
-  await page.keyboard.press("x");
-  await expect.poll(locked).toBe(true);
-  await page.keyboard.press("f");
-  await expect(button(page, "Switch camera")).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("m");
-  await expect(page.locator(".mw-map-panel")).toBeVisible();
-  await expect.poll(locked).toBe(false);
-});
-
-test("the centre dot selects a studio and entering it releases mouse look", async ({ page }) => {
-  await page.goto("/world");
-  await ready(page);
-  await button(page, "Explore projects").click();
-  await page.locator(".mw-results .mw-row").first().click();
-  const name = await page.locator(".mw-sign").innerText();
-  await button(page, "Go to studio").click();
-  await page.keyboard.press("x");
-  await expect(page.locator(".mw-aim")).toBeVisible();
-  await page.mouse.down();
-  await page.mouse.up();
-  await expect(page.locator(".mw-sign")).toHaveText(name);
-  await expect(page.locator(".mw-aim")).toHaveCount(0);
-  await button(page, "Close").click();
-  await page.keyboard.press("x");
-  await expect(page.locator(".mw-aim")).toBeVisible();
-  await page.keyboard.press("e");
-  await expect(button(page, "Leave studio")).toBeVisible();
-  await expect.poll(() => page.evaluate(() => !!document.pointerLockElement)).toBe(false);
-});
-
 test("a city pin and the display inside its studio both open the project", async ({ page }) => {
   await page.setViewportSize({ width: 1390, height: 835 });
   await page.goto("/world");
