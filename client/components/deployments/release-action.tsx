@@ -14,6 +14,7 @@ import { updateProduction } from "@/actions/deployments";
 type Props = {
   workspace: string;
   projectId: string;
+  label?: string;
   production: Production;
 } & (
   | { action: "resume" }
@@ -57,8 +58,8 @@ export function ReleaseAction(props: Props) {
     setOpen(next);
     setError("");
   }}>
-    <AlertDialogTrigger render={<Button size="sm" variant={action === "promote" ? "default" : "outline"} />}>
-      <Icon aria-hidden="true" />{label}
+    <AlertDialogTrigger render={<Button size="sm" variant={action === "promote" && !props.label ? "default" : "outline"} />}>
+      <Icon aria-hidden="true" />{props.label ?? label}
     </AlertDialogTrigger>
     <AlertDialogContent>
       <AlertDialogHeader>

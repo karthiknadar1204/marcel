@@ -72,8 +72,10 @@ export function HistorySkeleton() {
 
 export function ProjectOverviewSkeleton() {
   return <LoadingRegion label="Loading project">
-    <div className="project-heading"><Skeleton className="sk-name" /><Skeleton className="sk-action" /></div>
     <ReleaseSkeleton />
+    <div className="overview-insights">
+      {[1, 2, 3].map(key => <Skeleton key={key} className="h-56 w-full" />)}
+    </div>
     <div className="production-line"><Skeleton className="sk-name" /></div>
     <RowSkeletons />
   </LoadingRegion>;

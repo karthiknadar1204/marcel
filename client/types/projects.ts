@@ -43,9 +43,14 @@ export type DeploymentSummary = {
   commitMessage: string;
   createdAt: string;
 };
+export type ReadyDeployment = Omit<DeploymentSummary, "status"> & {
+  commitAuthor: string | null;
+  previewUrl: string | null;
+};
 export type Production = {
   url: string;
-  current: Pick<DeploymentSummary, "id" | "commitSha" | "commitMessage" | "branch" | "createdAt"> | null;
+  generatedUrl: string;
+  current: ReadyDeployment | null;
   pendingId: string | null;
   autoAssign: boolean;
   revision: number;
@@ -95,6 +100,8 @@ export type Deployment = DeploymentSummary & Pick<SourceDetails, "framework" | "
 export type Project = ProjectSummary & ProjectSource & {
   buildSettings: BuildSettings | null;
   automaticBuilds: boolean;
+  fallback: ReadyDeployment | null;
+  rollback: Pick<ReadyDeployment, "id" | "commitSha"> | null;
   branch: string;
   source: SourceDetails | null;
   private: boolean;

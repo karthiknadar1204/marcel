@@ -19,7 +19,7 @@ import { ServiceError } from '../errors/service-error';
 import { inspectSource } from './framework';
 import { resolveRepository } from './github';
 import { GitHubSource, installationSource, sourceError } from './github-source';
-import { branchDomains, productionState, releaseHistory } from '../repositories/production';
+import { branchDomains, latestReady, productionState, releaseHistory, rollbackTarget } from '../repositories/production';
 import { projectSourceDirectory } from './source-files';
 
 export async function listProjects(userId: string, query: ProjectQuery) {
@@ -40,14 +40,20 @@ async function ownedProject(userId: string, id: string) {
   return project;
 }
 
+async function overviewRelease(project: { id: string; name: string }) {
+  const production = await productionState(project);
+  if (!production.current) return { production, fallback: await latestReady(project.id), rollback: null };
+  return { production, fallback: null, rollback: await rollbackTarget(project.id, production.current.id) };
+}
+
 export async function getProject(userId: string, id: string) {
   const project = await ownedProject(userId, id);
-  const [variables, deployments, production] = await Promise.all([
+  const [variables, deployments, release] = await Promise.all([
     listVariables(id),
     recentDeployments(id, 5, 0, {}),
-    productionState(project),
+    overviewRelease(project),
   ]);
-  return { ...project, variables, deployments, production, automaticBuilds: !!process.env.MARCEL_HOSTING_STACK && project.connected };
+  return { ...project, variables, deployments, ...release, automaticBuilds: !!process.env.MARCEL_HOSTING_STACK && project.connected };
 }
 
 export async function getDomains(userId: string, id: string) {

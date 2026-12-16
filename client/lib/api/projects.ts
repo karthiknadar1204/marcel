@@ -37,7 +37,7 @@ export const getProject = cache(async (id: string) => {
 });
 
 export function getDomains(id: string) {
-  return projectResource<{ custom: CustomDomain[]; production: Project["production"] & { generatedUrl: string }; branches: { branch: string; url: string; deploymentId: string }[] }>(
+  return projectResource<{ custom: CustomDomain[]; production: Project["production"]; branches: { branch: string; url: string; deploymentId: string }[] }>(
     `${projectPath(id)}/domains`,
   );
 }

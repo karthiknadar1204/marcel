@@ -1,6 +1,6 @@
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, ne, sql } from 'drizzle-orm';
 import { db, type Transaction } from '../config/db';
-import { domains, branchRoutes, deployments, productionReleases, productionRoutes, projects, user } from '../models';
+import { buildJobs, domains, branchRoutes, deployments, productionReleases, productionRoutes, projects, user } from '../models';
 import { previewUrl, productionHost } from '../config/preview';
 import { routeVersion } from '../integrations/aws/runtime';
 import { productionDomain } from '../integrations/aws/cdn';
@@ -71,17 +71,47 @@ export function activePrimary(projectId: typeof productionRoutes.projectId) {
     eq(domains.routing, true), eq(domains.tls, 'active'), isNotNull(domains.verifiedAt));
 }
 
+const releaseFields = {
+  id: deployments.id, createdAt: deployments.createdAt, commitSha: deployments.commitSha,
+  commitMessage: deployments.commitMessage, commitAuthor: deployments.commitAuthor,
+  branch: deployments.branch, environment: deployments.environment, previewHost: deployments.previewHost,
+};
+
+function releaseDetails({ previewHost, ...fields }: Pick<typeof deployments.$inferSelect, keyof typeof releaseFields>) {
+  return { ...fields, previewUrl: previewHost ? previewUrl(previewHost) : null };
+}
+
+export async function latestReady(projectId: string) {
+  const [deployment] = await db.select(releaseFields).from(deployments).where(and(
+    eq(deployments.projectId, projectId), eq(deployments.status, 'ready'), isNotNull(deployments.previewHost),
+  )).orderBy(desc(deployments.createdAt), desc(deployments.id)).limit(1);
+  return deployment ? releaseDetails(deployment) : null;
+}
+
+export async function rollbackTarget(projectId: string, currentId: string) {
+  const [previous] = await db.select({ id: deployments.id, commitSha: deployments.commitSha })
+    .from(productionReleases)
+    .innerJoin(deployments, eq(deployments.id, productionReleases.deploymentId))
+    .innerJoin(buildJobs, eq(buildJobs.deploymentId, deployments.id))
+    .where(and(
+      eq(productionReleases.projectId, projectId), ne(productionReleases.deploymentId, currentId),
+      eq(deployments.environment, 'production'), eq(deployments.status, 'ready'),
+      isNotNull(deployments.previewHost), isNotNull(buildJobs.artifact),
+    )).orderBy(desc(productionReleases.revision)).limit(1);
+  return previous ?? null;
+}
+
 export async function productionState(project: Project) {
   const [route] = await db.select({
     custom: domains.hostname, host: productionRoutes.host, revision: productionRoutes.revision, autoAssign: productionRoutes.autoAssign,
     pendingId: productionRoutes.pendingId,
-    current: { id: deployments.id, createdAt: deployments.createdAt, commitSha: deployments.commitSha, commitMessage: deployments.commitMessage, branch: deployments.branch },
+    current: releaseFields,
   }).from(productionRoutes).leftJoin(domains, activePrimary(productionRoutes.projectId)).leftJoin(deployments, eq(deployments.id, productionRoutes.currentId))
     .where(eq(productionRoutes.projectId, project.id));
   const generatedUrl = previewUrl(route?.host ?? productionHost(project.name, project.id));
   return {
     generatedUrl, url: route?.custom ? 'https://' + route.custom : generatedUrl,
-    current: route?.current ?? null, autoAssign: route?.autoAssign ?? true,
+    current: route?.current ? releaseDetails(route.current) : null, autoAssign: route?.autoAssign ?? true,
     revision: route?.revision ?? 0, pendingId: route?.pendingId ?? null,
   };
 }

@@ -62,6 +62,8 @@ test.skipIf(!branch)('production routing serializes promotions, ignores late bui
     await finish(older, null);
     const initial = await route();
     expect(initial.current.id).toBe(newer);
+    expect(initial.current.previewUrl).toBeTruthy();
+    expect((await read('')).rollback).toBeNull();
     const staged = await queue(true);
     await finish(staged, null);
     expect(await route()).toEqual(initial);
@@ -106,6 +108,7 @@ test.skipIf(!branch)('production routing serializes promotions, ignores late bui
     expect(failed.deploymentId).toBe(unavailable);
     expect(await finishPreparation(failed, { status: 'failed', reason: 'Source unavailable.' })).toBe(true);
     expect(await route()).toMatchObject({ current: { id: last }, pendingId: null });
+    expect((await read('')).rollback).toMatchObject({ id: newer, commitSha: source.sha });
     const history = await read('/history?view=releases');
     expect(history.items.map((entry: { action: string }) => entry.action))
       .toEqual(['deploy', 'resume', 'rollback', 'promote', 'deploy']);
