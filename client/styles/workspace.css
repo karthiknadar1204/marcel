@@ -125,11 +125,11 @@
 .repo-prompt p, .repo-notice, .repo-no-results { color: var(--ws-muted); font-size: .9rem; line-height: 1.6; }
 .repo-prompt button, .repo-prompt a { min-height: 42px; padding-inline: 1rem; }
 .picker-tools { display: flex; align-items: end; gap: .85rem; padding: 1.35rem 1.3rem 1.5rem; }
-.picker-field { display: grid; flex: 1; min-width: 0; gap: .45rem; }
+.picker-field { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; gap: .45rem; }
 .picker-owner { flex: 0 1 38%; }
 .picker-field label { color: #bcbcbc; font-size: .8rem; font-weight: 500; }
-.picker-field [data-slot="combobox-trigger"] { width: 100%; min-height: 42px; justify-content: flex-start; padding-inline: .75rem; }
-.picker-field [data-slot="combobox-trigger"] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-field [data-slot="combobox-trigger"] { min-width: 0; width: 100%; min-height: 42px; justify-content: flex-start; padding-inline: .75rem; }
+.picker-field [data-slot="combobox-trigger"] span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .picker-field [data-slot="combobox-trigger"] svg:last-child { margin-left: auto; }
 .repo-options { width: var(--anchor-width); min-width: 0; border: 1px solid #363636; background: #141414; color: #ededed; --accent: #292929; --accent-foreground: #fff; --muted-foreground: #aaa; }
 .repo-options [data-slot="combobox-list"] { max-height: min(17rem, calc(var(--available-height) - 3rem)); }
@@ -164,7 +164,7 @@
 .setup-source > button { margin-left: auto; min-height: 38px; }
 .source-details { min-width: 0; }
 .source-details strong { display: block; font-size: .98rem; font-weight: 550; overflow-wrap: anywhere; }
-.source-details > span { display: flex; align-items: center; gap: .35rem; margin-top: .25rem; color: var(--ws-muted); font-size: .8rem; }
+.source-details > span { overflow-wrap: anywhere; display: flex; align-items: center; gap: .35rem; margin-top: .25rem; color: var(--ws-muted); font-size: .8rem; }
 .source-details svg { width: 14px; height: 14px; }
 .setup-fields { display: grid; gap: .45rem; padding-block: 1.55rem; }
 .setup-fields label, .env-paste label, .setup-env summary { font-weight: 530; font-size: .9rem; }
@@ -311,9 +311,9 @@
   .workspace [data-slot="skeleton"], .workspace [data-slot="spinner"] { animation: none; }
 }
 
-.source-picker { display: grid; gap: .9rem; padding: 0 clamp(1rem, 3.5vw, 1.65rem) 1.5rem; }
+.source-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; padding: 0 clamp(1rem, 3.5vw, 1.65rem) 1.5rem; }
 .source-selectors { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .85rem; }
-.source-picker .picker-field { min-width: 0; }
+.source-picker .picker-field code { flex-shrink: 0; }
 .source-picker code, .project-facts code { font: .82rem var(--font-geist-mono, ui-monospace), monospace; }
 .detected-build { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .8rem; padding: .85rem; min-height: 3rem; background: #141414; border: 1px solid var(--ws-rule); border-radius: .55rem; color: var(--ws-muted); font-size: .85rem; }
 .detected-build strong { color: #eee; font-weight: 550; }

@@ -16,6 +16,7 @@ export async function saveProject(workspace: string, id: string | null, input: P
   if (!response.ok || !result?.id) return String(result?.error ?? "Couldn’t save this project. Try again.");
   const path = `/${user.workspaceSlug}`;
   revalidatePath(path, "layout");
+  if (result.deploymentId) redirect(`${path}/projects/${result.id}/deployments/${result.deploymentId}`);
   redirect(`${path}/projects/${result.id}${result.created === false ? "?existing=1" : ""}`);
 }
 

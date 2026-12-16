@@ -89,8 +89,8 @@ export function ProjectSetup(props: SetupProps) {
       {(!project || variablesOnly) && <EnvironmentFields rows={rows} setRows={setRows} standalone={variablesOnly} />}
       {error && <p className="setup-error form-error" role="alert">{error}</p>}
       <footer className="setup-footer">
-        {project ? <Link className={buttonVariants({ variant: "ghost" })} href={`/${workspace}/projects/${project.id}`}>Cancel</Link> : <span>Importing saves your project without deploying it.</span>}
-        <Button type="submit" disabled={saving || !revision}>{saving ? <><Spinner />Saving…</> : <>{project ? "Save changes" : "Import project"}<IconArrowRight aria-hidden="true" /></>}</Button>
+        {project ? <Link className={buttonVariants({ variant: "ghost" })} href={`/${workspace}/projects/${project.id}`}>Cancel</Link> : <span>The selected commit will deploy to production.</span>}
+        <Button type="submit" disabled={saving || !revision}>{saving ? <><Spinner />{project ? "Saving…" : "Importing…"}</> : <>{project ? "Save changes" : "Import and deploy"}<IconArrowRight aria-hidden="true" /></>}</Button>
       </footer>
     </fieldset>
   </form>;

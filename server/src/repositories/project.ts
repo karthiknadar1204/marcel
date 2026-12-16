@@ -60,21 +60,19 @@ export function listVariables(projectId: string) {
     .where(eq(projectVariables.projectId, projectId)).orderBy(projectVariables.key, projectVariables.target);
 }
 
-export function insertProject(project: ProjectRow, values: VariableRow[]) {
+export async function insertProject(tx: Transaction, project: ProjectRow, values: VariableRow[]) {
   const { userId, repositoryId, root } = project;
-  return db.transaction(async tx => {
-    const [created] = await tx.insert(projects).values(project).onConflictDoNothing().returning({ id: projects.id });
-    if (!created) {
-      const [existing] = await tx.select({ id: projects.id }).from(projects).where(and(
-        eq(projects.userId, userId), eq(projects.repositoryId, repositoryId), eq(projects.root, root),
-      ));
-      return existing ? { id: existing.id, created: false } : null;
-    }
-    if (values.length) await tx.insert(projectVariables).values(values.map(row => ({
-      ...row, projectId: created.id,
-    })));
-    return { id: created.id, created: true };
-  });
+  const [created] = await tx.insert(projects).values(project).onConflictDoNothing().returning();
+  if (!created) {
+    const [existing] = await tx.select({ id: projects.id }).from(projects).where(and(
+      eq(projects.userId, userId), eq(projects.repositoryId, repositoryId), eq(projects.root, root),
+    ));
+    return existing ? { id: existing.id, created: false as const } : null;
+  }
+  if (values.length) await tx.insert(projectVariables).values(values.map(row => ({
+    ...row, projectId: created.id,
+  })));
+  return { project: created, created: true as const };
 }
 
 export function saveProject(userId: string, id: string, changes: ProjectUpdate, values: VariableUpdate[]) {

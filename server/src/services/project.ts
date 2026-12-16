@@ -9,6 +9,8 @@ import { deleteDistribution } from '../integrations/aws/cdn';
 import {
   findProject, findProjectName, insertProject, listOwnedProjects, listVariables, removeProject, saveProject,
 } from '../repositories/project';
+import { db } from '../config/db';
+import { enqueueProjectBuild } from './deployment';
 import { previewUrl } from '../config/preview';
 import type { HistoryQuery, ProjectImport, ProjectQuery, ProjectSettings } from '../validators/project';
 import type { Revision } from '../validators/source';
@@ -103,13 +105,25 @@ async function encryptVariables(rows: ProjectSettings['variables']) {
 }
 
 export async function importProject(userId: string, headers: Headers, input: ProjectImport) {
-  const { name, root, githubAccountId, repositoryId, variables, revision } = input;
+  const { root, githubAccountId, repositoryId, revision } = input;
   const source = await projectSource(headers, githubAccountId, repositoryId, root, revision);
+  return createImportedProject(userId, input, source);
+}
+
+export async function createImportedProject(userId: string, input: ProjectImport, source: Awaited<ReturnType<typeof projectSource>>) {
+  const { name, root, githubAccountId, repositoryId, variables } = input;
   const values = await encryptVariables(variables);
-  return insertProject(
-    { userId, name, root, githubAccountId, repositoryId, ...source },
-    values.map(row => ({ ...row, encryptedValue: row.encryptedValue! })),
-  );
+  return db.transaction(async tx => {
+    const result = await insertProject(tx,
+      { userId, name, root, githubAccountId, repositoryId, ...source },
+      values.map(row => ({ ...row, encryptedValue: row.encryptedValue! })),
+    );
+    if (!result?.created) return result;
+    const deployment = await enqueueProjectBuild(tx, result.project, {
+      requestId: crypto.randomUUID(), environment: 'production',
+    });
+    return { id: result.project.id, created: true as const, deploymentId: deployment.id };
+  });
 }
 
 export async function editProject(userId: string, id: string, headers: Headers, input: ProjectSettings) {

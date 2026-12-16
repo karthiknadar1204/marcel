@@ -96,12 +96,12 @@ export function SourcePicker({ source }: { source: ReturnType<typeof useSource> 
           if (value && value !== branch) source.chooseBranch(value);
         }}>
           <ComboboxTrigger id="source-branch" render={<Button type="button" variant="outline" />}>
-            <IconGitBranch /><span>{branch}</span>
+            <IconGitBranch /><span title={branch}>{branch}</span>
           </ComboboxTrigger>
           <ComboboxContent className="repo-options">
             <ComboboxInput aria-label="Search branches" placeholder="Search branches…" showTrigger={false} />
             <ComboboxEmpty>{branches.loading ? "Loading branches…" : "No matching branches."}</ComboboxEmpty>
-            <ComboboxList>{(value: string) => <ComboboxItem key={value} value={value}>{value}</ComboboxItem>}</ComboboxList>
+            <ComboboxList>{(value: string) => <ComboboxItem key={value} value={value}><span className="truncate" title={value}>{value}</span></ComboboxItem>}</ComboboxList>
             <More page={branches} />
           </ComboboxContent>
         </Combobox>
@@ -113,7 +113,7 @@ export function SourcePicker({ source }: { source: ReturnType<typeof useSource> 
           isItemEqualToValue={(a, b) => a.sha === b.sha}
           onValueChange={value => { if (value) source.chooseCommit(value); }}>
           <ComboboxTrigger id="source-commit" render={<Button type="button" variant="outline" />}>
-            <IconGitCommit />{commit ? <><code>{commit.sha.slice(0, 7)}</code><span>{commit.message}</span></> :
+            <IconGitCommit />{commit ? <><code>{commit.sha.slice(0, 7)}</code><span title={commit.message}>{commit.message}</span></> :
               commits.loading && !issue ? <Skeleton className="sk-name" /> : <span>Choose a commit</span>}
           </ComboboxTrigger>
           <ComboboxContent className="repo-options">

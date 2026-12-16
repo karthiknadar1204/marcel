@@ -1,5 +1,6 @@
 import type { Handler } from 'hono';
 import type { SessionEnv } from '../middleware/session';
+import { notifyBuild } from '../integrations/aws/deployment-queue';
 import * as projects from '../services/project';
 import { historyQuery, projectImport, projectQuery, projectSettings } from '../validators/project';
 
@@ -39,6 +40,7 @@ export const createProject: Handler<SessionEnv> = async c => {
   if (!input.success) return c.json(invalidSettings, 400);
   const result = await projects.importProject(c.get('userId'), c.req.raw.headers, input.data);
   if (!result) return c.json({ error: 'This workspace already has a project with that name.' }, 409);
+  if (result.created) await notifyBuild(result.deploymentId);
   return c.json(result, result.created ? 201 : 200);
 };
 

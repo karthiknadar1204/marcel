@@ -122,7 +122,10 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     expect((await post({ ...input, variables: [input.variables[0], input.variables[0]] })).status).toBe(400);
     const responses = await Promise.all([post(input), post({ ...input, root: 'client' })]);
     expect(responses.map(r => r.status).sort()).toEqual([200, 201]);
-    const [{ id }, repeated] = await Promise.all(responses.map(r => r.json()));
+    const results = await Promise.all(responses.map(r => r.json()));
+    const { id, deploymentId } = results.find(result => result.created);
+    const repeated = results.find(result => !result.created);
+    expect(repeated.deploymentId).toBeUndefined();
     expect(id).toBe(repeated.id);
     const url = `${endpoint}/${id}`;
     const detail = await app.request(url, { headers });
@@ -131,7 +134,10 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     expect(project.repository).toBe(repo);
     expect(project.root).toBe('client');
     expect(project.source).toEqual(preview);
-    expect(project.deployments).toEqual([]);
+    expect(project.deployments).toMatchObject([{
+      id: deploymentId, environment: 'production', status: 'queued', commitSha: revision.sha,
+    }]);
+    expect(project.production.pendingId).toBe(deploymentId);
     if (process.env.TEST_INSTALLATION_ID) {
       const [saved] = await db.select({ installationId: projects.githubInstallationId })
         .from(projects).where(eq(projects.id, id));
@@ -187,7 +193,7 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     const changed = await (await app.request(url, { headers })).json();
     expect(changed.source.framework).toBe('Hono');
     expect(changed.source.buildCommand).toBeNull();
-    expect(changed.deployments).toEqual([deployment]);
+    expect(changed.deployments).toEqual([deployment, ...project.deployments]);
     expect((await deploy(crypto.randomUUID(), headers)).status).toBe(409);
     expect((await (await deploy(requestId, headers)).json()).id).toBe(deployment.id);
     const snapshot = await (await app.request(permalink, { headers })).json();
@@ -196,8 +202,8 @@ test.skipIf(!branch || !repo)('a GitHub import is persistent, idempotent and pri
     });
     expect(JSON.stringify(snapshot)).not.toContain(value);
     expect(snapshot.sourcePrepared).toBe(false);
-    const jobs = await db.select({ id: buildJobs.deploymentId }).from(buildJobs).limit(2);
-    expect(jobs).toEqual([{ id: deployment.id }]);
+    const firstBuild = url + '/deployments/' + deploymentId;
+    expect((await app.request(firstBuild + '/cancel', { method: 'POST', headers, body: '{}' })).status).toBe(200);
     const worker = Bun.spawn([process.execPath, 'run', 'worker', '--once'], {
       cwd: import.meta.dir + '/..', env: { ...process.env, MARCEL_BUILD_STACK: '' },
       stdout: 'pipe', stderr: 'pipe',

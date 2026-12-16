@@ -1,3 +1,5 @@
+import { symmetricDecrypt } from 'better-auth/crypto';
+import { createImportedProject, getProject } from '../src/services/project';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { betterAuth } from 'better-auth';
 import { testUtils } from 'better-auth/plugins';
@@ -87,6 +89,39 @@ describe.skipIf(!branch)('deployment storage on Neon', () => {
     expect((await app.request('/api/projects?status=unknown', { headers })).status).toBe(400);
     expect(overview.deployments.map((item: { id: string }) => item.id)).toEqual([production.id, first.id]);
     expect(overview.deployments[0]).toMatchObject({ projectId: project.id, environment: 'production', status: 'queued' });
+  }, 30000);
+
+  test('importing the same source twice schedules one production build with only its own variables', async () => {
+    const revision = { branch: 'release', sha: 'd'.repeat(40) };
+    const input = {
+      name: 'imported', root: 'client', repositoryId: 987, githubAccountId: '1', revision,
+      variables: [
+        { key: 'TOKEN', target: 'preview', value: 'preview only' },
+        { key: 'TOKEN', target: 'production', value: 'live only' },
+        { key: 'TITLE', target: 'both', value: 'Shared' },
+      ],
+    } as const;
+    const resolved = {
+      repository: 'example/app', branch: 'main', private: false, githubInstallationId: null,
+      source: { ...revision, message: 'Initial build', author: null, date: null, framework: 'Next.js',
+        packageManager: 'bun', installCommand: 'bun install', buildCommand: 'bun run build', outputDirectory: '.next' },
+    };
+    const submit = () => createImportedProject(userId, { ...input, variables: [...input.variables] }, resolved);
+    const results = await Promise.all([submit(), submit()]);
+    const first = results.find(result => result?.created);
+    if (!first?.created) throw new Error('Import failed');
+    expect(results).toContainEqual({ id: first.id, created: false });
+    const project = await getProject(userId, first.id);
+    expect(project.production.pendingId).toBe(first.deploymentId);
+    expect(project.deployments).toMatchObject([{
+      id: first.deploymentId, environment: 'production', status: 'queued', commitSha: revision.sha, branch: 'release',
+    }]);
+    const [job] = await db.select().from(buildJobs).where(eq(buildJobs.deploymentId, first.deploymentId));
+    expect(job.variables.map(v => v.key).sort()).toEqual(['TITLE', 'TOKEN']);
+    const token = job.variables.find(v => v.key === 'TOKEN')!;
+    expect(await symmetricDecrypt({ key: process.env.PROJECT_ENCRYPTION_KEY!, data: token.encryptedValue })).toBe('live only');
+    expect(JSON.stringify(project)).not.toContain('live only');
+    expect(await createImportedProject(userId, { ...input, repositoryId: 988, variables: [] }, resolved)).toBeNull();
   }, 30000);
 
   test('deduplicates a request but permits a new deployment of the same commit', async () => {
