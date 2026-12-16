@@ -1,5 +1,6 @@
 import { Group, type Scene, type Vector3 } from "three"
 import type { Studio, Obstacle } from "../types"
+import { avenues } from "./avenues"
 import { districts } from "./regions"
 import { airport } from "./airport"
 import { fountain } from "./fountain"
@@ -31,6 +32,7 @@ export function createCity(scene: Scene, studios: Studio[]) {
   const terminal = airport(airfield, shapes, obstacles)
   const gulls = wildlife(port)
   const plaza = fountain(port, shapes, ground, obstacles)
+  const lanes = avenues(root, shapes, obstacles)
   const region = districts(root, shapes, obstacles)
   signs.refresh(studios, undefined)
   streets.refresh(studios, undefined)
@@ -43,6 +45,7 @@ export function createCity(scene: Scene, studios: Studio[]) {
       port.visible = Math.max(Math.abs(position.x), Math.abs(position.z)) < radius + 73
       airfield.visible = Math.abs(position.x - 146) < radius + 78 && Math.abs(position.z) < radius + 91
       streets.update(position, radius)
+      lanes.update(position, radius)
       region.update(position, radius, elapsed)
       coast.update(elapsed)
       fair.update(elapsed)
@@ -56,6 +59,7 @@ export function createCity(scene: Scene, studios: Studio[]) {
     },
     dispose() {
       scene.remove(root)
+      lanes.dispose()
       region.dispose()
       gulls.dispose()
       fair.dispose()
