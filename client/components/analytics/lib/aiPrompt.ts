@@ -81,6 +81,6 @@ Always call it with optional chaining (window.marcelAnalytics?.(...)) so pages n
 1. A list of every file you changed and why.
 2. Which checkout/payment code paths now send ml_visitor_id / ml_session_id (and any you could not find or were unsure about).
 3. Which goals you added and where.
-4. Where you added crawler reporting (Task 5), or why you couldn't. Remind me to copy the API key from Marcel Analytics → Settings & install → Bot analytics and set it as MARCEL_ANALYTICS_API_KEY in my server environment (local .env and production), then redeploy.
+4. Where you added crawler reporting (Task 5), or why you couldn't. Remind me to copy the API key from Marcel Analytics → Settings & install → Events & API → Reveal API key and set it as MARCEL_ANALYTICS_API_KEY in my server environment (local .env and production), then redeploy.
 5. How I can verify: open the site, in DevTools → Network a POST to ${origin}/api/event returns 202, and the visit appears in my Marcel Analytics dashboard within seconds.`;
 }

@@ -11,7 +11,7 @@ export async function api<T = unknown>(path: string, init?: RequestInit & { json
   const project = location.pathname.match(/\/projects\/([\w-]+)\/analytics/)?.[1];
   if (project && !path.startsWith('/api/share/')) {
     const site = new URLSearchParams(location.search).get('site');
-    const scoped = path.replace(/^\/api\/(push|tokens)/, `/api/sites/${site}/$1`);
+    const scoped = path.replace(/^\/api\/push\b/, `/api/sites/${site}/push`);
     path = scoped.replace(/^\/api\//, `/api/projects/${project}/analytics/`);
   }
   const res = await fetch(path, {
@@ -37,7 +37,6 @@ export interface Site {
   environment?: 'production' | 'preview';
   installed_at?: number | null;
   verified?: Record<string,number>;
-  api_key?: string;
   dodo_webhook_secret: string | null;
   dodo_product_ids?: string | null;
   stripe_webhook_secret?: string | null;
@@ -49,17 +48,6 @@ export interface Site {
   created_at: number;
   visitors24h?: number;
   online?: number;
-}
-
-export interface SiteSpark {
-  id: string;
-  visitors: number;
-  revenue: number;
-
-  prevVisitors: number;
-  prevRevenue: number;
-  online: number;
-  series: { visitors: number; revenue: number }[];
 }
 
 export interface Kpis {

@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
+import { AnalyticsKey } from './AnalyticsKey';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Favicon } from './Icons';
@@ -48,7 +45,6 @@ interface RevenueProps {
   form: Partial<Site>;
   set: (patch: Partial<Site>) => void;
   save: (patch: Partial<Site>, msg?: string) => Promise<void>;
-  onKeyRotated: (key: string) => void;
 }
 
 export function Revenue(props: RevenueProps) {
@@ -64,10 +60,10 @@ export function Revenue(props: RevenueProps) {
     { id: 'stripe', label: 'Stripe', icon: <Favicon domain="stripe.com" size={18} />, connected: !!site.stripe_webhook_secret },
     { id: 'polar', label: 'Polar', icon: <Favicon domain="polar.sh" size={18} />, connected: !!site.polar_webhook_secret },
     { id: 'razorpay', label: 'Razorpay', icon: <Favicon domain="razorpay.com" size={18} />, connected: !!site.razorpay_webhook_secret },
-    { id: 'api', label: 'Other / API', icon: <span className="font-mono text-xs text-stone-500">{'{ }'}</span> },
+    { id: 'api', label: 'Other / API', icon: <span aria-hidden="true" className="font-mono text-xs text-stone-500">{'{ }'}</span> },
   ];
   return (
-    <Section title="Connect payments (optional)" desc="Each payment is linked to the visitor who paid and the source that brought them.">
+    <Section title="Connect payments (optional)" desc="Choose a provider to connect its webhook, or use the API to report payments from your server.">
       <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
         {tabs.map((t) => (
           <Button
@@ -95,7 +91,7 @@ export function Revenue(props: RevenueProps) {
       {provider === 'stripe' && <StripeSetup {...props} />}
       {provider === 'polar' && <PolarSetup key={site.id} {...props} />}
       {provider === 'razorpay' && <RazorpaySetup {...props} />}
-      {provider === 'api' && <ApiSetup {...props} />}
+      {provider === 'api' && <ApiSetup key={site.id} site={site} origin={props.origin} />}
     </Section>
   );
 }
@@ -392,44 +388,16 @@ await razorpay.orders.create({ amount: 49900, currency: 'INR', notes });`}</Code
   );
 }
 
-function ApiSetup({ site, origin, onKeyRotated }: RevenueProps) {
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  async function rotate() {
-    setBusy(true);
-    try {
-      const result = await api<{ api_key: string }>(`/api/sites/${site.id}/rotate-key`, { method: 'POST' });
-      onKeyRotated(result.api_key);
-      setOpen(false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not rotate the API key.');
-    } finally {
-      setBusy(false);
-    }
-  }
+function ApiSetup({ site, origin }: Pick<RevenueProps, 'site' | 'origin'>) {
   return (
     <>
-      <p className="mb-3 text-sm text-muted-foreground">Send payments from your backend using this site’s API key.</p>
-      <div className="mb-4 flex gap-2">
-        <Input className="font-mono" readOnly aria-label="Server API key" value={site.api_key || 'Reveal your server key above'} />
-        <AlertDialog open={open} onOpenChange={next => { if (!busy) setOpen(next); setError(''); }}>
-          <AlertDialogTrigger render={<Button variant="outline" />}>Rotate</AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Rotate the API key?</AlertDialogTitle>
-              <AlertDialogDescription>The current key will stop working immediately for payments, goals and bot analytics.</AlertDialogDescription>
-            </AlertDialogHeader>
-            {error && <p role="alert">{error}</p>}
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-              <AlertDialogAction disabled={busy} onClick={rotate}>Rotate key</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+      <p className="text-sm font-medium">Marcel Analytics API key</p>
+      <p className="mt-1 mb-3 text-sm text-muted-foreground">Use this key to report completed payments and refunds from your server. Marcel records revenue without charging customers.</p>
+      <div className="mb-4">
+        <AnalyticsKey siteId={site.id} />
       </div>
       <Code label="POST /api/v1/payments">{`curl -X POST ${origin}/api/v1/payments \\
-  -H "Authorization: Bearer ${site.api_key || 'MARCEL_ANALYTICS_API_KEY'}" \\
+  -H "Authorization: Bearer $MARCEL_ANALYTICS_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "transaction_id": "txn_123",

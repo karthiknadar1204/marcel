@@ -24,11 +24,11 @@ export function LinkBuilder({ domain }: { domain: string }) {
     const u = new URL(url);
     u.searchParams.set('utm_source', preset.source);
     u.searchParams.set('utm_medium', preset.medium);
-    if (campaign) u.searchParams.set('utm_campaign', campaign.trim().toLowerCase().replace(/\s+/g, '-'));
+    if (campaign.trim()) u.searchParams.set('utm_campaign', campaign.trim().toLowerCase().replace(/\s+/g, '-'));
     built = u.toString();
   } catch {}
   return (
-    <Section title="Link builder" desc="Tag the link in each post to see which one brought visitors and revenue (Referrer → Campaign).">
+    <Section title="Create a campaign link" desc="Choose where you’ll share this link. Marcel adds tracking tags so you can compare visits and revenue in the Campaign report.">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="sm:col-span-3">
           <Label className="mb-2" htmlFor="campaign-page">Page</Label>
@@ -40,7 +40,7 @@ export function LinkBuilder({ domain }: { domain: string }) {
             onChange={value => setPreset(PRESETS.find(p => p.label === value) ?? preset)} />
         </div>
         <div className="sm:col-span-2">
-          <Label className="mb-2" htmlFor="campaign-name">Campaign</Label>
+          <Label className="mb-2" htmlFor="campaign-name">Campaign name (optional)</Label>
           <Input className="h-10" id="campaign-name" placeholder="launch-tweet" value={campaign} onChange={e => setCampaign(e.target.value)} />
         </div>
       </div>

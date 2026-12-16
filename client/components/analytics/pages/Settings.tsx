@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { IconChartDots, IconCreditCard, IconSettings, IconCode, IconTools, IconKey } from '@tabler/icons-react';
+import { IconChartDots, IconCreditCard, IconSettings, IconCode, IconLink } from '@tabler/icons-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ConnectAI } from '../components/ConnectAI';
+import { AnalyticsKey } from '../components/AnalyticsKey';
 import { Notifications } from '../components/NotificationsModal';
-import { Code, CopyField } from '../components/Copy';
-import { DatafastImport } from '../components/DatafastImport';
+import { Code } from '../components/Copy';
 import { Installation } from '../components/Installation';
 import { GeneralSettings } from '../components/GeneralSettings';
 import { Section } from '../components/SettingsSection';
@@ -18,7 +17,7 @@ const tabs = [
   { id: 'install', label: 'Installation', compact: 'Install', icon: IconCode },
   { id: 'events', label: 'Events & API', compact: 'Events', icon: IconChartDots },
   { id: 'payments', label: 'Payments', icon: IconCreditCard },
-  { id: 'tools', label: 'Tools', icon: IconTools },
+  { id: 'links', label: 'Campaign links', compact: 'Links', icon: IconLink },
   { id: 'general', label: 'General', icon: IconSettings },
 ];
 
@@ -34,16 +33,6 @@ export function Settings({ initialSite }: { initialSite: Site }) {
   }, [saved]);
   const [error, setError] = useState('');
   const origin = window.location.origin;
-  const [key, setKey] = useState('');
-  async function reveal() {
-    if (key) return setKey('');
-    try {
-      setKey((await api<{api_key:string}>(`/api/sites/${siteId}/key`)).api_key);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
   useEffect(() => {
     const pending = ['stripe','dodo','razorpay','polar'].some(provider =>
       site[`${provider}_webhook_secret` as keyof Site] && !site.verified?.[provider]);
@@ -71,12 +60,8 @@ export function Settings({ initialSite }: { initialSite: Site }) {
   }
 
   const set = (patch: Partial<Site>) => setForm(current => ({ ...current, ...patch }));
-  const serverKey = <Section title="Server API key" desc="Use this key on the server for payments, custom goals and crawler events.">
-    <Button variant="outline" onClick={reveal}><IconKey />{key ? 'Hide API key' : 'Reveal API key'}</Button>
-    {key && <div className="mt-3"><CopyField value={key} /></div>}
-  </Section>;
 
-  return <Tabs className="analytics-settings" defaultValue="install" onValueChange={() => setKey('')}>
+  return <Tabs className="analytics-settings" defaultValue="install">
     <div className="analytics-settings-bar">
       <TabsList aria-label="Analytics settings" variant="line">
         {tabs.map(({ id, label, compact, icon: Icon }) => <TabsTrigger value={id} key={id} aria-label={label}>
@@ -90,7 +75,9 @@ export function Settings({ initialSite }: { initialSite: Site }) {
     </div>
     <TabsContent value="install"><Installation site={site} origin={origin} /></TabsContent>
     <TabsContent value="events" className="analytics-sections">
-      {serverKey}
+      <Section title="Marcel Analytics API key" desc="Use this key on your server to report goals, crawler requests and payments. Browser tracking only needs the site ID.">
+        <AnalyticsKey key={siteId} siteId={siteId} />
+      </Section>
       <Section title="Track goals" desc="Button clicks and key actions, shown in the Goals tab.">
         <Code label="HTML / JS">{`<button data-ml-goal="signup">Get started</button>
 
@@ -99,30 +86,18 @@ window.marcelAnalytics('identify', { email: user.email, name: user.name });`}</C
       </Section>
 
       <Section title="Bot analytics" desc="Report crawler requests from your website’s backend.">
-        <p className="mb-3 text-muted-foreground">Store your server key in <code>MARCEL_ANALYTICS_API_KEY</code>. Forward crawler requests in the background from your middleware.</p>
+        <p className="mb-3 text-muted-foreground">Forward crawler requests in the background from your middleware.</p>
         <Code label="Server middleware">{BOT_SNIPPET(origin)}</Code>
         <p className="mt-3 text-muted-foreground">Marcel stores the hostname and path. Crawler names come from user agents and can be spoofed.</p>
       </Section>
     </TabsContent>
     <TabsContent value="payments" className="analytics-sections">
       {origin.startsWith('http://') && <p className="text-sm text-amber-700">Payment webhooks need a public HTTPS address for Marcel.</p>}
-      {serverKey}
-      <Revenue site={{ ...site, api_key: key }} origin={origin} form={form} set={set} save={save} onKeyRotated={setKey} />
+      <Revenue site={site} origin={origin} form={form} set={set} save={save} />
       <Section title="Payment notifications"><Notifications sites={[site]} /></Section>
     </TabsContent>
-    <TabsContent value="tools" className="analytics-sections">
+    <TabsContent value="links" className="analytics-sections">
       <LinkBuilder key={site.domain} domain={site.domain} />
-      <Section
-        title="Import data"
-        desc="Import historical visitors, pageviews, sources, and revenue from DataFast or Plausible CSV / ZIP exports."
-      >
-        <DatafastImport site={site} onSuccess={() => setSaved('Data imported!')} />
-      </Section>
-
-      <Section title="AI assistants" desc="Give an assistant read-only access to analytics for this environment.">
-        <AssistantConnection />
-      </Section>
-
     </TabsContent>
     <TabsContent value="general" className="analytics-sections">
       <GeneralSettings site={site} origin={origin} form={form} set={set} save={save}
@@ -134,12 +109,4 @@ window.marcelAnalytics('identify', { email: user.email, name: user.name });`}</C
       {error && <Button variant="ghost" size="sm" onClick={() => setError('')}>Dismiss</Button>}
     </div>}
   </Tabs>;
-}
-
-function AssistantConnection() {
-  const [open, setOpen] = useState(false);
-  return <>
-    <Button variant="outline" onClick={() => setOpen(true)}>Connect via MCP</Button>
-    {open && <ConnectAI open onClose={() => setOpen(false)} />}
-  </>;
 }

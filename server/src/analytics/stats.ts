@@ -75,16 +75,10 @@ interface Ctx {
 }
 
 export function makeCtx(c: Context<AppEnv>): Ctx {
-  return ctxFor(analyticsDb, c.get('site'), c.req.query());
-}
-
-export function ctxFor(
-  db: AnalyticsDatabase,
-  site: Site,
-  q: { period?: string; from?: string; to?: string; granularity?: string; filters?: string },
-): Ctx {
+  const site = c.get('site');
+  const q = c.req.query();
   const range = resolveRange(q, site.timezone, site.created_at);
-  return { db, site, range, filters: parseFilters(q.filters), offset: tzOffset(site.timezone, range.to) };
+  return { db: analyticsDb, site, range, filters: parseFilters(q.filters), offset: tzOffset(site.timezone, range.to) };
 }
 
 function sessionsWhere(ctx: Ctx, from = ctx.range.from, to = ctx.range.to) {
@@ -569,84 +563,4 @@ export async function realtime(db: AnalyticsDatabase, site: Site, now = Date.now
   ].sort((a, b) => b.ts - a.ts);
 
   return { now, currency: site.currency, decimals: currencyDecimals(site.currency), domain: site.domain, visitors: active, feed };
-}
-
-const SPARK_PERIODS: Record<string, [number, number]> = {
-  '24h': [86_400_000, 24],
-  '7d': [7 * 86_400_000, 28],
-  '30d': [30 * 86_400_000, 30],
-  '90d': [90 * 86_400_000, 45],
-};
-
-export interface SiteSpark {
-  id: string;
-  visitors: number;
-  revenue: number;
-
-  prevVisitors?: number;
-  prevRevenue?: number;
-  online: number;
-  series: { visitors: number; revenue: number }[];
-}
-
-export async function sparklines(db: AnalyticsDatabase, siteIds: string[], period: string, now = Date.now(), withPrev = true): Promise<SiteSpark[]> {
-  if (!siteIds.length) return [];
-  if (siteIds.length > 90) {
-    const chunks = [];
-    for (let i = 0; i < siteIds.length; i += 90) chunks.push(sparklines(db, siteIds.slice(i, i + 90), period, now, withPrev));
-    return (await Promise.all(chunks)).flat();
-  }
-  const [span, n] = SPARK_PERIODS[period] ?? SPARK_PERIODS['30d'];
-  const width = span / n;
-  const from = now - span;
-  const ids = siteIds.map(() => '?').join(', ');
-  const bucket = (col: string) => `LEAST(${n - 1}, CAST((${col} - ${from}) / ${width} AS INTEGER))`;
-
-  const [totals, pay, online, vs, rs, prevTotals, prevPay] = await db.batch([
-    db
-      .prepare(`SELECT site_id, COUNT(DISTINCT visitor_id) AS v FROM analytics_sessions WHERE site_id IN (${ids}) AND started_at >= ? GROUP BY site_id`)
-      .bind(...siteIds, from),
-    db.prepare(`SELECT site_id, SUM(amount) AS r FROM analytics_payments WHERE site_id IN (${ids}) AND ts >= ? GROUP BY site_id`).bind(...siteIds, from),
-    db
-      .prepare(
-        `SELECT site_id, COUNT(DISTINCT visitor_id) AS n FROM analytics_sessions
-         WHERE site_id IN (${ids}) AND started_at > ? AND last_seen_at > ? GROUP BY site_id`,
-      )
-      .bind(...siteIds, now - 6 * 3_600_000, now - 5 * 60_000),
-    db
-      .prepare(
-        `SELECT site_id, ${bucket('started_at')} AS b, COUNT(DISTINCT visitor_id) AS v FROM analytics_sessions
-         WHERE site_id IN (${ids}) AND started_at >= ? GROUP BY site_id, b`,
-      )
-      .bind(...siteIds, from),
-    db
-      .prepare(`SELECT site_id, ${bucket('ts')} AS b, SUM(amount) AS r FROM analytics_payments WHERE site_id IN (${ids}) AND ts >= ? GROUP BY site_id, b`)
-      .bind(...siteIds, from),
-    ...(withPrev
-      ? [
-          db
-            .prepare(`SELECT site_id, COUNT(DISTINCT visitor_id) AS v FROM analytics_sessions WHERE site_id IN (${ids}) AND started_at >= ? AND started_at < ? GROUP BY site_id`)
-            .bind(...siteIds, from - span, from),
-          db
-            .prepare(`SELECT site_id, SUM(amount) AS r FROM analytics_payments WHERE site_id IN (${ids}) AND ts >= ? AND ts < ? GROUP BY site_id`)
-            .bind(...siteIds, from - span, from),
-        ]
-      : []),
-  ]);
-
-  const byId = (rows: unknown[], field: string) => new Map((rows as any[]).map((r) => [r.site_id, r[field] as number]));
-  const v = byId(totals.results, 'v');
-  const r = byId(pay.results, 'r');
-  const o = byId(online.results, 'n');
-  const pv = prevTotals && byId(prevTotals.results, 'v');
-  const pr = prevPay && byId(prevPay.results, 'r');
-  const out = new Map(
-    siteIds.map((id) => [
-      id,
-      { id, visitors: v.get(id) ?? 0, revenue: r.get(id) ?? 0, ...(pv && pr && { prevVisitors: pv.get(id) ?? 0, prevRevenue: pr.get(id) ?? 0 }), online: o.get(id) ?? 0, series: Array.from({ length: n }, () => ({ visitors: 0, revenue: 0 })) },
-    ]),
-  );
-  for (const row of vs.results as any[]) out.get(row.site_id)!.series[row.b].visitors = row.v;
-  for (const row of rs.results as any[]) out.get(row.site_id)!.series[row.b].revenue = row.r;
-  return [...out.values()];
 }

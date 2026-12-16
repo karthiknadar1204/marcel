@@ -7,7 +7,6 @@ import { polarId } from './lib/polar';
 import { newShareToken } from './share';
 import { reports } from './reports';
 import { pushRoutes } from './push';
-import { createPersonalToken, listTokens, revokeGrant } from './tokens';
 
 function cleanDomain(input: string): string {
   return input
@@ -156,9 +155,6 @@ siteRoutes.delete('/',async c => {
   await db.prepare('DELETE FROM analytics_sites WHERE id = ?').bind(c.get('site').id).run();
   return c.json({ok:true});
 });
-siteRoutes.get('/tokens',listTokens);
-siteRoutes.post('/tokens',createPersonalToken);
-siteRoutes.delete('/tokens/:id',revokeGrant);
 siteRoutes.route('/push',pushRoutes);
 siteRoutes.route('/',reports);
 sites.route('/:siteId',siteRoutes);

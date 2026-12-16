@@ -1,4 +1,4 @@
-import { type AnalyticsDatabase, analyticsDb } from './database';
+import { analyticsDb } from './database';
 import type { Context } from 'hono';
 import { getSite, type AppEnv, type Site } from './env';
 import { sha256Hex } from './lib/crypto';
@@ -96,13 +96,13 @@ export async function collectBot(c: Context<AppEnv>) {
   return c.body(null, 202);
 }
 
-export const BOT_GROUPS: Readonly<Record<string, string[]>> = {
+const BOT_GROUPS: Readonly<Record<string, string[]>> = {
   answers: ['AI assistant'], indexing: ['AI search', 'Search engine'], training: ['AI training'], other: ['Other', 'SEO', 'Preview'],
 };
 
-export class BotFilterError extends Error {}
+class BotFilterError extends Error {}
 
-export function botWhere(site: Site, range: { from: number; to: number }, f: { bots?: unknown; pages?: unknown; group?: string }) {
+function botWhere(site: Site, range: { from: number; to: number }, f: { bots?: unknown; pages?: unknown; group?: string }) {
   let where = 'site_id = ? AND slot >= ? AND slot < ?';
   const params: (string | number)[] = [site.id, Math.floor(range.from / SLOT) * SLOT, range.to];
   for (const [values, column] of [[f.bots, 'bot'], [f.pages, 'path']] as const) {
@@ -118,28 +118,6 @@ export function botWhere(site: Site, range: { from: number; to: number }, f: { b
     params.push(...BOT_GROUPS[f.group]);
   }
   return { where, params };
-}
-
-export async function botSummary(db: AnalyticsDatabase, site: Site, q: { period?: string; from?: string; to?: string; granularity?: string },
-  f: { bots?: unknown; pages?: unknown; group?: string }, limit: number) {
-  const range = resolveRange(q, site.timezone, site.created_at);
-  const { where, params } = botWhere(site, range, f);
-  const offset = tzOffset(site.timezone, range.to);
-  const bucket = bucketSql('slot', range.granularity, offset);
-  const [total, bots, pages, trend, recent] = await db.batch([
-    db.prepare(`SELECT COALESCE(SUM(requests), 0) AS requests, COUNT(DISTINCT bot) AS bots, COUNT(DISTINCT path) AS pages FROM analytics_bot_hits WHERE ${where}`).bind(...params),
-    db.prepare(`SELECT bot, category, SUM(requests) AS requests, COUNT(DISTINCT path) AS pages FROM analytics_bot_hits WHERE ${where} GROUP BY bot, category ORDER BY requests DESC, bot LIMIT ?`).bind(...params, limit),
-    db.prepare(`SELECT hostname, path, SUM(requests) AS requests, COUNT(DISTINCT bot) AS bots FROM analytics_bot_hits WHERE ${where} GROUP BY hostname, path ORDER BY requests DESC, path LIMIT ?`).bind(...params, limit),
-    db.prepare(`SELECT ${bucket} AS bucket, SUM(requests) AS requests FROM analytics_bot_hits WHERE ${where} GROUP BY bucket`).bind(...params),
-    db.prepare(`SELECT MAX(last_seen) AS last_seen, bot, hostname, path FROM analytics_bot_hits WHERE ${where} GROUP BY bot, hostname, path ORDER BY last_seen DESC LIMIT 10`).bind(...params),
-  ]);
-  const by = new Map((trend.results as { bucket: string; requests: number }[]).map(r => [r.bucket, r.requests]));
-  return {
-    range,
-    total: total.results[0] as { requests: number; bots: number; pages: number },
-    bots: bots.results, pages: pages.results, recent: recent.results,
-    trend: bucketLabels(range, offset).map(b => ({ bucket: b, requests: by.get(b) ?? 0 })),
-  };
 }
 
 export async function botStats(c: Context<AppEnv>) {

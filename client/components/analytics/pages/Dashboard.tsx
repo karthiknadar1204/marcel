@@ -40,7 +40,7 @@ const FILTER_LABELS: Record<string, { label: string; dim: string }> = {
 export function SharedDashboard({ token }: { token: string }) {
   const base = `/api/share/${token}`;
   const { data, error } = useApi<Pick<Site, 'id' | 'name' | 'domain' | 'timezone' | 'currency' | 'created_at'>>(`${base}/site`);
-  const site = useMemo<Site | null>(() => (data ? { ...data, api_key: '', dodo_webhook_secret: null } : null), [data]);
+  const site = useMemo<Site | null>(() => (data ? { ...data, dodo_webhook_secret: null } : null), [data]);
   useEffect(() => {
     if (data) document.title = `${data.name} analytics | Marcel Analytics`;
   }, [data]);

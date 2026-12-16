@@ -13,6 +13,16 @@ test('analytics requires a Marcel session',async () => {
   expect((await app.request(path)).status).toBe(401);
 });
 
+test('analytics does not expose MCP or its OAuth server', async () => {
+  for (const path of ['/mcp', '/oauth/register', '/oauth/authorize', '/oauth/token', '/oauth/revoke']) {
+    expect((await app.request(path, {method:'POST'})).status).toBe(404);
+  }
+  for (const path of ['/mcp', '/oauth/authorize', '/.well-known/oauth-protected-resource/mcp',
+    '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration']) {
+    expect((await app.request(path)).status).toBe(404);
+  }
+});
+
 test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attribution and privacy', async () => {
   const { test: helpers } = await betterAuth({ ...auth.options, plugins: [testUtils()] }).$context;
   const create = async () => helpers.saveUser(helpers.createUser({ workspaceSlug: crypto.randomUUID(), email: `${crypto.randomUUID()}@example.test` }));
@@ -39,9 +49,16 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
     expect(site.api_key).toBeUndefined();
     const path = base+'/'+site.id;
     const get = (url:string) => request(path+'/'+url,'GET');
-    const {api_key} = await get('key');
+    expect((await app.request(path+'/tokens', {headers})).status).toBe(404);
+    expect((await app.request(path+'/tokens', {headers, method:'POST'})).status).toBe(404);
+    expect((await app.request(path+'/key', {headers:other.headers})).status).toBe(404);
+    const response = await app.request(path+'/key', {headers});
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    const {api_key} = await response.json();
+    expect(api_key).toMatch(/^ml_/);
+    expect((await request(path,'GET')).api_key).toBeUndefined();
     const server = {authorization:'Bearer '+api_key};
-    const event = {w:site.id,u:'https://example.test/?utm_source=test',vid:'visitor_123',sid:'session_123',t:'pageview'};
+    const event = {w:site.id,u:'https://example.test/?utm_source=linkedin&utm_medium=social&utm_campaign=launch-week',vid:'visitor_123',sid:'session_123',t:'pageview'};
     const pageview = (body:unknown) => request('/api/event','POST',body,{'user-agent':'Mozilla/5.0 Chrome/125.0'});
     await pageview(event);
     await pageview({...event,u:'https://example.test/signup'});
@@ -53,7 +70,8 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
     expect((await get('overview?compare=1')).current).toMatchObject({visitors:1,pageviews:2,revenue:2000,payments:1});
     expect((await request(base+'/'+preview.id+'/overview','GET')).current.visitors).toBe(0);
     expect((await get('breakdown?dim=page')).length).toBe(2);
-    await Promise.all(['customers','visitors','visitors/'+event.vid,'bots','realtime','pending-payments','tokens','push/subscriptions',
+    expect((await get('breakdown?dim=campaign'))[0]).toMatchObject({label:'launch-week',visitors:1,revenue:2000});
+    await Promise.all(['customers','visitors','visitors/'+event.vid,'bots','realtime','pending-payments','push/subscriptions',
       'breakdown?dim=source','breakdown?dim=goal','overview?filters='+encodeURIComponent(JSON.stringify({goal:'signup'}))].map(get));
     const funnel = await request(path+'/funnels','POST',{name:'Conversion',steps:[{type:'page',value:'/'},{type:'goal',value:'signup'}]});
     expect((await get('funnels/'+funnel.id+'/stats'))[1].visitors).toBe(1);
@@ -62,7 +80,16 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
     const standard = 'whsec_'+btoa(secret);
     const saved = await request(path,'PATCH',{stripe_webhook_secret:secret, dodo_webhook_secret:standard,
       polar_webhook_secret:standard, razorpay_webhook_secret:secret});
-    expect(saved.stripe_webhook_secret).toBe('••••••••');
+    const stored = await analyticsDb.prepare('SELECT * FROM analytics_sites WHERE id = ?').bind(site.id).first();
+    expect(stored?.key_hash).toBe(createHash('sha256').update(api_key).digest('hex'));
+    expect(stored?.api_key).toBeTruthy();
+    expect(stored?.api_key === api_key).toBeFalse();
+    for (const provider of ['stripe','dodo','polar','razorpay']) {
+      const field = provider + '_webhook_secret';
+      expect(saved[field]).toBe('••••••••');
+      expect(stored?.[field]).toBeTruthy();
+      expect(stored?.[field] === secret || stored?.[field] === standard).toBeFalse();
+    }
     expect((await app.request('/api/webhooks/stripe/'+site.id,{method:'POST',body:'{}'})).ok).toBeFalse();
     const metadata = {ml_site_id:site.id,ml_visitor_id:event.vid,ml_session_id:event.sid};
     const signed = async (provider:string, payload:unknown) => {
@@ -95,43 +122,6 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
     expect((await get('overview')).current.revenue).toBe(3700);
     await request('/api/v1/bots','POST',{url:event.u,user_agent:'Googlebot/2.1'},server);
     await pageview({...event,ck:1,w:preview.id});
-    const grant = await request(path+'/tokens','POST',{name:'Test'});
-    const rpc = {id:1,jsonrpc:'2.0',method:'tools/call',params:{name:'list_sites',arguments:{}}};
-    const tools = await request('/mcp','POST',rpc,{authorization:'Bearer '+grant.token,'content-type':'application/json'});
-    expect(JSON.stringify(tools.result).includes(site.id)).toBeTrue();
-    expect(JSON.stringify(tools.result).includes(preview.id)).toBeFalse();
-    await request(path+'/tokens/'+grant.id,'DELETE');
-    expect((await app.request('/mcp',{method:'POST',headers:{authorization:'Bearer '+grant.token},body:JSON.stringify(rpc)})).status).toBe(401);
-    const redirect_uri = 'http://localhost:3456/complete';
-    const {client_id} = await request('/oauth/register','POST',{client_name:'Analytics integration test',redirect_uris:[redirect_uri]},{});
-    try {
-      const code_verifier = crypto.randomUUID() + crypto.randomUUID();
-      const code_challenge = createHash('sha256').update(code_verifier).digest('base64url');
-      const form = new URLSearchParams({client_id,redirect_uri,code_challenge,code_challenge_method:'S256',
-        response_type:'code',decision:'allow',site:site.id});
-      const browserHeaders = new Headers(headers);
-      browserHeaders.set('content-type','application/x-www-form-urlencoded');
-      const consent = await app.request('/oauth/authorize',{method:'POST',headers:browserHeaders,body:form.toString()});
-      expect(consent.status).toBe(302);
-      const code = new URL(consent.headers.get('location')!).searchParams.get('code')!;
-      async function exchange(values:Record<string,string>) {
-        const response = await app.request('/oauth/token',{method:'POST',
-          headers:{'content-type':'application/x-www-form-urlencoded'},
-          body:new URLSearchParams({client_id,...values}).toString()});
-        expect(response.ok).toBeTrue();
-        return response.json();
-      }
-      const authorized = await exchange({grant_type:'authorization_code',code,code_verifier,redirect_uri});
-      const refreshed = await exchange({grant_type:'refresh_token',refresh_token:authorized.refresh_token});
-      const response = await request('/mcp','POST',rpc,{authorization:'Bearer '+refreshed.access_token,'content-type':'application/json'});
-      expect(JSON.stringify(response.result).includes(site.id)).toBeTrue();
-      expect(JSON.stringify(response.result).includes(preview.id)).toBeFalse();
-      const [oauthGrant] = await get('tokens');
-      await request(path+'/tokens/'+oauthGrant.id,'DELETE');
-    } finally {
-      await analyticsDb.prepare('DELETE FROM analytics_oauth_clients WHERE id = ?').bind(client_id).run();
-    }
-
     const hour = 3_600_000;
     const ts = Date.now() - 36 * hour;
     const batch = {
@@ -172,7 +162,9 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
     }
     await request(path+'/share','POST',{enabled:false});
     expect((await app.request(link+'/site')).status).toBe(404);
-    await request(path+'/rotate-key','POST');
+    const rotated = await request(path+'/rotate-key','POST');
+    expect(rotated.api_key === api_key).toBeFalse();
+    expect((await get('key')).api_key === rotated.api_key).toBeTrue();
     expect((await app.request('/api/v1/payments',{method:'POST',headers:server,body:JSON.stringify(sale)})).status).toBe(401);
     await request(path,'DELETE');
     expect(await request(base,'GET')).toHaveLength(1);

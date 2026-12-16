@@ -64,31 +64,10 @@ export async function verifyStripeWebhook(secret: string, header: string | null,
   return parts.some(([k, v]) => k === 'v1' && !!v && safeEqual(v, expected));
 }
 
-export async function signToken(secret: string, value: string): Promise<string> {
-  const sig = bytesToB64(await hmac(enc.encode(secret), value)).replace(/=+$/, '');
-  return `${value}.${sig}`;
-}
-
-export async function verifyToken(secret: string, token: string | undefined): Promise<string | null> {
-  if (!token) return null;
-  const i = token.lastIndexOf('.');
-  if (i < 0) return null;
-  const value = token.slice(0, i);
-  const expected = await signToken(secret, value);
-  return safeEqual(expected, token) ? value : null;
-}
-
 export async function sha256Hex(value: string): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', enc.encode(value));
   return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
 }
-
-export async function pkceChallenge(verifier: string): Promise<string> {
-  const d = await crypto.subtle.digest('SHA-256', enc.encode(verifier));
-  return bytesToB64(d).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-export { safeEqual };
 
 export async function verifyRazorpaySignature(secret: string, signature: string | null, body: string): Promise<boolean> {
   if (!secret || !signature) return false;
