@@ -17,7 +17,7 @@ import {
 import type { WorldState } from "@/hooks/use-world";
 import { boardingPoint, isAircraft, stuntStart } from "@/lib/world/geography";
 import { nearSlot } from "@/lib/world/engine";
-import { landmarks, lots } from "@/lib/world/layout";
+import { landmarkAt, lots } from "@/lib/world/layout";
 import { isPreview } from "@/lib/world/directory";
 import type { Pose } from "@/lib/world/types";
 
@@ -104,9 +104,9 @@ export function interact(w: WorldState) {
     w.designAt(slot + pose.district * lots.length);
     return;
   }
-  const place = landmarks.find((l) => Math.abs(pose.x - l.x) < 5 && Math.abs(pose.z - l.z - l.dir * 6.6) < 3.3);
+  const place = landmarkAt(pose);
   if (place) {
-    w.setPanel((["games", "chat", "menu", "avatar"] as const)[place.slot - lots.length]);
+    w.setPanel(place.panel);
     return;
   }
   board(w, boardingPoint(pose));

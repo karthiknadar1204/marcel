@@ -3,7 +3,7 @@ import { createAudio } from "@/lib/world/audio";
 import { displayTime, souvenirs } from "@/lib/world/activities";
 import { personalDirectory, directoryData, updateStudio } from "@/lib/world/directory";
 import { createGame, initialHud, type Game } from "@/lib/world/engine";
-import { arrival, lots, spawn } from "@/lib/world/layout";
+import { arrival, landmarks, lots, spawn } from "@/lib/world/layout";
 import { hallWinners, standings } from "@/lib/world/weekly";
 import { connectWorld } from "@/lib/world/live";
 import { localProgress, restore, restingPose, saveRemote, visitorId, type Progress } from "@/lib/world/progress";
@@ -207,7 +207,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
   }
   const onPick = useEffectEvent((slot: number) => {
     if (slot >= lots.length) {
-      setPanel((["games", "chat", "menu", "avatar"] satisfies Panel[])[slot - lots.length]);
+      setPanel(landmarks.find((l) => l.slot === slot)?.panel ?? null);
       return;
     }
     const found = studios.find((s) => s.slot === slot + hud.pose.district * lots.length);
@@ -222,8 +222,8 @@ export function useWorld(world: World | null, target: string, origin: string) {
   const update = useEffectEvent(() => {
     void refresh();
   });
-  const syncRadio = useEffectEvent((hud:typeof initialHud)=>{
-    audio.current?.locate(hud.pose,studios);
+  const syncRadio = useEffectEvent((hud: typeof initialHud) => {
+    audio.current?.locate(hud.pose, studios);
     setHud(hud);
   });
   const [flush] = useState(() => saveRemote(me?.id ?? "guest", progress));

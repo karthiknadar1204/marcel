@@ -26,7 +26,7 @@ import { useWorld, type WorldState } from "@/hooks/use-world";
 import { circuit, skyCircuit, displayTime, locationName, souvenirs } from "@/lib/world/activities";
 import { nearSlot } from "@/lib/world/engine";
 import { isPick, isPreview, record, updateStudio } from "@/lib/world/directory";
-import { landmarks, lots } from "@/lib/world/layout";
+import { landmarkAt, lots } from "@/lib/world/layout";
 import { defaultFurniture } from "@/lib/world/interior/furniture";
 import { SaveProject } from "./studio";
 import { Furnish } from "./furnish";
@@ -210,16 +210,9 @@ function Proximity({ w }: { w: WorldState }) {
         </button>
       </section>
     );
-  const place = landmarks.find((l) => Math.abs(pose.x - l.x) < 5 && Math.abs(pose.z - l.z - l.dir * 6.6) < 3.3);
+  const place = landmarkAt(pose);
   if (place) {
-    const [label, panel] = (
-      [
-        ["Play a game", "games"],
-        ["Open chat", "chat"],
-        ["City radio", "menu"],
-        ["Style your avatar", "avatar"],
-      ] as const
-    )[place.slot - 32];
+    const { label, panel } = place;
     return (
       <section className="mw-near mw-glass">
         <button className="mw-row" onClick={() => w.setPanel(panel)}>

@@ -39,12 +39,16 @@ export const lots: Lot[] = neighbourhoods.flatMap((area, i) => {
   return plots.map((plot, index) => ({ ...plot, slot: i * plotsPerNeighbourhood + index }));
 });
 
-export const landmarks: (Lot & { name: string })[] = [
-  { slot: lots.length, x: -10, z: -57, dir: 1, name: "Arcade" },
-  { slot: lots.length + 1, x: 10, z: -57, dir: 1, name: "Marcel Café" },
-  { slot: lots.length + 2, x: -10, z: 57, dir: -1, name: "Vinyl Club" },
-  { slot: lots.length + 3, x: 10, z: 57, dir: -1, name: "Atelier" },
-];
+export const landmarks = [
+  { slot: lots.length, x: -10, z: -57, dir: 1, name: "Arcade", label: "Play a game", panel: "games" },
+  { slot: lots.length + 1, x: 10, z: -57, dir: 1, name: "Marcel Café", label: "Open chat", panel: "chat" },
+  { slot: lots.length + 2, x: -10, z: 57, dir: -1, name: "Vinyl Club", label: "City radio", panel: "menu" },
+  { slot: lots.length + 3, x: 10, z: 57, dir: -1, name: "Atelier", label: "Style your avatar", panel: "avatar" },
+] as const satisfies readonly (Lot & { name: string; label: string; panel: string })[];
+
+export function landmarkAt(pose: Point) {
+  return landmarks.find((l) => Math.abs(pose.x - l.x) < 5 && Math.abs(pose.z - l.z - l.dir * 6.6) < 3.3);
+}
 
 export const buildings: Obstacle[] = [...lots, ...landmarks].map(({ x, z }) => ({ x, z, w: 10.4, d: 10 }));
 export const spawn: Pose = { x: 0, z: 9, y: 0, yaw: Math.PI, speed: 0, mode: "walk", emote: "", district: 0 };
