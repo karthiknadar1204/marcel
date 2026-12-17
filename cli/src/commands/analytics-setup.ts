@@ -4,13 +4,13 @@ import { z } from 'zod';
 import { site, target } from '../api/analytics.js';
 import { api } from '../api/client.js';
 import { git, repositoryName } from '../config/git.js';
-import { readLink } from '../config/project.js';
+import { projectId, readLink } from '../config/project.js';
 import { applyTracker, trackerEdit, trackerTarget } from '../config/tracker.js';
 import { CliError, output, progress } from '../output/index.js';
 import { confirmAction, project } from './projects.js';
 
 type Setup = {
-  env: string; domain?: string; timezone?: string; currency?: string; origin?: string;
+  project?: string; env: string; domain?: string; timezone?: string; currency?: string; origin?: string;
   dryRun?: boolean; yes?: boolean; manual?: boolean; cookieless?: boolean;
 };
 
@@ -42,21 +42,21 @@ function configuration(options: Setup, info: z.infer<typeof details>) {
 }
 
 async function setup(options: Setup) {
-  const link = readLink();
-  const path = '/projects/' + link.projectId + '/analytics/setup';
+  const link = options.project === undefined ? readLink() : null;
+  const id = link?.projectId ?? projectId(options.project);
+  const path = '/projects/' + id + '/analytics/setup';
   const info = await api(path + '?' + target(options.env), details);
-  const checkout = git('rev-parse', '--show-toplevel');
-  if (info.project.id !== link.projectId || info.project.root !== link.root ||
-      info.project.repository.toLowerCase() !== repositoryName(git('remote', 'get-url', 'origin')).toLowerCase()) {
+  if (info.project.id !== id || (link && info.project.root !== link.root) ||
+      (!options.manual && info.project.repository.toLowerCase() !== repositoryName(git('remote', 'get-url', 'origin')).toLowerCase())) {
     throw new CliError('WRONG_PROJECT', 'Run marcel link in the matching project repository.');
   }
   const origin = collector(options.origin ?? info.origin);
   const config = configuration(options, info);
   const { framework, repository } = info.project;
-  const file = options.manual ? null : trackerTarget(checkout, link.root, framework);
+  const file = options.manual ? null : trackerTarget(git('rev-parse', '--show-toplevel'), info.project.root, framework);
   const edit = (id: string) => trackerEdit(file, origin, id, config.domain, !!options.cookieless);
   const plan = edit(info.site?.id ?? 'MARCEL_SITE_ID');
-  const filename = file ? relative(checkout, file.path) : null;
+  const filename = file ? relative(file.repo, file.path) : null;
   const summary = [repository, framework, config.environment, config.domain, config.timezone, config.currency].filter(Boolean).join('  ·  ');
   const review = [summary, info.site ? 'Reuse site ' + info.site.id : 'Create analytics site',
     filename ?? 'Manual installation', ...(!file ? [plan.snippet] : plan.changes.length ?
@@ -83,6 +83,7 @@ async function setup(options: Setup) {
 
 export function setupCommand(parent: Command) {
   parent.command('setup').description('Review and install a tracker in the linked repository')
+    .option('--project <uuid>', 'Override the linked project')
     .option('--env <environment>', 'production or preview', 'production')
     .option('--domain <hostname>', 'Public hostname (defaults to the production domain)')
     .option('--timezone <zone>', 'Site timezone (defaults to the local timezone)')

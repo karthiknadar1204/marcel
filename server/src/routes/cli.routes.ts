@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { requireSession } from '../middleware/session';
+import { findProjectName } from '../repositories/project';
 import { projectBodyLimit, projectErrorHandler, validateMutation } from '../middleware/project';
 import { body, limitAttempts, requireCredential, requireScope, type CliEnv } from '../middleware/cli';
 import { deviceDecision, deviceRequest, missingDependency, permissions } from '../validators/cli-grant';
@@ -43,13 +44,17 @@ cliRoutes.get('/tokens', async c => c.json(await listTokens(c.get('userId'))));
 cliRoutes.post('/tokens', async c => {
   const input = await body(c, z.strictObject({
     name: z.string().trim().min(1).max(64).regex(/^[^\p{Cc}]+$/u), projectId: z.uuid(),
-    days: z.int().min(1).max(90), scopes: permissions,
+    days: z.int().min(1).max(90), scopes: permissions, dryRun: z.boolean().optional(),
   }));
   if (input.scopes.some(scope => !c.get('credential').scopes.includes(scope))) {
     return c.json({ error: 'Cannot grant permissions beyond this sign-in.' }, 403);
   }
   const error = missingDependency(input.scopes);
   if (error) return c.json({ error }, 400);
+  if (input.dryRun) {
+    if (!await findProjectName(c.get('userId'), input.projectId)) return c.json({ error: 'Project not found.' }, 404);
+    return c.json(input);
+  }
   return c.json(await issueAgentToken(c.get('userId'), input.name, input.scopes, input.projectId, input.days), 201);
 });
 cliRoutes.post('/tokens/:tokenId/revoke', async c => {

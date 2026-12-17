@@ -18,24 +18,31 @@ import { db } from '../config/db';
 import { body, requireScope, type CliEnv } from '../middleware/cli';
 import { validateProjectId } from '../middleware/project';
 import { projects } from '../models';
-import { cliProject, cliProjectFields, linkProject, linkRequest } from '../services/cli-project';
+import { cliProject, cliProjectFields, linkProject, linkRequest, readRevision } from '../services/cli-project';
 
 export const cliProjects = new Hono<CliEnv>();
 cliProjects.use('/:id/*', validateProjectId);
 cliProjects.get('/', requireScope('projects:read'), async c => {
-  const params = z.object({ page: z.coerce.number().int().positive().max(10000).default(1),
+  const params = z.object({ page: z.coerce.number().int().positive().max(100000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
     repository: z.string().max(200).optional(), root: z.string().max(1024).optional() }).safeParse(c.req.query());
   if (!params.success) return c.json({ error: 'Invalid project filters.' }, 400);
-  const { page, repository, root } = params.data;
+  const { page, limit, repository, root } = params.data;
   const rows = await db.select(cliProjectFields).from(projects).where(and(eq(projects.userId, c.get('userId')),
     repository ? sql`lower(${projects.repository}) = lower(${repository})` : undefined,
     root ? eq(projects.root, root) : undefined,
-  )).orderBy(asc(projects.name), projects.id).limit(51).offset((page - 1) * 50);
-  return c.json({ projects: rows.slice(0, 50), hasMore: rows.length > 50 });
+  )).orderBy(asc(projects.name), projects.id).limit(limit + 1).offset((page - 1) * limit);
+  return c.json({ projects: rows.slice(0, limit), hasMore: rows.length > limit });
 });
 cliProjects.get('/:id', requireScope('projects:read'), async c => c.json(await cliProject(c.get('userId'), c.req.param('id'))));
 cliProjects.post('/', requireScope('projects:create'), async c => {
-  const result = await linkProject(c.get('userId'), await body(c, linkRequest));
+  const input = await body(c, linkRequest.extend({ dryRun: z.boolean().optional() }));
+  if (input.dryRun) {
+    const { source } = await readRevision(c.get('userId'), input);
+    return c.json({ dryRun: true, repository: input.repository, name: input.name, root: input.root,
+      commitSha: source.sha, framework: source.framework });
+  }
+  const result = await linkProject(c.get('userId'), input);
   return c.json(result, result.created ? 201 : 200);
 });
 
@@ -63,10 +70,13 @@ cliProjects.post('/:id/environment', requireScope('environment:write'), async c 
 
 cliProjects.use('/:id/production/*', requireScope('deployments:read'));
 cliProjects.get('/:id/production', async c => {
-  const page = z.coerce.number().int().min(1).max(100000).safeParse(c.req.query('page') ?? '1');
-  if (!page.success) return c.json({ error: 'Invalid page.' }, 400);
+  const params = z.object({
+    page: z.coerce.number().int().min(1).max(100000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+  }).safeParse(c.req.query());
+  if (!params.success) return c.json({ error: 'Invalid release page or limit.' }, 400);
   const id = c.req.param('id');
-  const { project, production, items, hasMore } = await getHistory(c.get('userId'), id, { view: 'releases', page: page.data });
+  const { project, production, items, hasMore } = await getHistory(c.get('userId'), id, { view: 'releases', page: params.data.page }, params.data.limit);
   const rollback = production.current ? await rollbackTarget(id, production.current.id) : null;
   return c.json({ project, production, rollback, releases: items, hasMore });
 });
@@ -86,4 +96,5 @@ cliProjects.get('/:id/deployments/:deploymentId', inspect);
 cliProjects.get('/:id/deployments/:deploymentId/events', c =>
   deploymentStream(c, c.get('credential').scopes.includes('logs:read')));
 cliProjects.post('/:id/deployments/:deploymentId/redeploy', rebuild);
-cliProjects.post('/:id/deployments/:deploymentId/cancel', cancel);
+cliProjects.post('/:id/deployments/:deploymentId/cancel/plan', cancel(true));
+cliProjects.post('/:id/deployments/:deploymentId/cancel', cancel(false));

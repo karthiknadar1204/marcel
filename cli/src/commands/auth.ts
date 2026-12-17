@@ -1,3 +1,4 @@
+import { limitOption } from '../config/pagination.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Command } from 'commander';
 import { z } from 'zod';
@@ -15,6 +16,10 @@ const exchange = z.discriminatedUnion('status', [
   z.object({ status: z.enum(['pending', 'denied']) }),
 ]);
 const revoked = z.object({ id: z.uuid() });
+
+function parseScopes(value: string) {
+  return value.split(',').map(scope => scope.trim());
+}
 
 async function authorize(browser: boolean, projectId?: string, scopes?: string[]) {
   const grant = await api('/device', challenge, { body: { projectId, scopes }, token: null });
@@ -101,24 +106,36 @@ export function authCommands(program: Command) {
     .option('--scopes <list>', 'Request only these comma-separated project permissions')
     .action(async options => {
       if (!z.uuid().safeParse(options.project).success) throw new CliError('INVALID_PROJECT', 'Use a valid project ID.');
-      const { token, me } = await authorize(options.browser, options.project, options.scopes?.split(',').map((scope: string) => scope.trim()));
+      const { token, me } = await authorize(options.browser, options.project, options.scopes === undefined ? undefined : parseScopes(options.scopes));
       output({ ...me, token }, token);
     });
-  tokens.command('list').description('List active credentials without revealing secrets').action(async () => {
-    const rows = await api('/tokens', z.array(record));
+  limitOption(tokens.command('list').description('List active credentials without revealing secrets')).action(async options => {
+    const rows = (await api('/tokens', z.array(record))).slice(0, options.limit);
     output(rows, rows.map(item => [item.id, item.name, item.projectId ?? 'workspace', item.expiresAt].join('  ')).join('\n'));
   });
   tokens.command('create <name>').description('Print a new token once for secure storage')
+    .option('--dry-run', 'Validate permissions without issuing a credential')
     .requiredOption('--project <uuid>').option('--days <days>', 'Lifetime in days, 1 to 90', '30')
     .option('--scopes <list>', 'Comma-separated permissions. Include projects:read and deployments:read when deploying', 'projects:read,deployments:read')
     .action(async (name, opts) => {
-      const body = { name, projectId: opts.project, scopes: opts.scopes.split(',').map((scope: string) => scope.trim()), days: Number(opts.days) };
+      const body = { name, projectId: opts.project, scopes: parseScopes(opts.scopes), days: Number(opts.days) };
+      if (opts.dryRun) {
+        const plan = await api('/tokens', record.pick({ name: true, projectId: true, scopes: true })
+          .extend({ days: z.number(), dryRun: z.literal(true) }), { body: { ...body, dryRun: true } });
+        return output(plan, 'Would grant ' + plan.scopes.join(', ') + ' for ' + plan.days + ' days.');
+      }
       const value = await api('/tokens', record.extend({ token: z.string() }), { body });
       output(value, value.token);
     });
-  tokens.command('revoke <id>').description('Revoke a credential by ID').action(async id => {
-    if (!z.uuid().safeParse(id).success) throw new CliError('INVALID_TOKEN_ID', 'Use an ID from marcel tokens list.');
-    const result = await api('/tokens/' + id + '/revoke', revoked, { body: {} });
-    output(result, 'Revoked ' + id);
-  });
+  tokens.command('revoke <id>').description('Revoke a credential by ID')
+    .option('--dry-run', 'Look up a credential without revoking it').action(async (id, options) => {
+      if (!z.uuid().safeParse(id).success) throw new CliError('INVALID_TOKEN_ID', 'Use an ID from marcel tokens list.');
+      if (options.dryRun) {
+        const item = (await api('/tokens', z.array(record))).find(row => row.id === id);
+        if (!item) throw new CliError('HTTP_404', 'Active token not found.');
+        return output({ ...item, dryRun: true }, 'Would revoke ' + item.name + ' (' + id + ').');
+      }
+      const result = await api('/tokens/' + id + '/revoke', revoked, { body: {} });
+      output(result, 'Revoked ' + id);
+    });
 }

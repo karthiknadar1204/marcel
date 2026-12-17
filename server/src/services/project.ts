@@ -69,11 +69,10 @@ export async function getDomains(userId: string, id: string) {
   return { production, productionReady, branches, custom: rows.map(row => domainDetails(row, group?.target)) };
 }
 
-export async function getHistory(userId: string, id: string, query: HistoryQuery) {
+export async function getHistory(userId: string, id: string, query: HistoryQuery, limit: number) {
   const { view, page } = query;
   const project = await findProjectName(userId, id);
   if (!project) throw new ServiceError(404, 'Project not found.');
-  const limit = 20;
   const offset = (page - 1) * limit;
   const [production, rows] = await Promise.all([
     productionState(project),

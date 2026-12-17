@@ -1,3 +1,4 @@
+import { pageOptions, pagination } from '../config/pagination.js';
 import { randomUUID } from 'node:crypto';
 import type { Command } from 'commander';
 import { z } from 'zod';
@@ -50,6 +51,13 @@ async function submit(opts: Options, previous?: string) {
   progress([target.name, environment, source?.revision.branch, source?.revision.sha.slice(0, 7)].filter(Boolean).join('  ·  '));
   const path = '/projects/' + id + '/deployments';
   const params = { requestId, environment };
+  if (opts.dryRun && previous) {
+    const plan = await api(deploymentPath(id, previous) + '/redeploy', z.object({
+      dryRun: z.literal(true), projectId: z.uuid(), deploymentId: z.uuid(), commitSha: z.string(),
+      branch: z.string(), environment: z.string(), restoreCache: z.boolean(), existingId: z.uuid().nullable(),
+    }), { body: { ...params, restoreCache: opts.cache, dryRun: true } });
+    return output(plan, [plan.environment, plan.branch, plan.commitSha, 'Dry run. No deployment queued.'].join('\n'));
+  }
   if (opts.dryRun) {
     const plan = await api(path, z.object({ dryRun: z.literal(true), name: z.string(), projectId: z.uuid(),
       repository: z.string(), branch: z.string(), root: z.string(), commitSha: z.string(),
@@ -70,14 +78,15 @@ export function deploymentCommands(program: Command) {
     .option('--repo <owner/repo>', 'Override GitHub origin detection')
     .action(async options => submit(options));
   deployOptions(program.command('redeploy <id>').description('Rebuild a finished deployment as a preview by default'))
+    .option('--dry-run', 'Check the source and target without queueing a rebuild')
     .option('--no-cache', 'Skip restoring the build cache').action(async (id, options) => submit(options, id));
   waitOptions(program.command('inspect <id>').description('Read deployment status and URLs'))
     .option('--wait', 'Follow events until the build finishes').option('--logs', 'Include recorded build logs')
     .action(async (id, options) => { await inspect(projectId(options.project), id, options); });
-  program.command('deployments').description('List deployments for the project').option('--project <uuid>')
-    .option('--page <number>', 'Page number', '1').option('--status <status>').option('--env <environment>')
+  pageOptions(program.command('deployments').description('List deployments for the project')).option('--project <uuid>')
+    .option('--status <status>').option('--env <environment>')
     .action(async options => {
-      const params = new URLSearchParams({ page: options.page });
+      const params = pagination(options);
       if (options.status) params.set('status', options.status);
       if (options.env) params.set('environment', options.env);
       const data = await api('/projects/' + projectId(options.project) + '/deployments?' + params,
@@ -86,8 +95,14 @@ export function deploymentCommands(program: Command) {
         row.createdAt].join('  ')).join('\n') || 'No deployments yet.');
     });
   program.command('cancel <id>').description('Cancel an unfinished deployment').option('--project <uuid>')
+    .option('--dry-run', 'Check cancellation permissions and build state')
     .option('-y, --yes', 'Confirm cancellation').action(async (id, options) => {
       const path = deploymentPath(projectId(options.project), id);
+      if (options.dryRun) {
+        const plan = await api(path + '/cancel/plan', summary.pick({ id: true, environment: true, status: true })
+          .extend({ dryRun: z.literal(true), projectId: z.uuid() }), { body: {} });
+        return output(plan, [id, plan.environment, plan.status, 'Dry run. No change.'].join('  '));
+      }
       const item = await api(path, summary);
       await confirmAction('Cancel ' + item.environment + ' deployment ' + id + '?', options.yes);
       const result = await api(path + '/cancel', z.object({ id: z.uuid(), status: z.literal('canceled') }), { body: {} });

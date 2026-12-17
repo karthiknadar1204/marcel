@@ -33,6 +33,6 @@ export const cancelDeployment: Handler<SessionEnv, '/:id/deployments/:deployment
 export const deploymentDetails: Handler<SessionEnv, '/:id/deployments/:deploymentId'> = async c => {
   const { id, deploymentId } = c.req.param();
   if (!z.uuid().safeParse(deploymentId).success) return c.json({ error: 'Deployment not found.' }, 404);
-  const deployment = await getDeployment(c.get('userId'), id, deploymentId);
+  const deployment = await getDeployment(c.get('userId'), id, deploymentId, true);
   return deployment ? c.json(deployment) : c.json({ error: 'Deployment not found.' }, 404);
 };

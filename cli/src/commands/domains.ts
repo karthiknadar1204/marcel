@@ -1,3 +1,4 @@
+import { limitOption } from '../config/pagination.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Command } from 'commander';
 import { z } from 'zod';
@@ -128,10 +129,11 @@ function write(command: Command) {
 
 export function domainCommands(program: Command) {
   const group = program.command('domains').description('Manage production domains and DNS verification');
-  scoped(group.command('list').alias('ls').description('Show production, branch and custom domains'))
+  limitOption(scoped(group.command('list').alias('ls').description('Show production, branch and custom domains')))
     .action(async options => {
       const data = await api('/projects/' + projectId(options.project) + '/domains', domains);
-      output(data, listDomains(data));
+      const result = { ...data, branches: data.branches.slice(0, options.limit), custom: data.custom.slice(0, options.limit) };
+      output(result, listDomains(result));
     });
   scoped(group.command('inspect <hostname>').description('Show DNS records and HTTPS status'))
     .action(async (input, options) => {

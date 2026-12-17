@@ -1,3 +1,4 @@
+import { pageOptions, pagination } from '../config/pagination.js';
 import { randomUUID } from 'node:crypto';
 import type { Command } from 'commander';
 import { z } from 'zod';
@@ -86,10 +87,10 @@ function writeOptions(command: Command) {
 }
 
 export function releaseCommands(program: Command) {
-  program.command('production').alias('releases').description('Show live and pending builds, rollback target and production history')
-    .option('--project <uuid>').option('--page <number>', 'Release history page', '1')
+  pageOptions(program.command('production').alias('releases').description('Show live and pending builds, rollback target and production history'))
+    .option('--project <uuid>')
     .action(async options => {
-      const data = await api('/projects/' + projectId(options.project) + '/production?page=' + encodeURIComponent(options.page), state);
+      const data = await api('/projects/' + projectId(options.project) + '/production?' + pagination(options), state);
       const rows = data.releases.map(row => [row.revision, row.action, row.deploymentId, row.commitSha.slice(0, 7), row.createdAt].join('  '));
       output(data, [describe(data), ...rows].join('\n'));
     });

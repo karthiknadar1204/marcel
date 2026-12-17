@@ -10,6 +10,12 @@ import { recordEvent } from '../repositories/deployment-events';
 import { waitingBuilds } from '../repositories/orchestration';
 import { clearPending } from '../repositories/production';
 
+export function validateCancellation(status: string) {
+  if (!['queued', 'preparing', 'building', 'canceled'].includes(status)) {
+    throw new ServiceError(409, 'This build has already finished.');
+  }
+}
+
 export async function cancelBuild(userId: string, projectId: string, deploymentId: string) {
   await db.transaction(async tx => {
     const [row] = await tx.select({ status: deployments.status, task: buildJobs.taskArn })
@@ -19,9 +25,7 @@ export async function cancelBuild(userId: string, projectId: string, deploymentI
       .for('update');
     if (!row) throw new ServiceError(404, 'Deployment not found.');
     if (row.status === 'canceled') return;
-    if (!['queued', 'preparing', 'building'].includes(row.status)) {
-      throw new ServiceError(409, 'This build has already finished.');
-    }
+    validateCancellation(row.status);
     if (row.task) {
       const cluster = row.task.split('/')[1];
       await new ECSClient(awsConfig).send(new StopTaskCommand({

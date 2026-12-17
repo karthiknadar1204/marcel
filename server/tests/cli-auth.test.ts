@@ -89,6 +89,9 @@ test('device grants are single use, workspace bound, revocable and separate from
     const limitedAuth = { authorization: 'Bearer ' + restrictedGrant.token };
     expect((await (await app.request(base + '/me', { headers: limitedAuth })).json()).scopes).toEqual(selection.scopes);
     expect((await post('/logout', {}, limitedAuth)).status).toBe(200);
+    const plan = await (await post('/tokens', { ...agent, dryRun: true }, bearer)).json();
+    expect(plan).toEqual({ ...agent, dryRun: true });
+    expect(await (await app.request(base + '/tokens', { headers: bearer })).json()).toHaveLength(1);
     const key = await (await post('/tokens', agent, bearer)).json();
     const restricted = { authorization: 'Bearer ' + key.token };
     expect((await app.request(base + '/me', { headers: restricted })).status).toBe(200);

@@ -210,7 +210,7 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     expect(await claimExecution(null)).toBeNull();
     const publish = (await claimPublication(next))!;
     expect(publish.artifact).toEqual(artifact);
-    expect((await getDeployment(userId, projectId, next))?.previewUrl).toBeNull();
+    expect((await getDeployment(userId, projectId, next, true))?.previewUrl).toBeNull();
     expect((await app.request(previewUrl(publish.host))).status).toBe(404);
     expect(await renewBuildLease(publish)).toBe(true);
     expect(await claimPublication(null)).toBeNull();
@@ -219,8 +219,8 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     expect(recovered.host).toBe(publish.host);
     expect(await finishPublication(publish, 'stale')).toBe(false);
     expect(await finishPublication(recovered, null)).toBe(true);
-    expect((await getDeployment(userId, projectId, next))?.previewUrl).toBe(previewUrl(publish.host));
-    expect((await getDeployment(userId, projectId, build.deploymentId))?.previewUrl).toBeNull();
+    expect((await getDeployment(userId, projectId, next, true))?.previewUrl).toBe(previewUrl(publish.host));
+    expect((await getDeployment(userId, projectId, build.deploymentId, false))?.previewUrl).toBeNull();
     expect(await claimPublication(next)).toBeNull();
     expect(await history(next)).toEqual(['queued', 'preparing', 'preparing', 'building', 'publishing', 'ready']);
   }, 30000);

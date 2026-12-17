@@ -1,3 +1,4 @@
+import { pageOptions, pagination } from '../config/pagination.js';
 import { confirm, isCancel } from '@clack/prompts';
 import type { Command } from 'commander';
 import { z } from 'zod';
@@ -27,7 +28,7 @@ export async function confirmAction(message: string, yes: boolean | undefined) {
   if (isCancel(accepted) || !accepted) throw new CliError('CANCELED', 'Canceled.');
 }
 
-type LinkOptions = { repo?: string; root: string; name?: string; project?: string; account?: string; yes?: boolean };
+type LinkOptions = { repo?: string; root: string; name?: string; project?: string; account?: string; yes?: boolean; dryRun?: boolean };
 
 async function link(options: LinkOptions) {
   const repository = options.repo ?? repositoryName(git('remote', 'get-url', 'origin'));
@@ -42,6 +43,13 @@ async function link(options: LinkOptions) {
   if (!item) {
     const name = options.name ?? repository.split('/')[1];
     const source = revision();
+    if (options.dryRun) {
+      const plan = await api('/projects', z.object({
+        name: z.string(), repository: z.string(), root: z.string(), dryRun: z.literal(true),
+        framework: z.string(), commitSha: z.string(),
+      }), { body: { repository, root, name, revision: source, githubAccountId: options.account, dryRun: true } });
+      return output({ ...plan, workspace: me.workspace, create: true }, 'Would create and link ' + me.workspace + '/' + name);
+    }
     await confirmAction('Create ' + name + ' in ' + me.workspace + ' from ' + repository + ' (' + root + ') without deploying?', options.yes);
     progress('Checking GitHub access and detecting the framework…');
     const result = await api('/projects', z.object({ project, created: z.boolean() }), {
@@ -53,6 +61,8 @@ async function link(options: LinkOptions) {
   if (item.repository.toLowerCase() !== repository.toLowerCase() || item.root !== root) {
     throw new CliError('PROJECT_MISMATCH', 'Repository or root does not match the selected project.');
   }
+  if (options.dryRun) return output({ dryRun: true, workspace: me.workspace, project: item, create: false },
+    'Would link ' + me.workspace + '/' + item.name);
   saveLink({ projectId: item.id, repository: item.repository, workspace: me.workspace, root, origin: apiOrigin() });
   output({ workspace: me.workspace, project: item, created }, 'Linked ' + me.workspace + '/' + item.name + '\n' + describe(item) + '\nRun marcel deploy to create a preview.');
 }
@@ -62,12 +72,14 @@ export function projectCommands(program: Command) {
     .option('--project <uuid>', 'Existing project ID').option('--name <name>', 'New project name')
     .option('--root <directory>', 'Source directory relative to the Git root', './')
     .option('--repo <owner/repo>', 'Override origin detection').option('--account <id>', 'Connected GitHub account ID')
+    .option('--dry-run', 'Review the link without creating a project or writing local files')
     .option('-y, --yes', 'Allow creating a new project').action(link);
-  program.command('projects').description('List workspace projects').option('--page <page>', 'Page number', '1')
+  pageOptions(program.command('projects').description('List workspace projects'))
     .action(async options => {
+      const params = pagination(options);
       const me = await api('/me', identity);
-      const data = me.projectId ? { projects: [await api('/projects/' + me.projectId, project)], hasMore: false } :
-        await api('/projects?page=' + encodeURIComponent(options.page), listing);
+      const data = me.projectId ? { projects: options.page === '1' ? [await api('/projects/' + me.projectId, project)] : [], hasMore: false } :
+        await api('/projects?' + params, listing);
       output(data, data.projects.map(item => item.id + '  ' + describe(item)).join('\n') || 'No projects yet.');
     });
   program.command('project').description('Inspect the linked project').option('--project <uuid>').action(async options => {

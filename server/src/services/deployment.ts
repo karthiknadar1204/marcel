@@ -50,11 +50,11 @@ export function queueDeployment(userId: string, projectId: string, input: Deploy
   });
 }
 
-export async function getDeployment(userId: string, projectId: string, deploymentId: string) {
+export async function getDeployment(userId: string, projectId: string, deploymentId: string, includeLogs: boolean) {
   const deployment = await findDeployment(userId, projectId, deploymentId);
   if (!deployment) return;
   const [buildLog, production] = await Promise.all([
-    deployment.buildStartedAt ? buildMessages(deploymentId) : '',
+    includeLogs && deployment.buildStartedAt ? buildMessages(deploymentId) : '',
     productionState({ id: projectId, name: deployment.projectName }),
   ]);
   const { previewHost, branchHost, ...details } = deployment;

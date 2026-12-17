@@ -19,8 +19,13 @@ function run(args, token, status) {
 
 test('read-only automation cannot deploy, escalate, or access another project', { skip: !cwd }, () => {
   const project = run(['project'], null, 0);
+  const before = run(['tokens', 'list'], null, 0);
+  const plan = run(['tokens', 'create', 'cli-integration', '--days', '1', '--project', project.id, '--dry-run'], null, 0);
+  assert.ok(plan.dryRun && !plan.token);
+  assert.equal(run(['tokens', 'list'], null, 0).length, before.length);
   const key = run(['tokens', 'create', 'cli-integration', '--days', '1', '--project', project.id], null, 0);
   try {
+    assert.equal(run(['tokens', 'revoke', key.id, '--dry-run'], null, 0).id, key.id);
     assert.equal(run(['whoami'], key.token, 0).projectId, project.id);
     assert.deepEqual(run(['projects'], key.token, 0).projects, [project]);
     assert.equal(run(['project', '--project', crypto.randomUUID()], key.token, 4).error.code, 'HTTP_403');
@@ -36,6 +41,7 @@ test('read-only automation cannot deploy, escalate, or access another project', 
     assert.equal(run(['resume', '--dry-run'], key.token, 4).error.code, 'HTTP_403');
     const { deployments } = run(['deployments'], key.token, 0);
     if (deployments.length) {
+      assert.equal(run(['inspect', deployments[0].id, '--logs'], key.token, 4).error.code, 'HTTP_403');
       const item = run(['inspect', deployments[0].id], key.token, 0);
       assert.equal(item.commitSha, deployments[0].commitSha);
       assert.equal(item.projectId, project.id);
@@ -245,4 +251,38 @@ test('linked analytics setup is idempotent and all reports use the verified site
   assert.ok(funnel.steps[1].visitors <= funnel.steps[0].visitors);
   assert.equal(read('overview','--filter','page=/'+crypto.randomUUID()).current.visitors, 0);
   assert.equal(run(['analytics','overview','--project',crypto.randomUUID()], analyticsToken, 4).error.code, 'HTTP_403');
+});
+
+const agentToken = process.env.MARCEL_TEST_AGENT_TOKEN;
+
+test('a preview agent can plan rebuilds and read bounded history without changing production', { skip: !cwd || !agentToken }, () => {
+  const read = (...args) => run(args, agentToken, 0);
+  const { projectId, scopes } = read('whoami');
+  assert.ok(projectId && scopes.includes('deployments:preview'));
+  assert.ok(!scopes.includes('deployments:production'));
+  const before = read('production');
+  const builds = read('deployments');
+  const preview = builds.deployments.find(d => d.status === 'ready' && d.environment === 'preview');
+  assert.ok(preview);
+  assert.equal(read('link', '--dry-run').project.id, projectId);
+  assert.equal(read('projects', '--page', '2', '--limit', '1').projects.length, 0);
+  assert.deepEqual(read('deployments', '--limit', '1').deployments, builds.deployments.slice(0, 1));
+  assert.deepEqual(read('deployments', '--limit', '1', '--page', '2').deployments, builds.deployments.slice(1, 2));
+  assert.deepEqual(read('production', '--limit', '1').releases, before.releases.slice(0, 1));
+  const plan = read('redeploy', preview.id, '--dry-run', '--no-cache');
+  assert.equal(plan.commitSha, preview.commitSha);
+  assert.ok(plan.dryRun && !plan.restoreCache);
+  assert.equal(run(['cancel', preview.id, '--dry-run'], agentToken, 1).error.code, 'HTTP_409');
+  for (const args of [
+    ['deploy', '--prod', '--dry-run', '--yes'], ['redeploy', preview.id, '--prod', '--dry-run'],
+    ['promote', preview.id, '--dry-run'], ['resume', '--dry-run'], ['cancel', before.production.current.id, '--dry-run'],
+    ['domains', 'list'], ['env', 'list'], ['tokens', 'list'], ['analytics', 'revenue'],
+  ]) {
+    const { error } = run(args, agentToken, 4);
+    assert.equal(error.code, 'HTTP_403');
+    assert.equal(error.retryable, false);
+    assert.ok(error.hint);
+  }
+  assert.deepEqual(read('production'), before);
+  assert.deepEqual(read('deployments'), builds);
 });

@@ -30,6 +30,26 @@ test('production plans are read-only and conflicting route changes cannot both w
     const promote = (i: number, revision: number) => ({
       action: 'promote', requestId: crypto.randomUUID(), revision, deploymentId: builds[i].id,
     });
+    const preview = await issueAgentToken(owner, 'agent', ['projects:read', 'deployments:read', 'deployments:preview'], projectId, 1);
+    const agentHeaders = { ...headers, authorization: 'Bearer ' + preview.token };
+    const deploymentsPath = '/api/v1/cli/projects/' + projectId + '/deployments';
+    const rebuild = (environment: string) => app.request(deploymentsPath + '/' + builds[0].id + '/redeploy', {
+      method: 'POST', headers: agentHeaders,
+      body: JSON.stringify({ environment, requestId: crypto.randomUUID(), restoreCache: true, dryRun: true }),
+    });
+    expect((await rebuild('production')).status).toBe(403);
+    expect(await (await rebuild('preview')).json()).toMatchObject({
+      dryRun: true, environment: 'preview', projectId, deploymentId: builds[0].id, commitSha: builds[0].commitSha,
+    });
+    for (const suffix of ['cancel/plan', 'cancel']) {
+      const request = await app.request(deploymentsPath + '/' + builds[0].id + '/' + suffix, {
+        method: 'POST', headers: agentHeaders, body: '{}',
+      });
+      expect(request.status).toBe(403);
+    }
+    expect((await app.request(deploymentsPath + '?limit=101', { headers })).status).toBe(400);
+    expect((await app.request(path + '?limit=0', { headers })).status).toBe(400);
+    expect(await db.select().from(deployments).where(eq(deployments.projectId, projectId))).toHaveLength(builds.length);
     expect((await send(promote(0, 0), '/plan')).status).toBe(200);
     expect(await db.select().from(productionRoutes).where(eq(productionRoutes.projectId, projectId))).toHaveLength(0);
     expect((await send(promote(0, 0))).status).toBe(200);
@@ -43,6 +63,9 @@ test('production plans are read-only and conflicting route changes cannot both w
     expect((await read()).production.autoAssign).toBe(false);
     expect((await send({ action: 'resume', revision: 3 })).status).toBe(200);
     const final = await read();
+    const page = await (await app.request(path + '?page=2&limit=1', { headers })).json();
+    expect(page.hasMore).toBe(true);
+    expect(page.releases).toEqual([final.releases[1]]);
     expect(final.production.current.id).toBe(builds[0].id);
     expect(final.production.autoAssign).toBe(true);
     expect(final.releases.map((row: { action: string }) => row.action)).toEqual(['resume', 'rollback', 'promote', 'promote']);

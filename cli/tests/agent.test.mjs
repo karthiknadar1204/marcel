@@ -47,3 +47,10 @@ test('errors have stable exit codes, recovery hints and no credential echoes', (
   }
   assert.equal(run(['doctor', '--json'], 5, token).error.code, 'CONNECTION_FAILED');
 });
+
+test('bounded list commands reject malformed sizes before connecting', () => {
+  for (const args of [['deployments'], ['production'], ['projects'], ['tokens', 'list'], ['env', 'ls'], ['domains', 'ls']]) {
+    assert.equal(run([...args, '--limit', '101', '--json'], 2, '').error.code, 'INVALID_LIMIT');
+  }
+  assert.equal(run(['deployments', '--page', '0', '--json'], 2, '').error.code, 'USAGE');
+});

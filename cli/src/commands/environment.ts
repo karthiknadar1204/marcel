@@ -1,3 +1,4 @@
+import { limitOption } from '../config/pagination.js';
 import type { Command } from 'commander';
 import { z } from 'zod';
 import { api } from '../api/client.js';
@@ -15,7 +16,7 @@ const result = metadata.pick({ name: true, projectId: true }).extend({
   dryRun: z.boolean(), target: scope,
   changes: z.array(z.object({ key: z.string(), action: z.enum(['add', 'update', 'remove']) })),
 });
-type Options = { project?: string; env?: string; yes?: boolean; dryRun?: boolean; force?: boolean; empty?: boolean };
+type Options = { project?: string; limit?: number; env?: string; yes?: boolean; dryRun?: boolean; force?: boolean; empty?: boolean };
 type Operation = 'add' | 'set' | 'remove' | 'import';
 
 function targetOf(selected: string | undefined, opts: Options) {
@@ -29,7 +30,8 @@ async function list(selected: string | undefined, opts: Options) {
   const target = selected || opts.env ? targetOf(selected, opts) : undefined;
   const data = await api('/projects/' + projectId(opts.project) + '/environment', metadata);
   const variables = data.variables.filter(row => !target || row.target === target || row.target === 'both');
-  output({ ...data, variables }, variables.map(row => row.key + '  ' + row.target).join('\n') || 'No environment variables.');
+  const page = variables.slice(0, opts.limit);
+  output({ ...data, variables: page }, page.map(row => row.key + '  ' + row.target).join('\n') || 'No environment variables.');
 }
 
 async function change(operation: Operation, input: string, selected: string | undefined, opts: Options) {
@@ -66,7 +68,7 @@ function options(command: Command) {
 
 export function environmentCommands(program: Command) {
   const env = program.command('env').description('Manage variables for future builds without printing values');
-  options(env.command('list [target]').alias('ls').description('List variable names and targets')).action(list);
+  limitOption(options(env.command('list [target]').alias('ls').description('List variable names and targets'))).action(list);
   const actions = {
     add: 'Create a variable from stdin or a hidden prompt',
     set: 'Create or replace a variable from stdin or a hidden prompt',
