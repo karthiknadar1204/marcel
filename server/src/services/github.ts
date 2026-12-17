@@ -90,7 +90,7 @@ export async function findInstallation(token: string, slug: string, owner: strin
   }
 }
 
-async function verifyInstallation(token: string, installationId: number, repositoryId: number) {
+export async function verifyInstallation(token: string, installationId: number, repositoryId: number) {
   for (let page = 1; ; page++) {
     const result = await githubRequest(`/user/installations/${installationId}/repositories?per_page=100&page=${page}`, token);
     const { repositories } = z.object({ repositories: repositoryPage }).parse(await result.json());

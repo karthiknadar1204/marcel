@@ -1,3 +1,4 @@
+import { cliProjects } from './cli-project.routes';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
@@ -51,3 +52,5 @@ cliRoutes.post('/tokens/:tokenId/revoke', async c => {
   if (!z.uuid().safeParse(id).success) return c.json({ error: 'Invalid token ID.' }, 400);
   return c.json(await revokeToken(c.get('userId'), id));
 });
+
+cliRoutes.route('/projects', cliProjects);

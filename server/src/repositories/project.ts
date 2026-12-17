@@ -77,7 +77,11 @@ export async function insertProject(tx: Transaction, project: ProjectRow, values
 
 export function saveProject(userId: string, id: string, changes: ProjectUpdate, values: VariableUpdate[]) {
   return db.transaction(async tx => {
-    const [project] = await tx.update(projects).set({ ...changes, updatedAt: new Date() })
+    const [project] = await tx.update(projects).set({
+      ...changes, updatedAt: new Date(),
+      githubInstallationId: sql`case when ${projects.manualInstallationId} is null then ${changes.githubInstallationId ?? null}::bigint end`,
+      manualInstallationId: sql`case when ${projects.manualInstallationId} is not null then ${changes.githubInstallationId ?? null}::bigint end`,
+    })
       .where(owned(userId, id)).returning({ id: projects.id });
     if (!project) return null;
     const previous = await tx.delete(projectVariables).where(eq(projectVariables.projectId, id))

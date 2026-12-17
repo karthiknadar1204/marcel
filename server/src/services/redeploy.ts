@@ -28,7 +28,7 @@ export function redeploy(userId: string, projectId: string, input: RedeployReque
       repositoryId, repository, root, branch, commitSha, commitMessage, commitAuthor, commitDate,
       framework, packageManager, installCommand, buildCommand, outputDirectory,
       projectId, requestId: input.requestId, environment: input.environment, trigger: 'redeploy',
-      rebuiltFromId: target.id, githubInstallationId: project.githubInstallationId,
+      rebuiltFromId: target.id, githubInstallationId: project.githubInstallationId ?? project.manualInstallationId,
       buildSettings: { ...settings, checks: project.buildSettings?.checks ?? settings.checks,
         cacheId: project.cacheId, restoreCache: input.restoreCache },
     });

@@ -11,6 +11,7 @@ export const projects = pgTable('projects', {
   name: text('name').notNull(),
   githubAccountId: text('github_account_id').notNull(),
   githubInstallationId: bigint('github_installation_id', { mode: 'number' }),
+  manualInstallationId: bigint('manual_installation_id', { mode: 'number' }),
   repositoryId: bigint('repository_id', { mode: 'number' }).notNull(),
   repository: text('repository').notNull(),
   private: boolean('private').notNull(),

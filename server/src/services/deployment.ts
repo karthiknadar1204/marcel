@@ -11,7 +11,8 @@ export async function enqueueProjectBuild(
   tx: Transaction, project: typeof projects.$inferSelect,
   { requestId, environment, stageOnly }: Pick<DeploymentRequest, 'requestId' | 'environment' | 'stageOnly'>,
 ) {
-  const { source, repository, repositoryId, githubInstallationId, root } = project;
+  const { source, repository, repositoryId, root } = project;
+  const githubInstallationId = project.githubInstallationId ?? project.manualInstallationId;
   if (!source) throw new ServiceError(409, 'Select a commit in Edit setup before deploying.');
   const deployment = await enqueueBuild(tx, {
     projectId: project.id, requestId, environment, trigger: 'manual', repository, repositoryId, githubInstallationId, root,

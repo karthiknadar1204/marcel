@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f4c16357-20e6-4caf-9b04-16a0fd38b0ba",
+  "prevIds": [
+    "eb026dde-4218-48a7-bc10-0f27c1daa213"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "projects",
+        "manual_installation_id"
+      ],
+      "writes": [
+        "s|col|public.projects.manual_installation_id",
+        "n|col|public.projects.manual_installation_id",
+        "e|col|public.projects.manual_installation_id"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "manual_installation_id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
