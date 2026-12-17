@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command, CommanderError } from 'commander';
 import { readFileSync } from 'node:fs';
+import { analyticsCommands } from './commands/analytics.js';
 import { metricCommands } from './commands/metrics.js';
 import { runtimeCommands } from './commands/runtime.js';
 import { domainCommands } from './commands/domains.js';
@@ -27,6 +28,7 @@ environmentCommands(program);
 domainCommands(program);
 runtimeCommands(program);
 metricCommands(program);
+analyticsCommands(program);
 
 try {
   if (json && jsonl) throw new CliError('USAGE', 'Choose either --json or --jsonl.');
