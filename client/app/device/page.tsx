@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Connect CLI | Marcel", robots: { ind
 
 export default async function Device({ searchParams }: PageProps<"/device">) {
   const [session, params] = await Promise.all([getSession(), searchParams]);
-  const { login, projectId } = devicePaths(params.project);
+  const { login, projectId, scopes } = devicePaths(params.project, params.scopes);
   if (session === "unavailable") return <SessionUnavailable />;
   if (!session) redirect(login);
   const project = projectId ? await getProject(projectId) : null;
@@ -21,7 +21,7 @@ export default async function Device({ searchParams }: PageProps<"/device">) {
     <div className="account-shell">
       <header className="account-header"><Wordmark /><span className="auth-note">{session.user.email}</span></header>
       <main className="login-center">
-        <DeviceApproval workspace={session.user.workspaceSlug} project={project ? { id: project.id, name: project.name } : undefined} />
+        <DeviceApproval scopes={scopes} workspace={session.user.workspaceSlug} project={project ? { id: project.id, name: project.name } : undefined} />
       </main>
     </div>
   );

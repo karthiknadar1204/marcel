@@ -12,10 +12,10 @@ import "@/styles/auth.css";
 export const metadata: Metadata = { title: "Sign in | Marcel" };
 
 export default async function Login({ searchParams }: PageProps<"/login">) {
-  const [session, { error, next, project }] = await Promise.all([getSession(), searchParams]);
+  const [session, { error, next, project, scopes }] = await Promise.all([getSession(), searchParams]);
   if (session === "unavailable") return <SessionUnavailable />;
   const suffix = next === "import" ? "/import" : "";
-  const paths = next === "device" ? devicePaths(project) : null;
+  const paths = next === "device" ? devicePaths(project, scopes) : null;
   if (session) redirect(paths?.device ?? `/${session.user.workspaceSlug}${suffix}`);
   const message = error === "access_denied" ? "Sign-in was canceled. You can try again." :
     error ? "Sign-in didn’t finish. Please try again." : null;

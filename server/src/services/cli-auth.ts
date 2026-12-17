@@ -1,14 +1,13 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { and, eq, gt, isNull, lte, sql } from 'drizzle-orm';
 import { db, type Transaction } from '../config/db';
-import type { DeviceGrant } from '../models/cli';
+import type { z } from 'zod';
+import { approvedGrant, approvedScopes, type CliScope, type deviceDecision, type deviceRequest } from '../validators/cli-grant';
+export type { CliScope } from '../validators/cli-grant';
 import { cliDevices, cliTokens, user } from '../models';
 import { ServiceError } from '../errors/service-error';
 import { findProjectName } from '../repositories/project';
 
-const basicScopes = ['projects:read', 'deployments:read', 'deployments:preview', 'environment:read', 'environment:write', 'domains:read', 'logs:read', 'observability:read', 'analytics:read', 'analytics:write'] as const;
-export const agentScopes = [...basicScopes, 'revenue:read', 'deployments:production', 'domains:write'] as const;
-export type CliScope = typeof agentScopes[number] | 'projects:create' | 'tokens:manage';
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 const secret = () => randomBytes(32).toString('base64url');
@@ -17,29 +16,35 @@ const metadata = {
   createdAt: cliTokens.createdAt, expiresAt: cliTokens.expiresAt,
 };
 
-const codeKey = (code: string, projectId?: string) => digest(projectId ? code + ':' + projectId : code);
+type Selection = z.infer<typeof deviceRequest>;
 
-export async function requestDevice(projectId?: string) {
+function codeKey(code: string, { projectId, scopes }: Selection) {
+  return digest(JSON.stringify([code, projectId, scopes]));
+}
+
+export async function requestDevice(input: Selection) {
+  const { projectId, scopes } = input;
   const code = Array.from({ length: 8 }, () => alphabet[randomInt(alphabet.length)]).join('');
   const device = secret();
   const expiresAt = new Date(Date.now() + 600_000);
   await db.delete(cliDevices).where(lte(cliDevices.expiresAt, sql`now()`));
-  await db.insert(cliDevices).values({ digest: digest(device), codeDigest: codeKey(code, projectId), expiresAt });
+  await db.insert(cliDevices).values({ digest: digest(device), codeDigest: codeKey(code, input), expiresAt });
   const url = new URL('/device', process.env.BETTER_AUTH_URL);
   if (projectId) url.searchParams.set('project', projectId);
+  if (scopes) url.searchParams.set('scopes', scopes.join(','));
   return { code: code.slice(0, 4) + '-' + code.slice(4), device, expiresAt, interval: 3,
     verificationUrl: url.href };
 }
 
-export async function decideDevice(userId: string, code: string, decision: DeviceGrant | 'deny', projectId?: string) {
+export async function decideDevice(userId: string, input: z.infer<typeof deviceDecision>) {
+  const { code, projectId } = input;
   if (projectId && !await findProjectName(userId, projectId)) throw new ServiceError(404, 'Project not found.');
-  const [device] = await db.update(cliDevices).set({
-    userId, decision: projectId && decision !== 'deny' ? `${decision}:${projectId}` : decision,
-  }).where(and(
-    eq(cliDevices.codeDigest, codeKey(code, projectId)), isNull(cliDevices.decision), gt(cliDevices.expiresAt, sql`now()`),
+  const decision = input.decision === 'deny' ? 'deny' : JSON.stringify({ projectId, scopes: approvedScopes(input) });
+  const [device] = await db.update(cliDevices).set({ userId, decision }).where(and(
+    eq(cliDevices.codeDigest, codeKey(code, input)), isNull(cliDevices.decision), gt(cliDevices.expiresAt, sql`now()`),
   )).returning({ decision: cliDevices.decision });
   if (!device) throw new ServiceError(422, 'Invalid, expired or already used code.');
-  return device;
+  return { decision: input.decision };
 }
 
 async function issue(store: Transaction | typeof db, userId: string, name: string, scopes: CliScope[], projectId: string | null, days: number) {
@@ -58,10 +63,7 @@ export async function exchangeDevice(device: string) {
     if (!row.decision || !row.userId) return { status: 'pending' as const };
     await tx.delete(cliDevices).where(match);
     if (row.decision === 'deny') return { status: 'denied' as const };
-    const [decision, projectId] = row.decision.split(':');
-    const scopes: CliScope[] = [...basicScopes];
-    if (decision === 'production' || decision === 'production-domains') scopes.push('deployments:production');
-    if (decision === 'domains' || decision === 'production-domains') scopes.push('domains:write');
+    const { projectId, scopes } = approvedGrant.parse(JSON.parse(row.decision));
     const credential = projectId
       ? await issue(tx, row.userId, 'Marcel CLI session', scopes, projectId, 1 / 24)
       : await issue(tx, row.userId, 'Marcel CLI', [...scopes, 'projects:create', 'tokens:manage'], null, 30);

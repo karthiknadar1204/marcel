@@ -16,8 +16,8 @@ const exchange = z.discriminatedUnion('status', [
 ]);
 const revoked = z.object({ id: z.uuid() });
 
-async function authorize(browser: boolean, projectId?: string) {
-  const grant = await api('/device', challenge, { body: { projectId }, token: null });
+async function authorize(browser: boolean, projectId?: string, scopes?: string[]) {
+  const grant = await api('/device', challenge, { body: { projectId, scopes }, token: null });
   console.error('Open ' + grant.verificationUrl + ' and enter ' + grant.code + ' to authorize this terminal.');
   if (browser) {
     const { default: open } = await import('open');
@@ -30,9 +30,9 @@ async function authorize(browser: boolean, projectId?: string) {
     if (response.status !== 'approved') throw new CliError('DENIED', 'Access denied.');
     const token = response.token;
     const me = await api('/me', identity, { token });
-    if (me.projectId !== (projectId ?? null)) {
+    if (me.projectId !== (projectId ?? null) || (scopes && (me.scopes.length !== scopes.length || scopes.some(scope => !me.scopes.includes(scope))))) {
       await api('/logout', revoked, { token, body: {} });
-      throw new CliError('SESSION_MISMATCH', 'Device authorization did not match the requested project.');
+      throw new CliError('SESSION_MISMATCH', 'Device authorization did not match the requested project and permissions.');
     }
     return { token, me };
   }
@@ -98,9 +98,10 @@ export function authCommands(program: Command) {
   const record = identity.omit({ workspace: true }).extend({ name: z.string(), createdAt: z.string() });
   tokens.command('authorize').description('Approve a one-hour project token in your browser and print it once')
     .requiredOption('--project <uuid>').option('--no-browser', 'Print the verification URL without opening it')
+    .option('--scopes <list>', 'Request only these comma-separated project permissions')
     .action(async options => {
       if (!z.uuid().safeParse(options.project).success) throw new CliError('INVALID_PROJECT', 'Use a valid project ID.');
-      const { token, me } = await authorize(options.browser, options.project);
+      const { token, me } = await authorize(options.browser, options.project, options.scopes?.split(',').map((scope: string) => scope.trim()));
       output({ ...me, token }, token);
     });
   tokens.command('list').description('List active credentials without revealing secrets').action(async () => {
@@ -111,7 +112,7 @@ export function authCommands(program: Command) {
     .requiredOption('--project <uuid>').option('--days <days>', 'Lifetime in days, 1 to 90', '30')
     .option('--scopes <list>', 'Comma-separated permissions. Include projects:read and deployments:read when deploying', 'projects:read,deployments:read')
     .action(async (name, opts) => {
-      const body = { name, projectId: opts.project, scopes: opts.scopes.split(','), days: Number(opts.days) };
+      const body = { name, projectId: opts.project, scopes: opts.scopes.split(',').map((scope: string) => scope.trim()), days: Number(opts.days) };
       const value = await api('/tokens', record.extend({ token: z.string() }), { body });
       output(value, value.token);
     });
