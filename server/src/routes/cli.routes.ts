@@ -19,7 +19,7 @@ cliRoutes.post('/device/decision', requireSession('Sign in to Marcel.'), limitAt
   if (c.req.header('Origin') !== new URL(process.env.BETTER_AUTH_URL!).origin) return c.json({ error: 'Invalid origin.' }, 403);
   const input = await body(c, z.strictObject({
     code: z.string().trim().toUpperCase().transform(value => value.replace('-', '')).pipe(z.string().regex(/^[A-Z2-9]{8}$/)),
-    decision: z.enum(['approve', 'deny']),
+    decision: z.enum(['approve', 'production', 'deny']),
   }));
   return c.json(await decideDevice(c.get('userId'), input.code, input.decision));
 });
@@ -41,6 +41,9 @@ cliRoutes.post('/tokens', async c => {
     name: z.string().trim().min(1).max(64).regex(/^[^\p{Cc}]+$/u), projectId: z.uuid(),
     days: z.int().min(1).max(90), scopes: z.array(z.enum(agentScopes)).min(1).max(agentScopes.length),
   }));
+  if (input.scopes.some(scope => !c.get('credential').scopes.includes(scope))) {
+    return c.json({ error: 'Cannot grant permissions beyond this sign-in.' }, 403);
+  }
   return c.json(await issueAgentToken(c.get('userId'), input.name, input.scopes, input.projectId, input.days), 201);
 });
 cliRoutes.post('/tokens/:tokenId/revoke', async c => {

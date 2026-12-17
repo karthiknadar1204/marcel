@@ -25,7 +25,7 @@ export async function requestDevice() {
     verificationUrl: new URL('/device', process.env.BETTER_AUTH_URL).href };
 }
 
-export async function decideDevice(userId: string, code: string, decision: 'approve' | 'deny') {
+export async function decideDevice(userId: string, code: string, decision: 'approve' | 'production' | 'deny') {
   const [device] = await db.update(cliDevices).set({ userId, decision }).where(and(
     eq(cliDevices.codeDigest, digest(code)), isNull(cliDevices.decision), gt(cliDevices.expiresAt, sql`now()`),
   )).returning({ decision: cliDevices.decision });
@@ -49,7 +49,8 @@ export async function exchangeDevice(device: string) {
     if (!row.decision || !row.userId) return { status: 'pending' as const };
     await tx.delete(cliDevices).where(match);
     if (row.decision === 'deny') return { status: 'denied' as const };
-    const credential = await issue(tx, row.userId, 'Marcel CLI', [...agentScopes, 'projects:create', 'tokens:manage'], null, 30);
+    const scopes = agentScopes.filter(scope => scope !== 'deployments:production' || row.decision === 'production');
+    const credential = await issue(tx, row.userId, 'Marcel CLI', [...scopes, 'projects:create', 'tokens:manage'], null, 30);
     return { status: 'approved' as const, token: credential.token };
   });
 }

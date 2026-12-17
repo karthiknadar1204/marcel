@@ -41,6 +41,7 @@ test('device grants are single use, workspace bound, revocable and separate from
       repositoryId: 1, githubAccountId: '1', repository: 'example/test', private: false, branch: 'main' }).returning();
     const agent = { name: 'test', days: 1, scopes: ['projects:read'], projectId: project.id };
     expect((await post('/tokens', { ...agent, scopes: ['tokens:manage'] }, bearer)).status).toBe(400);
+    expect((await post('/tokens', { ...agent, scopes: ['deployments:production'] }, bearer)).status).toBe(403);
     const key = await (await post('/tokens', agent, bearer)).json();
     const restricted = { authorization: 'Bearer ' + key.token };
     expect((await app.request(base + '/me', { headers: restricted })).status).toBe(200);

@@ -7,7 +7,7 @@ export const cliDevices = pgTable('cli_devices', {
   digest: text('digest').primaryKey(),
   codeDigest: text('code_digest').notNull().unique(),
   userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
-  decision: text('decision').$type<'approve' | 'deny'>(),
+  decision: text('decision').$type<'approve' | 'production' | 'deny'>(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 }, table => [index('cli_devices_expiry').on(table.expiresAt)]);
 
