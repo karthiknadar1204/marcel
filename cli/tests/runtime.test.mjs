@@ -27,7 +27,7 @@ test('ambiguous log and trace commands fail before accessing credentials', () =>
     ['traces', '--slow', '--min-duration', '5'], ['traces', 'inspect', 'invalid'], ['logs', '--limit', '101']]) {
     const run = spawnSync(process.execPath, ['dist/index.js', ...args, '--project', crypto.randomUUID(), '--json'],
       { encoding: 'utf8', env: { ...process.env, MARCEL_TOKEN: '' } });
-    assert.equal(run.status, 1);
+    assert.equal(run.status, 2);
     assert.match(JSON.parse(run.stdout).error.code, /^(USAGE|INVALID_ID|INVALID_LIMIT)$/);
   }
 });

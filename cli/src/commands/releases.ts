@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { api } from '../api/client.js';
 import { inspect, type InspectOptions } from '../api/deployments.js';
 import { projectId } from '../config/project.js';
-import { CliError, output, progress } from '../output/index.js';
+import { CliError, fail, output, progress } from '../output/index.js';
 import { timeoutOption } from './deployments.js';
 import { confirmAction } from './projects.js';
 
@@ -67,16 +67,15 @@ async function change(action: Action, selected: string | undefined, options: Opt
   if (requestId) progress('Request ID  ' + requestId);
   const change = await api(path, result, { body });
   if (change.queued) {
-    const item = await inspect(project, change.id, options);
-    if (options.wait && item.status === 'ready' && !item.productionUrl) {
-      progress('The build is ready but another release took precedence. Check marcel production.');
-      process.exitCode = 1;
-    }
+    await inspect(project, change.id, { ...options, requireLive: true });
     return;
   }
   const current = await api(path, state);
-  output({ ...current, action, id: change.id }, describe(current));
-  if (current.production.current?.id !== change.id) process.exitCode = 1;
+  const release = { ...current, action, id: change.id };
+  if (current.production.current?.id !== change.id) {
+    return fail(new CliError('RELEASE_SUPERSEDED', 'Check the active release with marcel production.'), release);
+  }
+  output(release, describe(current));
 }
 
 function writeOptions(command: Command) {

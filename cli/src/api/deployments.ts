@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { EventSourceParserStream } from 'eventsource-parser/stream';
 import { z } from 'zod';
-import { CliError, jsonl, output, progress } from '../output/index.js';
+import { CliError, fail, jsonl, machine, output, progress } from '../output/index.js';
 import { api, request } from './client.js';
 
 const status = z.enum(['queued', 'preparing', 'building', 'publishing', 'ready', 'failed', 'canceled']);
@@ -66,7 +66,7 @@ async function follow(path: string, id: string, timeout: number) {
   throw new CliError('WAIT_TIMEOUT', 'Wait timed out. Check the build with marcel inspect ' + id + ' --wait');
 }
 
-export type InspectOptions = { wait: boolean; timeout: number; logs?: boolean };
+export type InspectOptions = { wait: boolean; timeout: number; logs?: boolean; requireLive?: boolean };
 
 export async function inspect(project: string, id: string, options: InspectOptions) {
   const path = deploymentPath(project, id);
@@ -81,7 +81,12 @@ export async function inspect(project: string, id: string, options: InspectOptio
     item.productionUrl && 'Production  ' + item.productionUrl,
     item.failureReason, !options.wait && item.buildLog,
   ];
-  output(jsonl ? { type: 'deployment', ...item } : item, lines.filter(Boolean).join('\n'));
-  if (options.wait && item.status !== 'ready') process.exitCode = 1;
+  const failed = options.wait && item.status !== 'ready';
+  const superseded = options.wait && options.requireLive && !item.productionUrl;
+  if (!machine || (!failed && !superseded)) {
+    output(jsonl ? { type: 'deployment', ...item } : item, lines.filter(Boolean).join('\n'));
+  }
+  if (failed) fail(new CliError('DEPLOYMENT_' + item.status.toUpperCase(), 'Deployment ' + item.id + ' ' + item.status + '.'), item);
+  else if (superseded) fail(new CliError('RELEASE_SUPERSEDED', 'Another release took precedence. Check marcel production.'), item);
   return item;
 }

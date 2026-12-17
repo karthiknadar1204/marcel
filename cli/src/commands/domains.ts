@@ -5,7 +5,7 @@ import { api } from '../api/client.js';
 import { checkHttps, domains, findDomain, hostname, type DomainList } from '../api/domains.js';
 import { projectId } from '../config/project.js';
 import { describeDomain, failedCertificate, listDomains } from '../output/domains.js';
-import { CliError, jsonl, output, progress } from '../output/index.js';
+import { CliError, fail, jsonl, machine, output, progress } from '../output/index.js';
 import { timeoutOption } from './deployments.js';
 import { confirmAction } from './projects.js';
 
@@ -34,8 +34,8 @@ function plan(action: Action, data: DomainList, name: string, options: Options, 
 
 function reportError(error: CliError, data: DomainList, name: string, project: string) {
   const report = describeDomain(findDomain(data, name), data.productionReady, project);
-  output({ ...report.data, error: { code: error.code, message: error.message } }, report.text + '\n' + error.message);
-  process.exitCode = 1;
+  if (!machine) output(report.data, report.text);
+  fail(error, report.data);
 }
 
 async function submit(path: string, body: object, id: string | undefined, removing: boolean, signal: AbortSignal | undefined) {

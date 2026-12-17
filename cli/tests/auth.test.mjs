@@ -15,19 +15,19 @@ test('help and version work offline', () => {
 
 test('a blank automation token cannot fall back to a saved profile', () => {
   const result = run(['whoami', '--json'], { MARCEL_TOKEN: '' });
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 3);
   assert.equal(JSON.parse(result.stdout).error.code, 'EMPTY_TOKEN');
 });
 
 test('credentials cannot travel to a remote plaintext origin', () => {
   const result = run(['whoami', '--json'], { MARCEL_TOKEN: 'private-value', MARCEL_API_ORIGIN: 'http://example.org' });
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 2);
   assert.equal(JSON.parse(result.stdout).error.code, 'INVALID_ORIGIN');
   assert.doesNotMatch(result.stdout + result.stderr, /private-value/);
 });
 
 test('usage errors are structured and fail without waiting for input', () => {
   const result = run(['tokens', 'create', 'ci', '--json'], {});
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 2);
   assert.equal(JSON.parse(result.stdout).error.code, 'USAGE');
 });

@@ -23,17 +23,17 @@ test('read-only automation cannot deploy, escalate, or access another project', 
   try {
     assert.equal(run(['whoami'], key.token, 0).projectId, project.id);
     assert.deepEqual(run(['projects'], key.token, 0).projects, [project]);
-    assert.equal(run(['project', '--project', crypto.randomUUID()], key.token, 1).error.code, 'HTTP_403');
-    assert.equal(run(['tokens', 'list'], key.token, 1).error.code, 'HTTP_403');
-    assert.equal(run(['deploy', '--dry-run'], key.token, 1).error.code, 'HTTP_403');
-    assert.equal(run(['deploy', '--prod', '--dry-run'], key.token, 1).error.code, 'HTTP_403');
+    assert.equal(run(['project', '--project', crypto.randomUUID()], key.token, 4).error.code, 'HTTP_403');
+    assert.equal(run(['tokens', 'list'], key.token, 4).error.code, 'HTTP_403');
+    assert.equal(run(['deploy', '--dry-run'], key.token, 4).error.code, 'HTTP_403');
+    assert.equal(run(['deploy', '--prod', '--dry-run'], key.token, 4).error.code, 'HTTP_403');
     assert.equal(run(['production'], key.token, 0).project.id, project.id);
-    assert.equal(run(['env', 'ls'], key.token, 1).error.code, 'HTTP_403');
-    assert.equal(run(['domains', 'ls'], key.token, 1).error.code, 'HTTP_403');
-    assert.equal(run(['logs'], key.token, 1).error.code, 'HTTP_403');
-    assert.equal(run(['traces'], key.token, 1).error.code, 'HTTP_403');
-    assert.equal(run(['metrics'], key.token, 1).error.code, 'HTTP_403');
-    assert.equal(run(['resume', '--dry-run'], key.token, 1).error.code, 'HTTP_403');
+    assert.equal(run(['env', 'ls'], key.token, 4).error.code, 'HTTP_403');
+    assert.equal(run(['domains', 'ls'], key.token, 4).error.code, 'HTTP_403');
+    assert.equal(run(['logs'], key.token, 4).error.code, 'HTTP_403');
+    assert.equal(run(['traces'], key.token, 4).error.code, 'HTTP_403');
+    assert.equal(run(['metrics'], key.token, 4).error.code, 'HTTP_403');
+    assert.equal(run(['resume', '--dry-run'], key.token, 4).error.code, 'HTTP_403');
     const { deployments } = run(['deployments'], key.token, 0);
     if (deployments.length) {
       const item = run(['inspect', deployments[0].id], key.token, 0);
@@ -43,7 +43,7 @@ test('read-only automation cannot deploy, escalate, or access another project', 
   } finally {
     run(['tokens', 'revoke', key.id], null, 0);
   }
-  assert.equal(run(['whoami'], key.token, 1).error.code, 'HTTP_401');
+  assert.equal(run(['whoami'], key.token, 3).error.code, 'HTTP_401');
 });
 
 const releaseToken = process.env.MARCEL_TEST_PROJECT_TOKEN;
@@ -127,7 +127,7 @@ test('the linked project retains its active primary domain through CLI verificat
   assert.equal(read(['remove', domain, '--dry-run']).id, item.domain.id);
   assert.equal(reject(['remove', domain]), 'CONFIRMATION_REQUIRED');
   assert.equal(reject(['add', domain, '--dry-run']), 'DOMAIN_EXISTS');
-  assert.equal(reject(['ls', '--project', crypto.randomUUID()]), 'HTTP_403');
+  assert.equal(run(['domains', 'ls', '--project', crypto.randomUUID()], domainToken, 4).error.code, 'HTTP_403');
   const verified = read(['verify', domain, '--wait', '--timeout', '45', '--yes']);
   assert.equal(verified.domain.id, item.domain.id);
   assert.equal(verified.httpStatus, 200);
@@ -164,7 +164,7 @@ test('trace inspection, pagination, build logs and metrics agree for a live depl
   assert.equal(report.series.reduce((sum, point) => sum + point.metrics.requests, 0), report.metrics.requests);
   assert.ok(report.routes.length > 0 && report.routes.length <= 20);
   if (rollback) assert.equal(report.comparison.deploymentId, rollback.id);
-  assert.equal(run(['metrics', '--project', crypto.randomUUID()], runtimeToken, 1).error.code, 'HTTP_403');
+  assert.equal(run(['metrics', '--project', crypto.randomUUID()], runtimeToken, 4).error.code, 'HTTP_403');
 });
 
 test('live requests arrive once and open the same trace by ID', { skip: !cwd || !runtimeToken || !site, timeout: 105000 }, async () => {
@@ -225,9 +225,18 @@ test('linked analytics setup is idempotent and all reports use the verified site
   assert.ok(overview.current.pageviews >= 1);
   assert.equal(overview.previousRange.to, overview.range.from);
   assert.equal(overview.range.to - overview.range.from, overview.previousRange.to - overview.previousRange.from);
+  const { scopes } = run(['whoami'], analyticsToken, 0);
+  const money = scopes.includes('revenue:read');
+  const privateFields = /"(revenue|payments|customers|revenuePerVisitor|conversionRate)":/;
+  if (!money) {
+    assert.doesNotMatch(JSON.stringify(overview), privateFields);
+    assert.equal(run(['analytics', 'revenue'], analyticsToken, 4).error.code, 'HTTP_403');
+  }
   for (const report of ['pages','countries','sources','devices','goals','funnels','bots','revenue','realtime']) {
+    if (report === 'revenue' && !money) continue;
     const data = read(report, ...(['realtime','revenue'].includes(report) ? [] : ['--limit','1','--compare','previous']));
     assert.equal(data.report, report);
+    if (!money) assert.doesNotMatch(JSON.stringify(data), privateFields);
     assert.equal(data.domain, state.site.domain);
     if (Array.isArray(data.current)) assert.ok(data.current.length <= 1 && data.previous.length <= 1);
     assert.doesNotMatch(JSON.stringify(data), /"(?:webhook_secret|api_key|key_hash|visitor_id|email|share_token)":/);
@@ -235,5 +244,5 @@ test('linked analytics setup is idempotent and all reports use the verified site
   const funnel = read('funnels', '--step', 'page:/', '--step', 'page:/*', '--period', 'all').current[0];
   assert.ok(funnel.steps[1].visitors <= funnel.steps[0].visitors);
   assert.equal(read('overview','--filter','page=/'+crypto.randomUUID()).current.visitors, 0);
-  assert.equal(run(['analytics','overview','--project',crypto.randomUUID()], analyticsToken, 1).error.code, 'HTTP_403');
+  assert.equal(run(['analytics','overview','--project',crypto.randomUUID()], analyticsToken, 4).error.code, 'HTTP_403');
 });

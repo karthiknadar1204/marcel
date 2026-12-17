@@ -43,7 +43,7 @@ export async function request(path: string, options: Options) {
 export async function api<T>(path: string, schema: z.ZodType<T>, options: Options = {}) {
   const response = await request(path, options);
   const parsed = schema.safeParse(await response.json().catch(() => null));
-  if (!parsed.success) throw new CliError('INVALID_RESPONSE', 'Unexpected response from Marcel at ' + path + '.');
+  if (!parsed.success) throw new CliError('INVALID_RESPONSE', 'Unexpected response from Marcel at ' + path.split('?')[0] + '.');
   return parsed.data;
 }
 

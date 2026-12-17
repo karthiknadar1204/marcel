@@ -5,7 +5,7 @@ import { reportParams, reports, result, target, verification, type Options } fro
 import { minutes } from '../api/runtime.js';
 import { projectId } from '../config/project.js';
 import { formatReport } from '../output/analytics.js';
-import { CliError, output, progress } from '../output/index.js';
+import { CliError, fail, output, progress } from '../output/index.js';
 import { setupCommand } from './analytics-setup.js';
 import { timeoutSeconds } from './deployments.js';
 
@@ -29,9 +29,8 @@ async function verify(options: Verify) {
     const verified = state.lastPageview !== null && state.lastPageview >= after;
     if (verified || !options.wait) {
       const last = state.lastPageview ? 'Last pageview ' + new Date(state.lastPageview).toISOString() : 'No pageviews recorded.';
-      output({ ...state, verified }, state.site.domain + '  ' + (verified ? 'Verified' : 'Waiting for traffic') + '\n' + last);
-      if (!verified) process.exitCode = 1;
-      return;
+      if (!verified) return fail(new CliError('NO_PAGEVIEW', state.site.domain + ' is waiting for traffic. ' + last), { ...state, verified });
+      return output({ ...state, verified }, state.site.domain + '  Verified\n' + last);
     }
     await sleep(Math.min(2500, deadline - Date.now()));
   }
