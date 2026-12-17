@@ -5,7 +5,7 @@ import { auth } from '../src/config/auth';
 import { eq, sql } from 'drizzle-orm';
 import app from '../src/app';
 import { cancelBuild } from '../src/services/cancel-build';
-import { reserveBuild } from '../src/repositories/orchestration';
+import { reserveBuild, waitingBuilds } from '../src/repositories/orchestration';
 import { claimBuildJob, finishPreparation, renewBuildLease } from '../src/repositories/build-queue';
 import { claimExecution, finishExecution, recordTask } from '../src/repositories/build-execution';
 import { db } from '../src/config/db';
@@ -26,6 +26,10 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     const { rows } = await db.$client.query("select current_setting('neon.branch_id') as id");
     expect(rows[0]?.id).toBe(branch!);
     expect(await db.select({ id: buildJobs.deploymentId }).from(buildJobs).limit(1)).toHaveLength(0);
+    projectUpdatedAt = await createWorkspace(userId, projectId);
+  }, 30000);
+
+  async function createWorkspace(userId: string, projectId: string) {
     const [project] = await db.transaction(async tx => {
       await tx.insert(user).values({ id: userId, name: 'Test', email: `${userId}@example.test`, workspaceSlug: userId });
       return tx.insert(projects).values({
@@ -37,8 +41,8 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
         },
       }).returning({ updatedAt: projects.updatedAt });
     });
-    projectUpdatedAt = project.updatedAt.toISOString();
-  }, 30000);
+    return project.updatedAt.toISOString();
+  }
 
   afterEach(async () => {
     if (projectUpdatedAt) await db.delete(deployments).where(eq(deployments.projectId, projectId));
@@ -60,6 +64,34 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
       .where(eq(deploymentEvents.deploymentId, id)).orderBy(deploymentEvents.sequence);
     return events.map(event => event.status);
   }
+
+  test('waiting builds fill open slots with the oldest eligible job per workspace', async () => {
+    const first = await enqueue();
+    const second = await enqueue();
+    const others = [crypto.randomUUID(), crypto.randomUUID()];
+    try {
+      const jobs: string[] = [];
+      for (const owner of others) {
+        const project = crypto.randomUUID();
+        const updatedAt = await createWorkspace(owner, project);
+        const { deployment } = await queueDeployment(owner, project, {
+          requestId: crypto.randomUUID(), environment: 'preview', commitSha: sha, projectUpdatedAt: updatedAt,
+        });
+        jobs.push(deployment.id);
+      }
+      expect(await waitingBuilds()).toEqual([{ id: first }, { id: jobs[0] }]);
+      const lease = (await reserveBuild(first))!;
+      expect(await waitingBuilds()).toEqual([{ id: jobs[0] }]);
+      expect(await reserveBuild(jobs[0])).toBeTruthy();
+      expect(await waitingBuilds()).toEqual([]);
+      await finishPreparation(lease, { status: 'failed', reason: 'Missing source' });
+      expect(await waitingBuilds()).toEqual([{ id: second }]);
+      await db.update(buildJobs).set({ availableAt: sql`now() + interval '1 hour'` }).where(eq(buildJobs.deploymentId, second));
+      expect(await waitingBuilds()).toEqual([{ id: jobs[1] }]);
+    } finally {
+      for (const id of others) await db.delete(user).where(eq(user.id, id));
+    }
+  }, 30000);
 
   test('duplicate queue deliveries and competing jobs reserve one workspace slot', async () => {
     const first = await enqueue();

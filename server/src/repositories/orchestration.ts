@@ -1,10 +1,16 @@
-import { and, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
-import { db } from '../config/db';
+import { and, eq, inArray, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
+import { db, type Transaction } from '../config/db';
 import { buildJobs, deployments, projects } from '../models';
 import { claimBuildJob } from './build-queue';
 
 const busy = inArray(deployments.status, ['preparing', 'building', 'publishing']);
 const slots = 2;
+
+async function activeOwners(store: Transaction | typeof db) {
+  const active = await store.select({ owner: projects.userId }).from(deployments)
+    .innerJoin(projects, eq(projects.id, deployments.projectId)).where(busy).limit(slots);
+  return active.map(row => row.owner);
+}
 
 export function reserveBuild(id: string) {
   return db.transaction(async tx => {
@@ -15,21 +21,30 @@ export function reserveBuild(id: string) {
     if (!candidate) return null;
     if (candidate.status === 'preparing') return claimBuildJob('expired', { tx, id });
     if (candidate.status !== 'queued') return null;
-    const active = await tx.select({ owner: projects.userId }).from(deployments)
-      .innerJoin(projects, eq(projects.id, deployments.projectId)).where(busy).limit(slots);
-    if (active.length >= slots || active.some(row => row.owner === candidate.owner)) return null;
+    const active = await activeOwners(tx);
+    if (active.length >= slots || active.includes(candidate.owner)) return null;
     return claimBuildJob('queued', { tx, id });
   });
 }
 
-export function waitingBuilds() {
-  return db.select({ id: buildJobs.deploymentId }).from(buildJobs)
+export async function waitingBuilds() {
+  const active = await activeOwners(db);
+  if (active.length >= slots) return [];
+
+  const oldest = db.selectDistinctOn([projects.userId], {
+    id: buildJobs.deploymentId, availableAt: buildJobs.availableAt,
+  }).from(buildJobs)
     .innerJoin(deployments, eq(deployments.id, buildJobs.deploymentId))
     .innerJoin(projects, eq(projects.id, deployments.projectId))
-    .where(and(eq(buildJobs.status, 'queued'), lte(buildJobs.availableAt, sql`now()`),
-      sql`not exists (select 1 from deployments running join projects p on running.project_id = p.id
-        where p.user_id = ${projects.userId} and running.status in ('preparing','building','publishing'))`))
-    .orderBy(buildJobs.availableAt, buildJobs.deploymentId).limit(slots);
+    .where(and(
+      eq(buildJobs.status, 'queued'), eq(deployments.status, 'queued'),
+      lte(buildJobs.availableAt, sql`now()`), notInArray(projects.userId, active),
+    ))
+    .orderBy(projects.userId, buildJobs.availableAt, buildJobs.deploymentId)
+    .as('oldest_per_workspace');
+
+  return db.select({ id: oldest.id }).from(oldest)
+    .orderBy(oldest.availableAt, oldest.id).limit(slots - active.length);
 }
 
 export function interruptedBuilds() {
