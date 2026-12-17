@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 export function DeviceApproval({ workspace, project }: { workspace: string; project?: { id: string; name: string } }) {
   const [code, setCode] = useState("");
   const [production, setProduction] = useState(false);
+  const [domains, setDomains] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<"approve" | "deny" | null>(null);
@@ -15,9 +16,11 @@ export function DeviceApproval({ workspace, project }: { workspace: string; proj
     setPending(true);
     setError("");
     try {
+      const grant = production ? "production" : "approve";
+      const access = domains ? (production ? "production-domains" : "domains") : grant;
       const response = await fetch("/api/v1/cli/device/decision", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, projectId: project?.id, decision: decision === "approve" && production ? "production" : decision }),
+        body: JSON.stringify({ code, projectId: project?.id, decision: decision === "deny" ? "deny" : access }),
       });
       const data = await response.json();
       if (!response.ok) setError(data.error ?? "Try a new code.");
@@ -41,7 +44,7 @@ export function DeviceApproval({ workspace, project }: { workspace: string; proj
       <h1>Connect the CLI</h1>
       <p className="login-intro">{project
         ? <>Allow the CLI to deploy previews and manage preview variables for <strong>{workspace}/{project.name}</strong> for one hour.</>
-        : <>Allow the CLI to link projects, manage tokens, deploy previews and edit preview variables in <strong>{workspace}</strong> for 30 days.</>} The CLI can list variable names in both environments.</p>
+        : <>Allow the CLI to link projects, manage tokens, deploy previews and edit preview variables in <strong>{workspace}</strong> for 30 days.</>} The CLI can read domain settings and variable names.</p>
       <form className="provider-list" onSubmit={event => { event.preventDefault(); void decide("approve"); }}>
         <label htmlFor="device-code">Enter the code from your terminal</label>
         <Input id="device-code" className="h-12 text-center font-mono tracking-widest md:text-lg"
@@ -51,6 +54,10 @@ export function DeviceApproval({ workspace, project }: { workspace: string; proj
         <label className="flex items-center justify-center gap-2 text-sm">
           <input type="checkbox" checked={production} onChange={event => setProduction(event.target.checked)} />
           Also allow production releases, rollbacks and variable changes
+        </label>
+        <label className="flex items-center justify-center gap-2 text-sm">
+          <input type="checkbox" checked={domains} onChange={event => setDomains(event.target.checked)} />
+          Also allow connecting, redirecting and removing domains
         </label>
         {error && <p className="auth-error" role="alert">{error}</p>}
         <Button type="submit" size="lg" disabled={pending || code.length < 8}>Authorize CLI</Button>

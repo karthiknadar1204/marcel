@@ -3,11 +3,13 @@ import { user } from './auth';
 import { createdAt } from './columns';
 import { projects } from './project';
 
+export type DeviceGrant = 'approve' | 'production' | 'domains' | 'production-domains';
+
 export const cliDevices = pgTable('cli_devices', {
   digest: text('digest').primaryKey(),
   codeDigest: text('code_digest').notNull().unique(),
   userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
-  decision: text('decision').$type<'approve' | 'production' | 'deny' | `${'approve' | 'production'}:${string}`>(),
+  decision: text('decision').$type<DeviceGrant | 'deny' | `${DeviceGrant}:${string}`>(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 }, table => [index('cli_devices_expiry').on(table.expiresAt)]);
 

@@ -32,7 +32,8 @@ export async function request(path: string, options: Options) {
     if (response.status === 403 && /Permission required:|require deployments:production|Missing deployment permission/.test(message)) {
       const hint = process.env.MARCEL_TOKEN ? 'Supply a MARCEL_TOKEN with the required scope.'
         : 'Run marcel login to review permissions.' + (message.includes('production') ? ' Enable production access.' : '');
-      throw new CliError('HTTP_403', message.replace(/\.?$/, '.') + ' ' + hint);
+      const domains = message.includes('domains:write') && !process.env.MARCEL_TOKEN;
+      throw new CliError('HTTP_403', message.replace(/\.?$/, '.') + ' ' + hint + (domains ? ' Enable domain changes.' : ''));
     }
     throw new CliError('HTTP_' + response.status, message);
   }

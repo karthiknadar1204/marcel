@@ -1,5 +1,7 @@
 import { cancel, inspect, list, rebuild, submit } from '../controllers/cli-deployment.controller';
 import { environmentChange, readEnvironment, updateEnvironment } from '../services/cli-environment';
+import { changeDomain } from '../controllers/domain.controller';
+import { projectDomains } from '../controllers/project.controller';
 import { updateProduction } from '../controllers/deployment.controller';
 import { rollbackTarget } from '../repositories/production';
 import { getHistory } from '../services/project';
@@ -33,6 +35,9 @@ cliProjects.post('/', requireScope('projects:create'), async c => {
   const result = await linkProject(c.get('userId'), await body(c, linkRequest));
   return c.json(result, result.created ? 201 : 200);
 });
+
+cliProjects.get('/:id/domains', requireScope('domains:read'), projectDomains);
+cliProjects.post('/:id/domains', requireScope('domains:read'), requireScope('domains:write'), changeDomain);
 
 cliProjects.use('/:id/environment', requireScope('environment:read'));
 cliProjects.get('/:id/environment', async c => c.json(await readEnvironment(c.get('userId'), c.req.param('id'))));

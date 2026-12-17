@@ -1,11 +1,13 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { and, eq, gt, isNull, lte, sql } from 'drizzle-orm';
 import { db, type Transaction } from '../config/db';
+import type { DeviceGrant } from '../models/cli';
 import { cliDevices, cliTokens, user } from '../models';
 import { ServiceError } from '../errors/service-error';
 import { findProjectName } from '../repositories/project';
 
-export const agentScopes = ['projects:read', 'deployments:read', 'deployments:preview', 'deployments:production', 'environment:read', 'environment:write'] as const;
+const basicScopes = ['projects:read', 'deployments:read', 'deployments:preview', 'environment:read', 'environment:write', 'domains:read'] as const;
+export const agentScopes = [...basicScopes, 'deployments:production', 'domains:write'] as const;
 export type CliScope = typeof agentScopes[number] | 'projects:create' | 'tokens:manage';
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -29,7 +31,7 @@ export async function requestDevice(projectId?: string) {
     verificationUrl: url.href };
 }
 
-export async function decideDevice(userId: string, code: string, decision: 'approve' | 'production' | 'deny', projectId?: string) {
+export async function decideDevice(userId: string, code: string, decision: DeviceGrant | 'deny', projectId?: string) {
   if (projectId && !await findProjectName(userId, projectId)) throw new ServiceError(404, 'Project not found.');
   const [device] = await db.update(cliDevices).set({
     userId, decision: projectId && decision !== 'deny' ? `${decision}:${projectId}` : decision,
@@ -57,7 +59,9 @@ export async function exchangeDevice(device: string) {
     await tx.delete(cliDevices).where(match);
     if (row.decision === 'deny') return { status: 'denied' as const };
     const [decision, projectId] = row.decision.split(':');
-    const scopes = agentScopes.filter(scope => scope !== 'deployments:production' || decision === 'production');
+    const scopes: CliScope[] = [...basicScopes];
+    if (decision === 'production' || decision === 'production-domains') scopes.push('deployments:production');
+    if (decision === 'domains' || decision === 'production-domains') scopes.push('domains:write');
     const credential = projectId
       ? await issue(tx, row.userId, 'Marcel CLI session', scopes, projectId, 1 / 24)
       : await issue(tx, row.userId, 'Marcel CLI', [...scopes, 'projects:create', 'tokens:manage'], null, 30);

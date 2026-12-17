@@ -24,7 +24,7 @@ cliRoutes.post('/device/decision', requireSession('Sign in to Marcel.'), limitAt
   if (c.req.header('Origin') !== new URL(process.env.BETTER_AUTH_URL!).origin) return c.json({ error: 'Invalid origin.' }, 403);
   const input = await body(c, z.strictObject({
     code: z.string().trim().toUpperCase().transform(value => value.replace('-', '')).pipe(z.string().regex(/^[A-Z2-9]{8}$/)),
-    decision: z.enum(['approve', 'production', 'deny']), projectId: z.uuid().optional(),
+    decision: z.enum(['approve', 'production', 'domains', 'production-domains', 'deny']), projectId: z.uuid().optional(),
   }));
   return c.json(await decideDevice(c.get('userId'), input.code, input.decision, input.projectId));
 });
@@ -55,6 +55,9 @@ cliRoutes.post('/tokens', async c => {
   }
   if (input.scopes.includes('environment:write') && !input.scopes.includes('environment:read')) {
     return c.json({ error: 'Variable changes also need environment:read.' }, 400);
+  }
+  if (input.scopes.includes('domains:write') && !input.scopes.includes('domains:read')) {
+    return c.json({ error: 'Domain changes also need domains:read.' }, 400);
   }
   return c.json(await issueAgentToken(c.get('userId'), input.name, input.scopes, input.projectId, input.days), 201);
 });
