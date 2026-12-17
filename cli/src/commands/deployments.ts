@@ -14,10 +14,10 @@ type Options = InspectOptions & {
 
 export function timeoutOption(command: Command) {
   return command.option('--timeout <seconds>', 'Maximum wait in seconds', value => {
-      const n = Number(value);
-      if (!Number.isSafeInteger(n) || n < 1 || n > 7200) throw new CliError('INVALID_TIMEOUT', 'Choose 1 to 7200 seconds.');
-      return n;
-    }, 1800);
+    const n = Number(value);
+    if (!Number.isSafeInteger(n) || n < 1 || n > 7200) throw new CliError('INVALID_TIMEOUT', 'Choose 1 to 7200 seconds.');
+    return n;
+  }, 1800);
 }
 
 function waitOptions(command: Command) {

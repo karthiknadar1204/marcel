@@ -2,6 +2,7 @@ import { IconArrowLeft } from "@tabler/icons-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { devicePaths } from "@/lib/device-paths";
 import { getSession } from "@/lib/api/session";
 import { SessionUnavailable } from "@/components/auth/session-unavailable";
 import { Wordmark } from "@/components/wordmark";
@@ -11,10 +12,11 @@ import "@/styles/auth.css";
 export const metadata: Metadata = { title: "Sign in | Marcel" };
 
 export default async function Login({ searchParams }: PageProps<"/login">) {
-  const [session, { error, next }] = await Promise.all([getSession(), searchParams]);
+  const [session, { error, next, project }] = await Promise.all([getSession(), searchParams]);
   if (session === "unavailable") return <SessionUnavailable />;
   const suffix = next === "import" ? "/import" : "";
-  if (session) redirect(next === "device" ? "/device" : `/${session.user.workspaceSlug}${suffix}`);
+  const paths = next === "device" ? devicePaths(project) : null;
+  if (session) redirect(paths?.device ?? `/${session.user.workspaceSlug}${suffix}`);
   const message = error === "access_denied" ? "Sign-in was canceled. You can try again." :
     error ? "Sign-in didn’t finish. Please try again." : null;
 
@@ -28,7 +30,8 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
         <div className="login-box">
           <h1>Sign in to Marcel</h1>
           <p className="login-intro">Continue to your workspace.</p>
-          <ProviderButtons initialError={message} callbackURL={next === "device" ? "/device" : `/dashboard${suffix}`} />
+          <ProviderButtons initialError={message} callbackURL={paths?.device ?? `/dashboard${suffix}`}
+            errorCallbackURL={paths?.login ?? (next === "import" ? "/login?next=import" : "/login")} />
         </div>
       </main>
     </div>

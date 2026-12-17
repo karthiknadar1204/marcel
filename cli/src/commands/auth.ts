@@ -40,8 +40,8 @@ async function authorize(browser: boolean, projectId?: string) {
 }
 
 async function login({ browser }: { browser: boolean }) {
-  const { token, me } = await authorize(browser);
   const profiles = await loadProfiles();
+  const { token, me } = await authorize(browser);
   const old = profiles.tokens[me.workspace];
   profiles.active = me.workspace;
   profiles.tokens[me.workspace] = token;
