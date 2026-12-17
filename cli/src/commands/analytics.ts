@@ -6,6 +6,7 @@ import { minutes } from '../api/runtime.js';
 import { projectId } from '../config/project.js';
 import { formatReport } from '../output/analytics.js';
 import { CliError, output, progress } from '../output/index.js';
+import { setupCommand } from './analytics-setup.js';
 import { timeoutSeconds } from './deployments.js';
 
 type Verify = Options & { wait?: boolean; timeout?: number; since?: string };
@@ -44,6 +45,7 @@ function select(command: Command) {
 
 export function analyticsCommands(program: Command) {
   const analytics = program.command('analytics').description('Set up and query web analytics');
+  setupCommand(analytics);
   select(analytics.command('verify').description('Check for a recorded pageview'))
     .option('--since <duration>', 'Require a recent pageview, such as 5m, 1h or 7d')
     .option('--wait', 'Wait for a matching pageview')
