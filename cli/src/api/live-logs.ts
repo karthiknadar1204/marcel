@@ -67,7 +67,8 @@ export async function followLogs(path: string, params: URLSearchParams, timeout:
         if (!response.body || !response.headers.get('content-type')?.includes('text/event-stream')) {
           throw new CliError('STREAM_ERROR', 'Expected a runtime event stream.');
         }
-        const stream = response.body.pipeThrough(new TextDecoderStream()).pipeThrough(new EventSourceParserStream());
+        const stream = response.body.pipeThrough(new TextDecoderStream(), { signal })
+          .pipeThrough(new EventSourceParserStream(), { signal });
         for await (const event of stream) {
           if (event.data !== 'refresh') continue;
           await tail.refresh(AbortSignal.any([signal, AbortSignal.timeout(30000)]));

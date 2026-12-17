@@ -175,6 +175,7 @@ test('live requests arrive once and open the same trace by ID', { skip: !cwd || 
   const child = spawn(process.execPath, [executable, ...args], { cwd, env: { ...process.env, MARCEL_TOKEN: runtimeToken } });
   const seen = [];
   let status;
+  let stopping;
   try {
     for await (const line of createInterface({ input: child.stdout })) {
       assert.ok(!line.includes(runtimeToken));
@@ -186,9 +187,15 @@ test('live requests arrive once and open the same trace by ID', { skip: !cwd || 
         await response.arrayBuffer();
       } else {
         seen.push(event);
-        if (event.status && event.duration != null) setTimeout(() => child.kill('SIGINT'), 1500).unref();
+        if (event.status && event.duration != null && !stopping) {
+          setTimeout(() => {
+            stopping = Date.now();
+            child.kill('SIGINT');
+          }, 1500).unref();
+        }
       }
     }
+    assert.ok(stopping && Date.now() - stopping < 3000, 'Log following must stop promptly on SIGINT');
     const row = seen.at(-1);
     assert.ok(status && row);
     assert.equal(row.path, path);
