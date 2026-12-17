@@ -37,6 +37,9 @@ export const list: ProjectHandler = async c => {
 
 export const inspect: DeploymentHandler = async c => {
   const { id, deploymentId } = c.req.param();
+  if (c.req.query('logs') === '1' && !c.get('credential').scopes.includes('logs:read')) {
+    throw new ServiceError(403, 'Permission required: logs:read');
+  }
   const item = await getDeployment(c.get('userId'), id, deploymentId);
   if (!item) throw new ServiceError(404, 'Deployment not found.');
   return c.json({

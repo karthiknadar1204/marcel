@@ -6,8 +6,8 @@ import { cliDevices, cliTokens, user } from '../models';
 import { ServiceError } from '../errors/service-error';
 import { findProjectName } from '../repositories/project';
 
-const basicScopes = ['projects:read', 'deployments:read', 'deployments:preview', 'environment:read', 'environment:write', 'domains:read', 'observability:read', 'analytics:read', 'analytics:write'] as const;
-export const agentScopes = [...basicScopes, 'deployments:production', 'domains:write'] as const;
+const basicScopes = ['projects:read', 'deployments:read', 'deployments:preview', 'environment:read', 'environment:write', 'domains:read', 'logs:read', 'observability:read', 'analytics:read', 'analytics:write'] as const;
+export const agentScopes = [...basicScopes, 'revenue:read', 'deployments:production', 'domains:write'] as const;
 export type CliScope = typeof agentScopes[number] | 'projects:create' | 'tokens:manage';
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');

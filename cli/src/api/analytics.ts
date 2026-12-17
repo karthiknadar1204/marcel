@@ -12,13 +12,15 @@ export const verification = z.object({ site: site.nullable(), lastPageview: z.nu
 const meta = z.object({ domain: z.string(), environment, timezone: z.string(), currency: z.string(), decimals: z.int().min(0).max(6) });
 const range = z.object({ from: z.number(), to: z.number(), granularity: z.string() });
 const dated = meta.extend({ range, previousRange: range.nullable() });
-const totals = z.object({
+const traffic = z.object({
   visitors: z.number(), sessions: z.number(), pageviews: z.number(), avgDuration: z.number(), bounceRate: z.number(),
+});
+const totals = traffic.extend({
   revenue: z.number(), payments: z.number(), customers: z.number(), revenuePerVisitor: z.number(), conversionRate: z.number(),
 });
 const rows = z.array(z.object({
   label: z.string().nullable(), visitors: z.number(), pageviews: z.number().optional(),
-  completions: z.number().optional(), revenue: z.number(), customers: z.number(),
+  completions: z.number().optional(), revenue: z.number().optional(), customers: z.number().optional(),
 }));
 const bots = z.array(z.object({ bot: z.string(), category: z.string(), requests: z.number() }));
 const funnels = z.array(z.object({
@@ -28,7 +30,8 @@ const funnels = z.array(z.object({
   })),
 }));
 export const result = z.discriminatedUnion('report', [
-  dated.extend({ report: z.enum(['overview', 'revenue']), current: totals, previous: totals.nullable(), online: z.number().optional() }),
+  dated.extend({ report: z.literal('overview'), current: z.union([totals, traffic]), previous: z.union([totals, traffic]).nullable(), online: z.number() }),
+  dated.extend({ report: z.literal('revenue'), current: totals, previous: totals.nullable() }),
   dated.extend({ report: z.enum(['pages', 'sources', 'countries', 'devices', 'goals']), current: rows, previous: rows.nullable() }),
   dated.extend({ report: z.literal('bots'), current: bots, previous: bots.nullable() }),
   dated.extend({ report: z.literal('funnels'), current: funnels, previous: funnels.nullable() }),

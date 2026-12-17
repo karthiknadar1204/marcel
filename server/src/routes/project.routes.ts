@@ -30,7 +30,7 @@ projectRoutes.post('/:id/production', updateProduction);
 projectRoutes.post('/:id/deployments', createDeployment);
 projectRoutes.post('/:id/deployments/:deploymentId/cancel', cancelDeployment);
 projectRoutes.get('/:id/deployments/:deploymentId', deploymentDetails);
-projectRoutes.get('/:id/deployments/:deploymentId/events', deploymentStream);
+projectRoutes.get('/:id/deployments/:deploymentId/events', c => deploymentStream(c, true));
 projectRoutes.get('/:id/archive', archive);
 projectRoutes.post('/', createProject);
 projectRoutes.put('/:id', updateProject);

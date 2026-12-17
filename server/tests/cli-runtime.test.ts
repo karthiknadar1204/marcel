@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { eq, sql } from 'drizzle-orm';
 import app from '../src/app';
 import { db } from '../src/config/db';
-import { deployments, projects, requests, user } from '../src/models';
+import { deploymentEvents, deployments, projects, requests, user } from '../src/models';
 import { issueAgentToken, type CliScope } from '../src/services/cli-auth';
 
 test('runtime scopes, request filters, trace relationships and deployment metrics use the same retained data', async () => {
@@ -38,7 +38,26 @@ test('runtime scopes, request filters, trace relationships and deployment metric
         { headers: { authorization: 'Bearer ' + token } });
     }
     const basic = await client(['deployments:read']);
-    const runtime = await client(['observability:read']);
+    const deployment = '/api/v1/cli/projects/' + first.id + '/deployments/' + live.id;
+    await db.insert(deploymentEvents).values({ deploymentId: live.id, status: 'ready', message: 'private build output' });
+    for (const canRead of [false, true]) {
+      const scopes: CliScope[] = ['deployments:read'];
+      if (canRead) scopes.push('logs:read');
+      const { token } = await issueAgentToken(owner, 'build', scopes, first.id, 1);
+      const headers = { authorization: 'Bearer ' + token };
+      expect((await app.request(deployment + '?logs=1', { headers })).status).toBe(canRead ? 200 : 403);
+      const stream = await (await app.request(deployment + '/events', { headers })).text();
+      expect(stream).toContain('"status":"ready"');
+      expect(stream.includes('private build output')).toBe(canRead);
+    }
+    const runtime = await client(['observability:read', 'logs:read']);
+    const logsOnly = await client(['logs:read']);
+    const metricsOnly = await client(['observability:read']);
+    expect((await logsOnly(first.id, 'metrics')).status).toBe(403);
+    expect((await logsOnly(first.id, 'traces?range=60')).status).toBe(200);
+    for (const path of ['logs', 'events', 'traces', error.requestId]) {
+      expect((await metricsOnly(first.id, path)).status).toBe(403);
+    }
     for (const path of ['logs', 'events', 'metrics', 'cdn', 'traces', error.requestId]) {
       expect((await basic(first.id, path)).status).toBe(403);
       expect((await runtime(second.id, path)).status).toBe(403);

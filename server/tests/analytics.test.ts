@@ -50,7 +50,8 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
       const result = await issueAgentToken(owner.id, 'reports', scopes, project.id, 1);
       return {authorization:'Bearer '+result.token, 'content-type':'application/json'};
     }
-    const reader = await token(['analytics:read']);
+    const reader = await token(['analytics:read','revenue:read']);
+    const traffic = await token(['analytics:read']);
     const writer = await token(['projects:read','analytics:read','analytics:write']);
     const read = (route: string) => request(cli+route, 'GET', undefined, reader);
     expect((await read('verify')).site).toBeNull();
@@ -152,6 +153,12 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
     expect(reports[6].current[0].steps[1]).toMatchObject({visitors:1,conversion:1,dropOff:0});
     expect(reports[7].current[0].requests).toBe(1);
     expect(reports[8].current.revenue).toBe(3700);
+    expect((await app.request(cli+'revenue',{headers:traffic})).status).toBe(403);
+    for (const name of ['overview','goals','pages','sources','countries','devices']) {
+      const data = await request(cli+name+'?compare=previous','GET',undefined,traffic);
+      expect(JSON.stringify(data)).not.toMatch(/revenue|payments|customers|conversionRate/i);
+      if (name === 'overview') expect(data.current.visitors).toBe(1);
+    }
     expect(reports[9].online).toBe(1);
     expect(reports[10].lastPageview).toBeGreaterThan(0);
     expect(JSON.stringify(reports)).not.toMatch(/alice@example|visitor_123|session_123|api_key|share_token|webhook_secret/);

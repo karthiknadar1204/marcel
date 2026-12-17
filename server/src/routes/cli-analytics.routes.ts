@@ -55,9 +55,11 @@ cliAnalytics.get('/verify', async c => {
 cliAnalytics.get('/:report', async c => {
   const name = report.safeParse(c.req.param('report'));
   if (!name.success) return c.json({ error: 'Unknown analytics report.' }, 404);
+  const revenue = c.get('credential').scopes.includes('revenue:read');
+  if (name.data === 'revenue' && !revenue) return c.json({ error: 'Permission required: revenue:read' }, 403);
   const input = query.safeParse(c.req.query());
   if (!input.success) return c.json({ error: 'Check the environment, period, limits or inclusive date range.' }, 400);
   const site = await siteFor(c.get('userId'), c.req.param('id'), input.data.env);
   if (!site) return c.json({ error: 'Run marcel analytics setup for this environment first.' }, 404);
-  return c.json(await analyticsReport(site, name.data, input.data));
+  return c.json(await analyticsReport(site, name.data, input.data, revenue));
 });

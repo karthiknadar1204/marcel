@@ -61,7 +61,7 @@ async function crawlers(ctx: Ctx, f: z.infer<typeof botFilters>, limit: number) 
   return results;
 }
 
-export async function analyticsReport(site: Site, name: z.infer<typeof report>, q: z.infer<typeof query>) {
+export async function analyticsReport(site: Site, name: z.infer<typeof report>, q: z.infer<typeof query>, includeRevenue: boolean) {
   if (name === 'funnels' && q.limit > 20) throw new ServiceError(422, 'Choose up to 20 funnels.');
   if (name !== 'funnels' && q.steps) throw new ServiceError(422, 'Steps require a funnel report.');
   if (name === 'realtime' && (q.period || q.from || q.compare)) throw new ServiceError(422, 'Realtime uses the last five minutes.');
@@ -80,10 +80,17 @@ export async function analyticsReport(site: Site, name: z.infer<typeof report>, 
       for (const definition of definitions) rows.push(await conversion(ctx, definition));
       return rows;
     }
-    if (kind === 'overview' || kind === 'revenue') return totals(ctx);
-    const rows = (await breakdown(ctx, dimensions[kind], q.limit)).slice(0, q.limit);
-    if (kind === 'goals') return rows.map(({ pageviews, ...row }) => ({ ...row, completions: pageviews ?? 0 }));
-    return rows;
+    if (kind === 'overview' || kind === 'revenue') {
+      const stats = await totals(ctx);
+      if (includeRevenue) return stats;
+      const { visitors, sessions, pageviews, bounceRate, avgDuration } = stats;
+      return { visitors, sessions, pageviews, bounceRate, avgDuration };
+    }
+    const rows = await breakdown(ctx, dimensions[kind], q.limit);
+    return rows.slice(0, q.limit).map(({ label, visitors, pageviews, revenue, customers }) => ({
+      label, visitors, ...(kind === 'goals' ? { completions: pageviews ?? 0 } : { pageviews }),
+      ...(includeRevenue && { revenue, customers }),
+    }));
   }
   const previousRange = q.compare ? { ...range, from: range.from - (range.to - range.from), to: range.from } : null;
   const [current, previous, live] = await Promise.all([

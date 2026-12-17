@@ -1,11 +1,11 @@
-import type { Handler } from 'hono';
+import type { Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import type { SessionEnv } from '../middleware/session';
 import { findDeployment } from '../repositories/deployment';
 import { eventsAfter, listen } from '../repositories/deployment-events';
 
-export const deploymentStream: Handler<SessionEnv, '/:id/deployments/:deploymentId/events'> = async c => {
+export async function deploymentStream<E extends SessionEnv>(c: Context<E, '/:id/deployments/:deploymentId/events'>, includeLogs: boolean) {
   const { id, deploymentId } = c.req.param();
   const cursor = Number(c.req.header('Last-Event-ID') ?? 0);
   if (!Number.isSafeInteger(cursor) || cursor < 0) return c.body(null, 400);
@@ -30,7 +30,7 @@ export const deploymentStream: Handler<SessionEnv, '/:id/deployments/:deployment
         dirty = false;
         for (const event of await eventsAfter(deploymentId, sequence)) {
           sequence = event.sequence;
-          await stream.writeSSE({ id: String(sequence), data: JSON.stringify(event) });
+          await stream.writeSSE({ id: String(sequence), data: JSON.stringify(includeLogs ? event : { ...event, message: null }) });
           if (['ready', 'failed', 'canceled'].includes(event.status)) return;
         }
       }

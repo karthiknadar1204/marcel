@@ -15,6 +15,16 @@ function count(value: number, noun: string) {
   return value + ' ' + noun + (value === 1 ? '' : 's');
 }
 
+function metrics<T extends Record<keyof T, number>>(current: T, previous: T | null, priorPeriod: boolean) {
+  const values = priorPeriod ? previous : current;
+  return (label: string, key: keyof T, format: (n: number) => string) => {
+    if (!values) return '';
+    const rate = key === 'bounceRate' || key === 'conversionRate';
+    const change = !priorPeriod && previous ? delta(current[key], previous[key], rate) : '';
+    return label.padEnd(17) + format(values[key]) + change;
+  };
+}
+
 function delta(current: number, before: number, rate: boolean) {
   if (!rate && !before) return '';
   const difference = current - before;
@@ -33,19 +43,14 @@ export function formatReport(data: Analytics) {
   function lines(previous: boolean): string[] {
     switch (data.report) {
       case 'realtime': return [];
-      case 'overview':
       case 'revenue': {
-        const k = previous ? data.previous : data.current;
-        if (!k) return [];
-        const before = previous ? null : data.previous;
-        const metric = (label: string, key: keyof typeof k, format: (n: number) => string) => {
-          const value = k[key];
-          const rate = key === 'bounceRate' || key === 'conversionRate';
-          return label.padEnd(17) + format(value) + (before ? delta(value, before[key], rate) : '');
-        };
-        if (data.report === 'revenue') return [metric('Net revenue', 'revenue', money), metric('Payments', 'payments', String),
+        const metric = metrics(data.current, data.previous, previous);
+        return [metric('Net revenue', 'revenue', money), metric('Payments', 'payments', String),
           metric('Customers', 'customers', String), metric('Conversion', 'conversionRate', percent),
           metric('Per visitor', 'revenuePerVisitor', money)];
+      }
+      case 'overview': {
+        const metric = metrics(data.current, data.previous, previous);
         return [metric('Visitors', 'visitors', String), metric('Pageviews', 'pageviews', String), metric('Sessions', 'sessions', String),
           metric('Bounce rate', 'bounceRate', percent), metric('Avg. duration', 'avgDuration', duration),
           ...(!previous ? ['Online now       ' + data.online] : [])];

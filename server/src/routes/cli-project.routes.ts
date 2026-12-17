@@ -41,13 +41,12 @@ cliProjects.post('/', requireScope('projects:create'), async c => {
 
 cliProjects.route('/:id/analytics', cliAnalytics);
 
-cliProjects.use('/:id/runtime/*', requireScope('observability:read'));
-cliProjects.get('/:id/runtime/logs', records(false));
-cliProjects.get('/:id/runtime/traces', records(true));
-cliProjects.get('/:id/runtime/metrics', metrics);
-cliProjects.get('/:id/runtime/cdn', cdnMetrics);
-cliProjects.get('/:id/runtime/events', runtimeEvents);
-cliProjects.get('/:id/runtime/:request', runtimeDetails);
+cliProjects.get('/:id/runtime/logs', requireScope('logs:read'), records(false));
+cliProjects.get('/:id/runtime/traces', requireScope('logs:read'), records(true));
+cliProjects.get('/:id/runtime/metrics', requireScope('observability:read'), metrics);
+cliProjects.get('/:id/runtime/cdn', requireScope('observability:read'), cdnMetrics);
+cliProjects.get('/:id/runtime/events', requireScope('logs:read'), runtimeEvents);
+cliProjects.get('/:id/runtime/:request', requireScope('logs:read'), runtimeDetails);
 
 cliProjects.get('/:id/domains', requireScope('domains:read'), projectDomains);
 cliProjects.post('/:id/domains', requireScope('domains:read'), requireScope('domains:write'), changeDomain);
@@ -84,6 +83,7 @@ cliProjects.use('/:id/deployments/:deploymentId/*', async (c, next) => {
 cliProjects.get('/:id/deployments', list);
 cliProjects.post('/:id/deployments', submit);
 cliProjects.get('/:id/deployments/:deploymentId', inspect);
-cliProjects.get('/:id/deployments/:deploymentId/events', deploymentStream);
+cliProjects.get('/:id/deployments/:deploymentId/events', c =>
+  deploymentStream(c, c.get('credential').scopes.includes('logs:read')));
 cliProjects.post('/:id/deployments/:deploymentId/redeploy', rebuild);
 cliProjects.post('/:id/deployments/:deploymentId/cancel', cancel);
