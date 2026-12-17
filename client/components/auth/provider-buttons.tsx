@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { openSocialAuth } from "@/lib/social-auth";
 
-export function ProviderButtons({ initialError, callbackURL }: { initialError: string | null; callbackURL: "/dashboard" | "/dashboard/import" }) {
+export function ProviderButtons({ initialError, callbackURL }: { initialError: string | null; callbackURL: "/dashboard" | "/dashboard/import" | "/device" }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(initialError);
 
@@ -14,7 +14,7 @@ export function ProviderButtons({ initialError, callbackURL }: { initialError: s
     setPending(true);
     setError(null);
     try {
-      await openSocialAuth("google", callbackURL, callbackURL === "/dashboard/import" ? "/login?next=import" : "/login");
+      await openSocialAuth("google", callbackURL, callbackURL === "/device" ? "/login?next=device" : callbackURL === "/dashboard/import" ? "/login?next=import" : "/login");
     } catch {
       setError("Google sign-in is unavailable. Please try again.");
       setPending(false);
