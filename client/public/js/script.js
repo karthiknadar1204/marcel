@@ -5,6 +5,8 @@
   var script = d.currentScript;
   if (!script) return;
 
+  var hostname = script.getAttribute('data-hostname');
+  if (hostname && loc.hostname.replace(/^www\./, '') !== hostname) return;
   var siteId = script.getAttribute('data-website-id');
   var endpoint = script.getAttribute('data-api') || new URL(script.src).origin + '/api/event';
   var allowLocal = script.hasAttribute('data-allow-localhost');

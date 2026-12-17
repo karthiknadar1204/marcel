@@ -3,6 +3,7 @@
   "scripts": {
     "dev": "bun run --watch src/index.ts",
     "worker": "bun run src/workers/deployment.worker.ts",
+    "configure-analytics": "bun run scripts/configure-analytics.ts",
     "configure-pipeline": "bun run scripts/configure-pipeline.ts",
     "configure-hosting": "bun run scripts/configure-hosting.ts",
     "configure-domains": "bun run scripts/configure-domains.ts",
@@ -35,6 +36,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@aws-sdk/client-apigatewayv2": "3.1190.0",
     "@aws-sdk/client-ecr": "^3.1190.0",
     "@aws-sdk/client-iam": "3.1190.0",
     "@hono/cli": "^1.0.0",
