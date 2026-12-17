@@ -6,7 +6,7 @@ const hostname = z.string().trim().max(253).regex(/^[\p{L}\p{M}\p{N}.-]+$/u)
   .transform(value => domainToASCII(value.replace(/\.$/, '')).toLowerCase())
   .pipe(z.hostname().max(244)).refine(host => {
     const info = parse(host, { allowPrivateDomains: true });
-    return info.isIcann && !!info.domain && !host.endsWith('.cloudfront.net') && !host.endsWith('.on.aws');
+    return !host.endsWith('.') && info.isIcann && !!info.domain && !host.endsWith('.cloudfront.net') && !host.endsWith('.on.aws');
   });
 
 const pattern = z.string().trim().startsWith('*.').transform(value => value.slice(2)).pipe(hostname)

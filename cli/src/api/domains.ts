@@ -29,7 +29,7 @@ export function hostname(input: string) {
   const wildcard = value.startsWith('*.');
   const name = wildcard ? value.slice(2) : value;
   const host = /^[\p{L}\p{M}\p{N}.-]+$/u.test(name) ? domainToASCII(name.replace(/\.$/, '')) : '';
-  if (!z.hostname().max(244).safeParse(host).success || !host.includes('.') || /\.\d+$/.test(host)
+  if (!z.hostname().max(244).safeParse(host).success || !host.includes('.') || host.endsWith('.') || /\.\d+$/.test(host)
     || host.endsWith('.cloudfront.net') || host.endsWith('.on.aws')) {
     throw new CliError('INVALID_DOMAIN', 'Enter a hostname such as example.com without a protocol, port or path.');
   }

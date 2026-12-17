@@ -19,7 +19,7 @@ test('normalizes hostnames, rejects invalid targets and prohibits arbitrary redi
   expect(add('foo.*.example.com').success).toBe(false);
   expect(add('bücher.de').data).toMatchObject({ hostname: 'xn--bcher-kva.de' });
   for (const bad of ['co.uk', 'localhost', '127.0.0.1', 'example.com/path', 'https://example.com', 'project.cloudfront.net',
-    'a.lambda-url.ap-southeast-2.on.aws', 'foo..com', 'foo.com@other.com', 'foo.com:443']) {
+    'a.lambda-url.ap-southeast-2.on.aws', 'foo..com', 'example.com..', 'foo.com@other.com', 'foo.com:443']) {
     expect(add(bad).success).toBe(false);
   }
   expect(domainRequest.safeParse({ action: 'redirect', id: crypto.randomUUID(), enabled: true, target: 'outside.com' }).success).toBe(false);
