@@ -4,7 +4,7 @@ import type { AppEnv, Site } from './env';
 import { bucketLabels, bucketSql, resolveRange, tzOffset, type Range } from './lib/time';
 import { currencyDecimals } from './payments';
 
-const SESSION_FILTERS = [
+export const SESSION_FILTERS = [
   'channel',
   'source',
   'referrer_domain',
@@ -66,7 +66,7 @@ function filterSql(f: Filters): { sql: string; params: unknown[] } {
 
 const hasFilters = (f: Filters) => Object.keys(f).length > 0;
 
-interface Ctx {
+export interface Ctx {
   db: AnalyticsDatabase;
   site: Site;
   range: Range;
@@ -139,6 +139,29 @@ function kpis(k: KpiRow, r: RevRow) {
     conversionRate: k.visitors ? r.customers / k.visitors : 0,
     revenuePerVisitor: k.visitors ? r.revenue / k.visitors : 0,
   };
+}
+
+export async function totals(ctx: Ctx) {
+  const sessions = sessionsWhere(ctx);
+  const payments = paymentsFrom(ctx);
+  const [visits, sales] = await ctx.db.batch([
+    ctx.db.prepare(KPI_SQL(sessions.sql)).bind(...sessions.params),
+    ctx.db.prepare(REVENUE_SQL(payments.sql)).bind(...payments.params),
+  ]);
+  return kpis(visits.results[0] as unknown as KpiRow, sales.results[0] as unknown as RevRow);
+}
+
+export async function activeSessions(ctx: Ctx, limit: number) {
+  const now = Date.now();
+  const sessions = sessionsWhere(ctx, now - 6 * 3_600_000, now + 1);
+  const from = 'FROM analytics_sessions s WHERE ' + sessions.sql + ' AND s.last_seen_at > ?';
+  const args = [...sessions.params, now - 300_000];
+  const [total, pages] = await ctx.db.batch([
+    ctx.db.prepare('SELECT COUNT(DISTINCT s.visitor_id) AS online ' + from).bind(...args),
+    ctx.db.prepare('SELECT s.exit_page AS page, COUNT(DISTINCT s.visitor_id) AS visitors ' + from +
+      ' GROUP BY s.exit_page ORDER BY visitors DESC, page LIMIT ?').bind(...args, limit),
+  ]);
+  return { online: Number(total.results[0].online), pages: pages.results };
 }
 
 export interface ChartCustomer {

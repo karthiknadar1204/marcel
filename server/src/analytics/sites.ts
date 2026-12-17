@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { create, fields, createSite } from './registration';
 import { z } from 'zod';
 import { analyticsDb as db } from './database';
 import { decrypt, encrypt, providers, type AppEnv, type Site } from './env';
@@ -8,34 +9,6 @@ import { newShareToken } from './share';
 import { reports } from './reports';
 import { pushRoutes } from './push';
 
-function cleanDomain(input: string): string {
-  return input
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, '')
-    .replace(/^www\./, '')
-    .replace(/[/?#].*$/, '');
-}
-
-function validTimezone(tz: string) {
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: tz });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const hostname = z.string().max(2048).transform(cleanDomain)
-  .transform(domain => domain.replace(/:\d+$/, ''))
-  .refine(domain => domain === 'localhost' || z.hostname().safeParse(domain).success);
-const fields = z.object({
-  name: z.string().trim().min(1).max(100),
-  domain: hostname,
-  timezone: z.string().refine(validTimezone),
-  currency: z.string().regex(/^[a-z]{3}$/i).transform(code => code.toUpperCase()),
-});
-const create = fields.extend({environment: z.enum(['production','preview'])});
 const patch = fields.partial().extend({
   dodo_product_ids: z.string().max(4096).optional(),
   polar_product_ids: z.string().max(4096).optional(),
@@ -66,14 +39,7 @@ sites.get('/', async c => {
 sites.post('/', async c => {
   const input = create.safeParse(await c.req.json().catch(() => null));
   if (!input.success) return c.json({error: 'Check the website domain, timezone and currency.'},400);
-  const {name, domain, environment, timezone, currency} = input.data;
-  const key = 'ml_' + randomId(24);
-  const site = await db.prepare(`INSERT INTO analytics_sites
-    (id, project_id, owner_id, name, domain, environment, timezone, currency, api_key, key_hash, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT (project_id, environment) DO NOTHING RETURNING *`)
-    .bind(randomId(12), c.req.param('projectId'), c.get('userId'), name, domain, environment,
-      timezone, currency, await encrypt(key), await sha256Hex(key), Date.now()).first<Site>();
+  const site = await createSite(c.req.param('projectId')!, c.get('userId'), input.data);
   if (!site) return c.json({error: 'Analytics is already enabled for this environment.'},409);
   return c.json(publicSite(site),201);
 });

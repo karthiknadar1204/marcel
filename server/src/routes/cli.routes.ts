@@ -56,6 +56,9 @@ cliRoutes.post('/tokens', async c => {
   if (input.scopes.includes('environment:write') && !input.scopes.includes('environment:read')) {
     return c.json({ error: 'Variable changes also need environment:read.' }, 400);
   }
+  if (input.scopes.includes('analytics:write') && !input.scopes.includes('analytics:read')) {
+    return c.json({ error: 'Analytics setup also needs analytics:read.' }, 400);
+  }
   if (input.scopes.includes('domains:write') && !input.scopes.includes('domains:read')) {
     return c.json({ error: 'Domain changes also need domains:read.' }, 400);
   }

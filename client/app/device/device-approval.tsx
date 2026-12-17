@@ -44,7 +44,7 @@ export function DeviceApproval({ workspace, project }: { workspace: string; proj
       <h1>Connect the CLI</h1>
       <p className="login-intro">{project
         ? <>Allow the CLI to deploy previews and manage preview variables for <strong>{workspace}/{project.name}</strong> for one hour.</>
-        : <>Allow the CLI to link projects, manage tokens, deploy previews and edit preview variables in <strong>{workspace}</strong> for 30 days.</>} The CLI can read domain settings, variable names, runtime logs, traces and metrics.</p>
+        : <>Allow the CLI to link projects, manage tokens, deploy previews and edit preview variables in <strong>{workspace}</strong> for 30 days.</>} The CLI can read domain settings, variable names, runtime logs, traces, metrics and analytics, and set up preview analytics.</p>
       <form className="provider-list" onSubmit={event => { event.preventDefault(); void decide("approve"); }}>
         <label htmlFor="device-code">Enter the code from your terminal</label>
         <Input id="device-code" className="h-12 text-center font-mono tracking-widest md:text-lg"
@@ -53,7 +53,7 @@ export function DeviceApproval({ workspace, project }: { workspace: string; proj
         <p className="auth-note">Only enter a code you requested on your own device.</p>
         <label className="flex items-center justify-center gap-2 text-sm">
           <input type="checkbox" checked={production} onChange={event => setProduction(event.target.checked)} />
-          Also allow production releases, rollbacks and variable changes
+          Also allow production releases, rollbacks, variable changes and analytics setup
         </label>
         <label className="flex items-center justify-center gap-2 text-sm">
           <input type="checkbox" checked={domains} onChange={event => setDomains(event.target.checked)} />

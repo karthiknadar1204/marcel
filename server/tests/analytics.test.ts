@@ -6,6 +6,7 @@ import app from '../src/app';
 import { auth } from '../src/config/auth';
 import { db } from '../src/config/db';
 import { analyticsDb } from '../src/analytics/database';
+import { issueAgentToken, type CliScope } from '../src/services/cli-auth';
 import { projects } from '../src/models';
 
 test('analytics requires a Marcel session',async () => {
@@ -44,8 +45,30 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
       return res.json().catch(() => null);
     }
     const input = {name:'Analytics',domain:'example.test',timezone:'Asia/Kolkata',currency:'USD'};
+    const cli = '/api/v1/cli/projects/'+project.id+'/analytics/';
+    async function token(scopes: CliScope[]) {
+      const result = await issueAgentToken(owner.id, 'reports', scopes, project.id, 1);
+      return {authorization:'Bearer '+result.token, 'content-type':'application/json'};
+    }
+    const reader = await token(['analytics:read']);
+    const writer = await token(['projects:read','analytics:read','analytics:write']);
+    const read = (route: string) => request(cli+route, 'GET', undefined, reader);
+    expect((await read('verify')).site).toBeNull();
+    expect((await app.request(cli+'overview',{headers})).status).toBe(401);
+    expect((await app.request(cli+'overview',{headers:await token(['projects:read'])})).status).toBe(403);
+    expect((await app.request(cli.replace(project.id,crypto.randomUUID())+'overview',{headers:reader})).status).toBe(403);
+    const config = {domain:input.domain,currency:input.currency,timezone:input.timezone,environment:'production'};
+    const setup = {method:'POST',body:JSON.stringify(config)};
+    expect((await app.request(cli+'setup',{...setup,headers:reader})).status).toBe(403);
+    expect((await app.request(cli+'setup',{...setup,headers:writer})).status).toBe(403);
     const site = await request(base,'POST',{...input,environment:'production'});
-    const preview = await request(base,'POST',{...input,environment:'preview'});
+    const preview = await request(cli+'setup','POST',{...config,environment:'preview'},writer);
+    expect((await request(cli+'setup?env=preview','GET',undefined,writer)).site).toEqual(preview);
+    expect((await app.request(cli+'setup',{method:'POST',headers:writer,body:JSON.stringify({...config,environment:'preview'})})).status).toBe(409);
+    expect((await read('overview?env=preview')).current.visitors).toBe(0);
+    for (const route of ['key','visitors','customers','overview?from=2025-01-01','overview?limit=0','pages?filters=%7B%22bad%22:1%7D']) {
+      expect((await app.request(cli+route,{headers:reader})).status).toBeGreaterThanOrEqual(400);
+    }
     expect(site.api_key).toBeUndefined();
     const path = base+'/'+site.id;
     const get = (url:string) => request(path+'/'+url,'GET');
@@ -121,6 +144,17 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
     await signed('razorpay',{event:'refund.processed',payload:{refund:{entity:{id:'rfnd_12345678',payment_id:payment.id,amount:100,currency:'USD'}}}});
     expect((await get('overview')).current.revenue).toBe(3700);
     await request('/api/v1/bots','POST',{url:event.u,user_agent:'Googlebot/2.1'},server);
+    const reports = await Promise.all(['overview?compare=previous','pages?limit=1','sources','countries','devices','goals',
+      'funnels','bots','revenue','realtime','verify'].map(read));
+    expect(reports[0]).toMatchObject({current:{visitors:1,pageviews:2},previous:{visitors:0}});
+    expect(reports[1].current).toHaveLength(1);
+    expect(reports[5].current[0].label).toBe('signup');
+    expect(reports[6].current[0].steps[1]).toMatchObject({visitors:1,conversion:1,dropOff:0});
+    expect(reports[7].current[0].requests).toBe(1);
+    expect(reports[8].current.revenue).toBe(3700);
+    expect(reports[9].online).toBe(1);
+    expect(reports[10].lastPageview).toBeGreaterThan(0);
+    expect(JSON.stringify(reports)).not.toMatch(/alice@example|visitor_123|session_123|api_key|share_token|webhook_secret/);
     await pageview({...event,ck:1,w:preview.id});
     const hour = 3_600_000;
     const ts = Date.now() - 36 * hour;

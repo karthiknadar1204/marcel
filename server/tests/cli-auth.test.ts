@@ -53,6 +53,8 @@ test('device grants are single use, workspace bound, revocable and separate from
     expect(scopedMe.scopes).toContain('environment:write');
     expect(scopedMe.scopes).toContain('domains:read');
     expect(scopedMe.scopes).toContain('observability:read');
+    expect(scopedMe.scopes).toContain('analytics:read');
+    expect(scopedMe.scopes).toContain('analytics:write');
     expect(scopedMe.scopes).not.toContain('domains:write');
     expect((await app.request(base + '/tokens', { headers: session })).status).toBe(403);
     expect((await post('/logout', {}, session)).status).toBe(200);

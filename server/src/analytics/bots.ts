@@ -102,7 +102,7 @@ const BOT_GROUPS: Readonly<Record<string, string[]>> = {
 
 class BotFilterError extends Error {}
 
-function botWhere(site: Site, range: { from: number; to: number }, f: { bots?: unknown; pages?: unknown; group?: string }) {
+export function botWhere(site: Site, range: { from: number; to: number }, f: { bots?: unknown; pages?: unknown; group?: string }) {
   let where = 'site_id = ? AND slot >= ? AND slot < ?';
   const params: (string | number)[] = [site.id, Math.floor(range.from / SLOT) * SLOT, range.to];
   for (const [values, column] of [[f.bots, 'bot'], [f.pages, 'path']] as const) {

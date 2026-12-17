@@ -1,3 +1,4 @@
+import { cliAnalytics } from './cli-analytics.routes';
 import { cancel, inspect, list, rebuild, submit } from '../controllers/cli-deployment.controller';
 import { cdnMetrics, runtimeDetails, runtimeEvents } from '../controllers/runtime.controller';
 import { records, metrics } from '../controllers/cli-runtime.controller';
@@ -37,6 +38,8 @@ cliProjects.post('/', requireScope('projects:create'), async c => {
   const result = await linkProject(c.get('userId'), await body(c, linkRequest));
   return c.json(result, result.created ? 201 : 200);
 });
+
+cliProjects.route('/:id/analytics', cliAnalytics);
 
 cliProjects.use('/:id/runtime/*', requireScope('observability:read'));
 cliProjects.get('/:id/runtime/logs', records(false));
