@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -31,6 +32,7 @@ test('read-only automation cannot deploy, escalate, or access another project', 
     assert.equal(run(['domains', 'ls'], key.token, 1).error.code, 'HTTP_403');
     assert.equal(run(['logs'], key.token, 1).error.code, 'HTTP_403');
     assert.equal(run(['traces'], key.token, 1).error.code, 'HTTP_403');
+    assert.equal(run(['metrics'], key.token, 1).error.code, 'HTTP_403');
     assert.equal(run(['resume', '--dry-run'], key.token, 1).error.code, 'HTTP_403');
     const { deployments } = run(['deployments'], key.token, 0);
     if (deployments.length) {
@@ -130,4 +132,74 @@ test('the linked project retains its active primary domain through CLI verificat
   assert.equal(verified.domain.id, item.domain.id);
   assert.equal(verified.httpStatus, 200);
   assert.deepEqual(read(['ls']), before);
+});
+
+const runtimeToken = process.env.MARCEL_TEST_OBSERVABILITY_TOKEN;
+const site = process.env.MARCEL_TEST_SITE_URL;
+
+test('trace inspection, pagination, build logs and metrics agree for a live deployment', { skip: !cwd || !runtimeToken }, () => {
+  const read = args => run(args, runtimeToken, 0);
+  const { production, rollback } = read(['production']);
+  const deployment = production.current.id;
+  const filters = ['--deployment', deployment, '--since', '7d', '--limit', '1'];
+  const page = read(['traces', ...filters]);
+  assert.equal(page.rows.length, 1);
+  const row = page.rows[0];
+  assert.equal(row.deploymentId, deployment);
+  const request = read(['traces', 'inspect', row.requestId]);
+  assert.equal(request.traceId, row.traceId);
+  assert.equal(request.spans.length, row.spanCount);
+  const logs = read(['logs', ...filters, '--trace', row.traceId, '--search', row.requestId]);
+  assert.equal(logs.rows[0].requestId, row.requestId);
+  if (page.next) {
+    const next = read(['traces', ...filters, '--cursor', page.next]);
+    assert.notEqual(next.rows[0].requestId, row.requestId);
+  }
+  assert.equal(read(['logs', '--build', '--deployment', deployment]).id, deployment);
+  const args = ['metrics', '--deployment', deployment, '--routes', '--series', '--period', '7d'];
+  if (rollback) args.push('--compare', rollback.id);
+  const report = read(args);
+  assert.ok(report.metrics.requests > 0);
+  assert.equal(report.series.length, 60);
+  assert.equal(report.series.reduce((sum, point) => sum + point.metrics.requests, 0), report.metrics.requests);
+  assert.ok(report.routes.length > 0 && report.routes.length <= 20);
+  if (rollback) assert.equal(report.comparison.deploymentId, rollback.id);
+  assert.equal(run(['metrics', '--project', crypto.randomUUID()], runtimeToken, 1).error.code, 'HTTP_403');
+});
+
+test('live requests arrive once and open the same trace by ID', { skip: !cwd || !runtimeToken || !site, timeout: 105000 }, async () => {
+  const { production } = run(['production'], runtimeToken, 0);
+  assert.equal(site, production.url);
+  const path = '/writing/__marcel-cli-' + crypto.randomUUID();
+  const args = ['logs', '--follow', '--timeout', '90', '--path', path, '--env', 'production', '--jsonl'];
+  const child = spawn(process.execPath, [executable, ...args], { cwd, env: { ...process.env, MARCEL_TOKEN: runtimeToken } });
+  const seen = [];
+  let status;
+  try {
+    for await (const line of createInterface({ input: child.stdout })) {
+      assert.ok(!line.includes(runtimeToken));
+      const event = JSON.parse(line);
+      assert.ok(!event.error);
+      if (event.type === 'ready') {
+        const response = await fetch(new URL(path, site), { redirect: 'manual', signal: AbortSignal.timeout(15000) });
+        status = response.status;
+        await response.arrayBuffer();
+      } else {
+        seen.push(event);
+        if (event.status && event.duration != null) setTimeout(() => child.kill('SIGINT'), 1500).unref();
+      }
+    }
+    const row = seen.at(-1);
+    assert.ok(status && row);
+    assert.equal(row.path, path);
+    assert.equal(row.status, status);
+    assert.equal(row.deploymentId, production.current.id);
+    assert.equal(seen.filter(event => event.type === 'log').length, 1);
+    const trace = run(['traces', 'inspect', row.requestId], runtimeToken, 0);
+    assert.equal(trace.traceId, row.traceId);
+    assert.equal(trace.path, path);
+    assert.ok(trace.spans.length > 0);
+  } finally {
+    child.kill();
+  }
 });

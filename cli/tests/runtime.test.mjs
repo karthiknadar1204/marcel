@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
+import { summarize, values } from '../dist/api/metrics.js';
 import { minutes, runtimeParams } from '../dist/api/runtime.js';
 
 test('runtime filters respect retention, exact statuses and request duration', () => {
@@ -29,4 +30,18 @@ test('ambiguous log and trace commands fail before accessing credentials', () =>
     assert.equal(run.status, 1);
     assert.match(JSON.parse(run.stdout).error.code, /^(USAGE|INVALID_ID|INVALID_LIMIT)$/);
   }
+});
+
+test('empty buckets preserve unavailable rates and timings, and totals use whole-window counts', () => {
+  const totals = { total: 10, failed: 2, p50: 10, p95: 500, timed: 8 };
+  assert.equal(values(totals, 'error-rate')['error-rate'], 20);
+  assert.equal(values(totals, 'coverage').coverage, 80);
+  const data = summarize({ start: 0, interval: 60000, totals, series: [{ bucket: 2, ...totals }] }, undefined, true);
+  assert.equal(data.series.length, 60);
+  assert.equal(data.series[2].metrics.latency.p95Ms, 500);
+  assert.equal(data.series[2].timestamp, '1970-01-01T00:00:02.000Z');
+  assert.equal(data.series[1].metrics.requests, 0);
+  assert.equal(data.series[1].metrics.latency.p95Ms, null);
+  assert.equal(data.series[1].metrics['error-rate'], null);
+  assert.equal(data.series[1].metrics.compute, null);
 });
