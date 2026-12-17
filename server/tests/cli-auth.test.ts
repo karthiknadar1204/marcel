@@ -39,6 +39,20 @@ test('device grants are single use, workspace bound, revocable and separate from
     expect((await app.request('/api/projects', { headers: bearer })).status).toBe(401);
     const [project] = await db.insert(projects).values({ userId: owner.id, name: suffix, root: './',
       repositoryId: 1, githubAccountId: '1', repository: 'example/test', private: false, branch: 'main' }).returning();
+    const scoped = await (await post('/device', { projectId: project.id }, {})).json();
+    expect(new URL(scoped.verificationUrl).searchParams.get('project')).toBe(project.id);
+    const decision = { code: scoped.code, decision: 'production' };
+    expect((await post('/device/decision', decision, headers)).status).toBe(422);
+    expect((await post('/device/decision', { ...decision, projectId: project.id }, headers)).status).toBe(200);
+    const grant = await (await post('/device/token', { device: scoped.device }, {})).json();
+    const session = { authorization: 'Bearer ' + grant.token };
+    const scopedMe = await (await app.request(base + '/me', { headers: session })).json();
+    expect(scopedMe.projectId).toBe(project.id);
+    expect(Date.parse(scopedMe.expiresAt) - Date.now()).toBeLessThanOrEqual(3_601_000);
+    expect(scopedMe.scopes).toContain('deployments:production');
+    expect(scopedMe.scopes).toContain('environment:write');
+    expect((await app.request(base + '/tokens', { headers: session })).status).toBe(403);
+    expect((await post('/logout', {}, session)).status).toBe(200);
     const agent = { name: 'test', days: 1, scopes: ['projects:read'], projectId: project.id };
     expect((await post('/tokens', { ...agent, scopes: ['tokens:manage'] }, bearer)).status).toBe(400);
     expect((await post('/tokens', { ...agent, scopes: ['deployments:production'] }, bearer)).status).toBe(403);

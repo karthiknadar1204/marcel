@@ -5,7 +5,7 @@ import { cliDevices, cliTokens, user } from '../models';
 import { ServiceError } from '../errors/service-error';
 import { findProjectName } from '../repositories/project';
 
-export const agentScopes = ['projects:read', 'deployments:read', 'deployments:preview', 'deployments:production'] as const;
+export const agentScopes = ['projects:read', 'deployments:read', 'deployments:preview', 'deployments:production', 'environment:read', 'environment:write'] as const;
 export type CliScope = typeof agentScopes[number] | 'projects:create' | 'tokens:manage';
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -15,19 +15,26 @@ const metadata = {
   createdAt: cliTokens.createdAt, expiresAt: cliTokens.expiresAt,
 };
 
-export async function requestDevice() {
+const codeKey = (code: string, projectId?: string) => digest(projectId ? code + ':' + projectId : code);
+
+export async function requestDevice(projectId?: string) {
   const code = Array.from({ length: 8 }, () => alphabet[randomInt(alphabet.length)]).join('');
   const device = secret();
   const expiresAt = new Date(Date.now() + 600_000);
   await db.delete(cliDevices).where(lte(cliDevices.expiresAt, sql`now()`));
-  await db.insert(cliDevices).values({ digest: digest(device), codeDigest: digest(code), expiresAt });
+  await db.insert(cliDevices).values({ digest: digest(device), codeDigest: codeKey(code, projectId), expiresAt });
+  const url = new URL('/device', process.env.BETTER_AUTH_URL);
+  if (projectId) url.searchParams.set('project', projectId);
   return { code: code.slice(0, 4) + '-' + code.slice(4), device, expiresAt, interval: 3,
-    verificationUrl: new URL('/device', process.env.BETTER_AUTH_URL).href };
+    verificationUrl: url.href };
 }
 
-export async function decideDevice(userId: string, code: string, decision: 'approve' | 'production' | 'deny') {
-  const [device] = await db.update(cliDevices).set({ userId, decision }).where(and(
-    eq(cliDevices.codeDigest, digest(code)), isNull(cliDevices.decision), gt(cliDevices.expiresAt, sql`now()`),
+export async function decideDevice(userId: string, code: string, decision: 'approve' | 'production' | 'deny', projectId?: string) {
+  if (projectId && !await findProjectName(userId, projectId)) throw new ServiceError(404, 'Project not found.');
+  const [device] = await db.update(cliDevices).set({
+    userId, decision: projectId && decision !== 'deny' ? `${decision}:${projectId}` : decision,
+  }).where(and(
+    eq(cliDevices.codeDigest, codeKey(code, projectId)), isNull(cliDevices.decision), gt(cliDevices.expiresAt, sql`now()`),
   )).returning({ decision: cliDevices.decision });
   if (!device) throw new ServiceError(422, 'Invalid, expired or already used code.');
   return device;
@@ -49,8 +56,11 @@ export async function exchangeDevice(device: string) {
     if (!row.decision || !row.userId) return { status: 'pending' as const };
     await tx.delete(cliDevices).where(match);
     if (row.decision === 'deny') return { status: 'denied' as const };
-    const scopes = agentScopes.filter(scope => scope !== 'deployments:production' || row.decision === 'production');
-    const credential = await issue(tx, row.userId, 'Marcel CLI', [...scopes, 'projects:create', 'tokens:manage'], null, 30);
+    const [decision, projectId] = row.decision.split(':');
+    const scopes = agentScopes.filter(scope => scope !== 'deployments:production' || decision === 'production');
+    const credential = projectId
+      ? await issue(tx, row.userId, 'Marcel CLI session', scopes, projectId, 1 / 24)
+      : await issue(tx, row.userId, 'Marcel CLI', [...scopes, 'projects:create', 'tokens:manage'], null, 30);
     return { status: 'approved' as const, token: credential.token };
   });
 }

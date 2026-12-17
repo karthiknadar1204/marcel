@@ -15,14 +15,17 @@ cliRoutes.use('*', async (c, next) => {
 }, bodyLimit({ maxSize: 8192 }), validateMutation);
 
 cliRoutes.get('/health', c => c.json({ version: 1 }));
-cliRoutes.post('/device', limitAttempts(12), async c => c.json(await requestDevice()));
+cliRoutes.post('/device', limitAttempts(12), async c => {
+  const { projectId } = await body(c, z.strictObject({ projectId: z.uuid().optional() }));
+  return c.json(await requestDevice(projectId));
+});
 cliRoutes.post('/device/decision', requireSession('Sign in to Marcel.'), limitAttempts(10), async c => {
   if (c.req.header('Origin') !== new URL(process.env.BETTER_AUTH_URL!).origin) return c.json({ error: 'Invalid origin.' }, 403);
   const input = await body(c, z.strictObject({
     code: z.string().trim().toUpperCase().transform(value => value.replace('-', '')).pipe(z.string().regex(/^[A-Z2-9]{8}$/)),
-    decision: z.enum(['approve', 'production', 'deny']),
+    decision: z.enum(['approve', 'production', 'deny']), projectId: z.uuid().optional(),
   }));
-  return c.json(await decideDevice(c.get('userId'), input.code, input.decision));
+  return c.json(await decideDevice(c.get('userId'), input.code, input.decision, input.projectId));
 });
 cliRoutes.post('/device/token', limitAttempts(120), async c => {
   const { device } = await body(c, z.strictObject({ device: z.string().regex(/^[\w-]{43}$/) }));

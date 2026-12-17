@@ -16,9 +16,8 @@ const exchange = z.discriminatedUnion('status', [
 ]);
 const revoked = z.object({ id: z.uuid() });
 
-async function login({ browser }: { browser: boolean }) {
-  const profiles = await loadProfiles();
-  const grant = await api('/device', challenge, { body: {}, token: null });
+async function authorize(browser: boolean, projectId?: string) {
+  const grant = await api('/device', challenge, { body: { projectId }, token: null });
   console.error('Open ' + grant.verificationUrl + ' and enter ' + grant.code + ' to authorize this terminal.');
   if (browser) {
     const { default: open } = await import('open');
@@ -31,19 +30,29 @@ async function login({ browser }: { browser: boolean }) {
     if (response.status !== 'approved') throw new CliError('DENIED', 'Access denied.');
     const token = response.token;
     const me = await api('/me', identity, { token });
-    const old = profiles.tokens[me.workspace];
-    profiles.active = me.workspace;
-    profiles.tokens[me.workspace] = token;
-    try {
-      await saveProfiles(profiles);
-    } catch (error) {
+    if (me.projectId !== (projectId ?? null)) {
       await api('/logout', revoked, { token, body: {} });
-      throw error;
+      throw new CliError('SESSION_MISMATCH', 'Device authorization did not match the requested project.');
     }
-    if (old) await api('/logout', revoked, { token: old, body: {} }).catch(() => console.error('Check old credentials with marcel tokens list.'));
-    return output(me, 'Signed in to ' + me.workspace);
+    return { token, me };
   }
-  throw new CliError('EXPIRED', 'Code expired. Run marcel login again.');
+  throw new CliError('EXPIRED', 'Code expired. Run the command again.');
+}
+
+async function login({ browser }: { browser: boolean }) {
+  const { token, me } = await authorize(browser);
+  const profiles = await loadProfiles();
+  const old = profiles.tokens[me.workspace];
+  profiles.active = me.workspace;
+  profiles.tokens[me.workspace] = token;
+  try {
+    await saveProfiles(profiles);
+  } catch (error) {
+    await api('/logout', revoked, { token, body: {} });
+    throw error;
+  }
+  if (old) await api('/logout', revoked, { token: old, body: {} }).catch(() => console.error('Check old credentials with marcel tokens list.'));
+  return output(me, 'Signed in to ' + me.workspace);
 }
 
 async function logout() {
@@ -87,6 +96,13 @@ export function authCommands(program: Command) {
   });
   const tokens = program.command('tokens').description('Manage project-scoped automation tokens');
   const record = identity.omit({ workspace: true }).extend({ name: z.string(), createdAt: z.string() });
+  tokens.command('authorize').description('Approve a one-hour project token in your browser and print it once')
+    .requiredOption('--project <uuid>').option('--no-browser', 'Print the verification URL without opening it')
+    .action(async options => {
+      if (!z.uuid().safeParse(options.project).success) throw new CliError('INVALID_PROJECT', 'Use a valid project ID.');
+      const { token, me } = await authorize(options.browser, options.project);
+      output({ ...me, token }, token);
+    });
   tokens.command('list').description('List active credentials without revealing secrets').action(async () => {
     const rows = await api('/tokens', z.array(record));
     output(rows, rows.map(item => [item.id, item.name, item.projectId ?? 'workspace', item.expiresAt].join('  ')).join('\n'));
