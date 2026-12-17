@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command, CommanderError } from 'commander';
 import { readFileSync } from 'node:fs';
+import { domainCommands } from './commands/domains.js';
 import { environmentCommands } from './commands/environment.js';
 import { releaseCommands } from './commands/releases.js';
 import { deploymentCommands } from './commands/deployments.js';
@@ -12,7 +13,7 @@ const { version } = JSON.parse(readFileSync(new URL('../package.json', import.me
 const program = new Command().name('marcel').version(version)
   .description('Manage Marcel projects and deployments')
   .option('--json', 'Emit one JSON result for automation')
-  .option('--jsonl', 'Stream deployment events as JSON lines')
+  .option('--jsonl', 'Stream progress events as JSON lines')
   .exitOverride();
 
 program.configureOutput({ writeErr: () => {} });
@@ -21,6 +22,7 @@ projectCommands(program);
 deploymentCommands(program);
 releaseCommands(program);
 environmentCommands(program);
+domainCommands(program);
 
 try {
   if (json && jsonl) throw new CliError('USAGE', 'Choose either --json or --jsonl.');

@@ -28,6 +28,7 @@ test('read-only automation cannot deploy, escalate, or access another project', 
     assert.equal(run(['deploy', '--prod', '--dry-run'], key.token, 1).error.code, 'HTTP_403');
     assert.equal(run(['production'], key.token, 0).project.id, project.id);
     assert.equal(run(['env', 'ls'], key.token, 1).error.code, 'HTTP_403');
+    assert.equal(run(['domains', 'ls'], key.token, 1).error.code, 'HTTP_403');
     assert.equal(run(['resume', '--dry-run'], key.token, 1).error.code, 'HTTP_403');
     const { deployments } = run(['deployments'], key.token, 0);
     if (deployments.length) {
