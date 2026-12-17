@@ -106,3 +106,26 @@ test('inspect replays recorded events in order and resumes after a known cursor'
     run(['tokens', 'revoke', key.id], null, 0);
   }
 });
+
+const domainToken = process.env.MARCEL_TEST_DOMAIN_TOKEN;
+const domain = process.env.MARCEL_TEST_DOMAIN;
+
+test('the linked project retains its active primary domain through CLI verification', { skip: !cwd || !domainToken || !domain }, () => {
+  const read = args => run(['domains', ...args], domainToken, 0);
+  const reject = args => run(['domains', ...args], domainToken, 1).error.code;
+  const before = read(['list']);
+  assert.equal(before.production.url, 'https://' + domain);
+  const item = read(['inspect', domain.toUpperCase() + '.']);
+  assert.ok(item.domain.primary && item.domain.active);
+  assert.equal(item.domain.hostname, domain);
+  assert.equal(item.records[0].value, item.domain.ownership.value);
+  assert.equal(item.records.at(-1).value, item.domain.target);
+  assert.equal(read(['remove', domain, '--dry-run']).id, item.domain.id);
+  assert.equal(reject(['remove', domain]), 'CONFIRMATION_REQUIRED');
+  assert.equal(reject(['add', domain, '--dry-run']), 'DOMAIN_EXISTS');
+  assert.equal(reject(['ls', '--project', crypto.randomUUID()]), 'HTTP_403');
+  const verified = read(['verify', domain, '--wait', '--timeout', '45', '--yes']);
+  assert.equal(verified.domain.id, item.domain.id);
+  assert.equal(verified.httpStatus, 200);
+  assert.deepEqual(read(['ls']), before);
+});

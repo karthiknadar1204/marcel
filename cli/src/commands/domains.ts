@@ -2,14 +2,14 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { Command } from 'commander';
 import { z } from 'zod';
 import { api } from '../api/client.js';
-import { domains, findDomain, hostname, type DomainList } from '../api/domains.js';
+import { checkHttps, domains, findDomain, hostname, type DomainList } from '../api/domains.js';
 import { projectId } from '../config/project.js';
 import { describeDomain, failedCertificate, listDomains } from '../output/domains.js';
 import { CliError, jsonl, output, progress } from '../output/index.js';
 import { timeoutOption } from './deployments.js';
 import { confirmAction } from './projects.js';
 
-const saved = z.object({ saved: z.literal(true) });
+const saved = z.object({ saved: z.literal(true), id: z.uuid() });
 type Options = {
   project?: string; yes?: boolean; dryRun?: boolean; selfHosted?: boolean; wait?: boolean; timeout: number;
 };
@@ -38,6 +38,19 @@ function reportError(error: CliError, data: DomainList, name: string, project: s
   process.exitCode = 1;
 }
 
+async function submit(path: string, body: object, id: string | undefined, removing: boolean, signal: AbortSignal | undefined) {
+  try {
+    const result = await api(path, saved, { body, signal });
+    if (id && id !== result.id) throw new CliError('DOMAIN_CHANGED', 'The domain connection changed. Run marcel domains list.');
+    return { id: result.id };
+  } catch (error) {
+    if (!(error instanceof CliError) || !id) throw error;
+    if (removing && error.code === 'HTTP_404') return { id };
+    if (!removing && error.code === 'HTTP_422') return { id, pending: error };
+    throw error;
+  }
+}
+
 async function change(action: Action, input: string, options: Options, toggle?: string) {
   const name = hostname(input);
   const project = projectId(options.project);
@@ -59,36 +72,35 @@ async function change(action: Action, input: string, options: Options, toggle?: 
   try {
     while (true) {
       const signal = deadline && AbortSignal.any([deadline, AbortSignal.timeout(60_000)]);
-      let pending: CliError | undefined;
-      try {
-        await api(path, saved, { body, signal });
-      } catch (error) {
-        if (!(error instanceof CliError)) throw error;
-        if (error.code === 'HTTP_422' && id && !removing) pending = error;
-        else if (!(removing && error.code === 'HTTP_404')) throw error;
-      }
+      const result = await submit(path, body, id, removing, signal);
+      id = result.id;
+      let pending = result.pending;
       data = await api(path, domains, { signal });
       const row = data.custom.find(item => item.hostname === name);
       if (removing && !row) {
         return output({ projectId: project, hostname: name, id, removed: true },
           'Disconnected ' + name + '. Remove its DNS records unless you are reassigning it.');
       }
-      if (!row || (id && id !== row.id) || (!removing && row.removing)) {
+      if (!row || id !== row.id || (!removing && row.removing)) {
         throw new CliError('DOMAIN_CHANGED', 'The domain connection changed. Run marcel domains list.');
       }
-      id = row.id;
+      const report = describeDomain(row, data.productionReady, project);
+      if (row.active && !name.startsWith('*.') && (action === 'verify' || action === 'add')) {
+        const httpStatus = await checkHttps(name, deadline);
+        if (httpStatus) return output({ ...report.data, httpStatus }, report.text + '  HTTP ' + httpStatus);
+        pending = new CliError('HTTPS_UNREACHABLE', 'CloudFront is active. The HTTPS request from this machine failed.');
+      }
       if (pending && !options.wait) return reportError(pending, data, name, project);
       if (!removing && failedCertificate(row)) {
         return reportError(new CliError('CERTIFICATE_FAILED', 'Certificate status is ' + row.tls + '.'), data, name, project);
       }
-      const report = describeDomain(row, data.productionReady, project);
-      if (!options.wait || row.active) return output(report.data, report.text);
+      if (!options.wait || (row.active && !pending)) return output(report.data, report.text);
       if (!removing && row.verified && !data.productionReady) {
         return reportError(new CliError('PRODUCTION_REQUIRED', 'Deploy the project to production first.'), data, name, project);
       }
       const status = [report.text, pending?.message].filter(Boolean).join('\n');
       if (status !== previous) {
-        if (jsonl) output({ event: 'progress', ...report.data, pending: pending?.message }, '');
+        if (jsonl) output({ type: 'progress', ...report.data, pending: pending?.message }, '');
         else progress(status);
         previous = status;
         interval = 3000;

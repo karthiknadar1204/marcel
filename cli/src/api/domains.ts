@@ -36,6 +36,15 @@ export function hostname(input: string) {
   return wildcard ? '*.' + host : host;
 }
 
+export async function checkHttps(name: string, deadline: AbortSignal | undefined) {
+  const timeout = AbortSignal.timeout(8000);
+  const response = await fetch('https://' + name + '/', {
+    method: 'HEAD', redirect: 'manual', credentials: 'omit',
+    signal: deadline ? AbortSignal.any([timeout, deadline]) : timeout,
+  }).catch(() => null);
+  return response?.status;
+}
+
 export function findDomain(data: DomainList, name: string) {
   const domain = data.custom.find(row => row.hostname === name);
   if (!domain) throw new CliError('DOMAIN_NOT_FOUND', name + ' is not connected to this project.');

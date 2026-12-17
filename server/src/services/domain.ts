@@ -95,14 +95,16 @@ async function updateDomain(tx: Transaction, row: Domain, rows: Domain[], input:
 
 export async function manageDomain(userId: string, projectId: string, input: DomainRequest) {
   try {
-    if (input.action === 'check' && await reserveHostname(userId, projectId, input.id)) return;
-    await db.transaction(async tx => {
+    if (input.action === 'check' && await reserveHostname(userId, projectId, input.id)) return input.id;
+    return await db.transaction(async tx => {
       if (input.action === 'add') {
         const rows = await lockDomains(tx, userId, projectId);
         wildcardCertificate(input.hostname);
         if (rows.length >= 30) throw new ServiceError(422, 'A project can have up to 30 custom domains.');
-        await tx.insert(domains).values({ projectId, hostname: input.hostname, mode: input.hostname.startsWith('*.') ? 'cloudfront' : input.mode });
-        return;
+        const [domain] = await tx.insert(domains).values({
+          projectId, hostname: input.hostname, mode: input.hostname.startsWith('*.') ? 'cloudfront' : input.mode,
+        }).returning({ id: domains.id });
+        return domain.id;
       }
       const { row, rows } = await lockDomain(tx, userId, projectId, input.id);
       const before = redirectConfig(rows);
@@ -111,6 +113,7 @@ export async function manageDomain(userId: string, projectId: string, input: Dom
       if ((before.sources.length || after.sources.length) && JSON.stringify(before) !== JSON.stringify(after)) {
         await cloud(publishRedirects(projectId, after.sources, after.target));
       }
+      return row.id;
     });
   } catch (error) {
     const cause = error instanceof Error ? error.cause : null;

@@ -33,6 +33,7 @@ test('domain permissions, DNS challenges and removal remain bound to the selecte
     expect(concurrent.map(r => r.status).sort()).toEqual([200, 409]);
     const read = async () => (await (await reader(first.id)).json()).custom;
     const [row] = await read();
+    expect(await concurrent.find(result => result.ok)!.json()).toEqual({ saved: true, id: row.id });
     expect(row.hostname).toBe('cli-' + owner + '.example.com');
     expect(row.ownership.name).toBe('_marcel.' + row.hostname);
     expect(row.ownership.value).toStartWith('marcel-verification=');
