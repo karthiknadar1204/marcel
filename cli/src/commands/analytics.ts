@@ -19,8 +19,12 @@ async function verify(options: Verify) {
   const path = '/projects/' + projectId(options.project) + '/analytics/verify?' + params;
   const deadline = start + (options.timeout ?? 120) * 1000;
   if (options.wait) progress('Waiting for a pageview. Visit the deployed site in a browser.');
-  while (true) {
-    const state = await api(path, verification, { signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) });
+  const timeout = new CliError('TIMEOUT', 'No matching pageview received before timeout.');
+  const signal = AbortSignal.timeout(deadline - start);
+  while (!signal.aborted) {
+    const state = await api(path, verification, { signal }).catch(error => {
+      throw signal.aborted ? timeout : error;
+    });
     if (!state.site) throw new CliError('NO_SITE', 'Run marcel analytics setup for ' + options.env + ' first.');
     const verified = state.lastPageview !== null && state.lastPageview >= after;
     if (verified || !options.wait) {
@@ -29,9 +33,9 @@ async function verify(options: Verify) {
       if (!verified) process.exitCode = 1;
       return;
     }
-    if (Date.now() + 2500 >= deadline) throw new CliError('TIMEOUT', 'No matching pageview received before timeout.');
-    await sleep(2500);
+    await sleep(Math.min(2500, deadline - Date.now()));
   }
+  throw timeout;
 }
 
 function append(value: string, previous: string[] | undefined) {

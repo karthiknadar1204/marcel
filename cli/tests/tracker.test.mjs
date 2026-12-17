@@ -33,6 +33,12 @@ test('Next.js source layouts keep directives and reuse Script across repeated se
   assert.ok(again.source.startsWith('"use client";\r\n'));
   assert.equal(trackerEdit(again, 'https://events.example.com', 'public_id', 'example.com', false).changes.length, 0);
   assert.throws(() => trackerEdit(again, 'https://events.example.com', 'other_id', 'example.com', false), { code: 'TRACKER_EXISTS' });
+  const preview = trackerEdit(again, 'https://events.example.com', 'preview_id', 'preview.example.com', false);
+  assert.match(preview.snippet, /script\.js\?site=preview_id/);
+  applyTracker(again, preview.content);
+  const both = trackerTarget(dir, './', 'Next.js');
+  assert.equal(trackerEdit(both, 'https://events.example.com', 'preview_id', 'preview.example.com', false).changes.length, 0);
+  assert.equal(trackerEdit(both, 'https://events.example.com', 'public_id', 'example.com', false).changes.length, 0);
 });
 
 test('static setup guards symlinks, traversal, ambiguous pages and concurrent edits', t => {

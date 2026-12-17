@@ -33,8 +33,13 @@ export function trackerTarget(checkout: string, directory: string, framework: st
 type Target = NonNullable<ReturnType<typeof trackerTarget>>;
 
 export function trackerEdit(file: Target | null, origin: string, id: string, domain: string, cookieless: boolean) {
+  const tags = file?.source.match(/<[^<>]*\bdata-website-id\s*=[^<>]*>/g) ?? [];
+  const sameHost = tags.find(tag => tag.match(/\bdata-hostname\s*=\s*["']([^"']+)["']/)?.[1] === domain);
+  const url = origin + '/js/script.js';
+  const distinct = sameHost ? sameHost.includes(url + '?site=') : tags.length > 0;
+  const src = url + (distinct ? '?site=' + id : '');
   const attributes = 'data-website-id="' + id + '" data-hostname="' + domain + '"' +
-    (cookieless ? ' data-cookieless="true"' : '') + ' src="' + origin + '/js/script.js"';
+    (cookieless ? ' data-cookieless="true"' : '') + ' src="' + src + '"';
   const tag = '<script defer ' + attributes + '></script>';
   if (!file) return { snippet: tag, content: null, changes: [] };
   const { source, mode } = file;
@@ -43,8 +48,11 @@ export function trackerEdit(file: Target | null, origin: string, id: string, dom
   const component = imported ?? 'MarcelScript';
   const snippet = mode === 'layout' ? '<' + component + ' ' + attributes + ' />'
     : mode === 'document' ? '<script defer ' + attributes + ' />' : tag;
-  if (source.includes(snippet)) return { snippet, content: source, changes: [] };
-  if (/data-website-id\s*=/.test(source)) {
+  if (sameHost && sameHost.match(/\bdata-website-id\s*=\s*["']([^"']+)["']/)?.[1] === id &&
+      sameHost.match(/\bsrc\s*=\s*["']([^"']+)["']/)?.[1] === src && sameHost.includes('data-cookieless') === cookieless) {
+    return { snippet, content: source, changes: [] };
+  }
+  if (sameHost || tags.some(tag => !tag.includes('data-hostname') || !tag.includes(url))) {
     throw new CliError('TRACKER_EXISTS', 'A tracker is already installed. Review the existing site ID and domain before continuing.');
   }
   if (source.match(/<\/body\s*>/gi)?.length !== 1) {

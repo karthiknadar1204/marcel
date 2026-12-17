@@ -4,7 +4,7 @@ import { botWhere } from './bots';
 import { analyticsDb } from './database';
 import type { Site } from './env';
 import { PERIODS, resolveRange, tzOffset } from './lib/time';
-import { currencyDecimals } from './payments';
+import { currencyDecimals } from './lib/currency';
 import { activeSessions, breakdown, funnel, SESSION_FILTERS, totals, type Ctx, type FunnelStep } from './stats';
 
 const dimensions = { pages: 'page', sources: 'source', countries: 'country', devices: 'device', goals: 'goal' } as const;
@@ -39,7 +39,7 @@ async function readFunnels(site: Site, input: string | undefined, limit: number)
   if (input) return [{ id: null, name: 'Custom funnel', steps: decode(steps, input, 'steps') }];
   const { results } = await analyticsDb.prepare(
     'SELECT id, name, steps FROM analytics_funnels WHERE site_id = ? ORDER BY created_at, id LIMIT ?',
-  ).bind(site.id, Math.min(limit, 20)).all<{ id: string; name: string; steps: string }>();
+  ).bind(site.id, limit).all<{ id: string; name: string; steps: string }>();
   return results.map(row => ({ ...row, steps: decode(steps, row.steps, 'steps') }));
 }
 
@@ -62,6 +62,7 @@ async function crawlers(ctx: Ctx, f: z.infer<typeof botFilters>, limit: number) 
 }
 
 export async function analyticsReport(site: Site, name: z.infer<typeof report>, q: z.infer<typeof query>) {
+  if (name === 'funnels' && q.limit > 20) throw new ServiceError(422, 'Choose up to 20 funnels.');
   if (name !== 'funnels' && q.steps) throw new ServiceError(422, 'Steps require a funnel report.');
   if (name === 'realtime' && (q.period || q.from || q.compare)) throw new ServiceError(422, 'Realtime uses the last five minutes.');
   const range = resolveRange({ ...q, period: q.from ? 'custom' : q.period ?? '7d' }, site.timezone, site.created_at);
@@ -72,19 +73,21 @@ export async function analyticsReport(site: Site, name: z.infer<typeof report>, 
     currency: site.currency, decimals: currencyDecimals(site.currency) };
   if (name === 'realtime') return { ...meta, ...await activeSessions(context, q.limit) };
   const definitions = name === 'funnels' ? await readFunnels(site, q.steps, q.limit) : [];
-  async function read(ctx: Ctx) {
-    if (name === 'bots') return crawlers(ctx, decode(botFilters, q.filters ?? '{}', 'crawler filters'), q.limit);
-    if (name === 'funnels') {
+  async function read(ctx: Ctx, kind: Exclude<typeof name, 'realtime'>) {
+    if (kind === 'bots') return crawlers(ctx, decode(botFilters, q.filters ?? '{}', 'crawler filters'), q.limit);
+    if (kind === 'funnels') {
       const rows = [];
       for (const definition of definitions) rows.push(await conversion(ctx, definition));
       return rows;
     }
-    if (name === 'overview' || name === 'revenue' || name === 'realtime') return totals(ctx);
-    return (await breakdown(ctx, dimensions[name], q.limit)).slice(0, q.limit);
+    if (kind === 'overview' || kind === 'revenue') return totals(ctx);
+    const rows = (await breakdown(ctx, dimensions[kind], q.limit)).slice(0, q.limit);
+    if (kind === 'goals') return rows.map(({ pageviews, ...row }) => ({ ...row, completions: pageviews ?? 0 }));
+    return rows;
   }
   const previousRange = q.compare ? { ...range, from: range.from - (range.to - range.from), to: range.from } : null;
   const [current, previous, live] = await Promise.all([
-    read(context), previousRange && read({ ...context, range: previousRange }),
+    read(context, name), previousRange && read({ ...context, range: previousRange }, name),
     name === 'overview' ? activeSessions(context, 1) : undefined,
   ]);
   return { ...meta, range, current, previousRange, previous, online: live?.online };

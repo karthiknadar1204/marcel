@@ -148,7 +148,7 @@ test.skipIf(!process.env.TEST_ANALYTICS)('project analytics lifecycle, attributi
       'funnels','bots','revenue','realtime','verify'].map(read));
     expect(reports[0]).toMatchObject({current:{visitors:1,pageviews:2},previous:{visitors:0}});
     expect(reports[1].current).toHaveLength(1);
-    expect(reports[5].current[0].label).toBe('signup');
+    expect(reports[5].current[0]).toMatchObject({ label: 'signup', completions: 1 });
     expect(reports[6].current[0].steps[1]).toMatchObject({visitors:1,conversion:1,dropOff:0});
     expect(reports[7].current[0].requests).toBe(1);
     expect(reports[8].current.revenue).toBe(3700);

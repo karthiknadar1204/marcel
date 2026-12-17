@@ -144,11 +144,11 @@ function kpis(k: KpiRow, r: RevRow) {
 export async function totals(ctx: Ctx) {
   const sessions = sessionsWhere(ctx);
   const payments = paymentsFrom(ctx);
-  const [visits, sales] = await ctx.db.batch([
+  const [visits, sales] = await ctx.db.batch<KpiRow | RevRow>([
     ctx.db.prepare(KPI_SQL(sessions.sql)).bind(...sessions.params),
     ctx.db.prepare(REVENUE_SQL(payments.sql)).bind(...payments.params),
   ]);
-  return kpis(visits.results[0] as unknown as KpiRow, sales.results[0] as unknown as RevRow);
+  return kpis(visits.results[0] as KpiRow, sales.results[0] as RevRow);
 }
 
 export async function activeSessions(ctx: Ctx, limit: number) {

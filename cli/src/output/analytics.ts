@@ -3,7 +3,24 @@ import { clean } from './index.js';
 
 const text = (label: string | null) => label ? clean(label).replaceAll('\n', ' ') : '(unknown)';
 const percent = (value: number) => Number((value * 100).toFixed(2)) + '%';
-const duration = (ms: number) => Math.floor(ms / 60000) + 'm ' + Math.floor(ms / 1000) % 60 + 's';
+function duration(ms: number) {
+  const seconds = Math.round(ms / 1000);
+  if (seconds < 60) return seconds + 's';
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return minutes + 'm ' + seconds % 60 + 's';
+  return Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'm';
+}
+
+function count(value: number, noun: string) {
+  return value + ' ' + noun + (value === 1 ? '' : 's');
+}
+
+function delta(current: number, before: number, rate: boolean) {
+  if (!rate && !before) return '';
+  const difference = current - before;
+  const change = rate ? Number((difference * 100).toFixed(2)) + ' pp' : percent(difference / Math.abs(before));
+  return '  (' + (difference > 0 ? '+' : '') + change + ')';
+}
 
 export function formatReport(data: Analytics) {
   const heading = data.domain + '  ·  ' + data.environment + '  ·  ' + data.report;
@@ -20,21 +37,27 @@ export function formatReport(data: Analytics) {
       case 'revenue': {
         const k = previous ? data.previous : data.current;
         if (!k) return [];
-        if (data.report === 'revenue') return ['Net revenue      ' + money(k.revenue), 'Payments         ' + k.payments,
-          'Customers        ' + k.customers, 'Conversion       ' + percent(k.conversionRate),
-          'Per visitor      ' + money(k.revenuePerVisitor)];
-        return ['Visitors         ' + k.visitors, 'Pageviews        ' + k.pageviews, 'Sessions         ' + k.sessions,
-          'Bounce rate      ' + percent(k.bounceRate), 'Avg. duration    ' + duration(k.avgDuration),
+        const before = previous ? null : data.previous;
+        const metric = (label: string, key: keyof typeof k, format: (n: number) => string) => {
+          const value = k[key];
+          const rate = key === 'bounceRate' || key === 'conversionRate';
+          return label.padEnd(17) + format(value) + (before ? delta(value, before[key], rate) : '');
+        };
+        if (data.report === 'revenue') return [metric('Net revenue', 'revenue', money), metric('Payments', 'payments', String),
+          metric('Customers', 'customers', String), metric('Conversion', 'conversionRate', percent),
+          metric('Per visitor', 'revenuePerVisitor', money)];
+        return [metric('Visitors', 'visitors', String), metric('Pageviews', 'pageviews', String), metric('Sessions', 'sessions', String),
+          metric('Bounce rate', 'bounceRate', percent), metric('Avg. duration', 'avgDuration', duration),
           ...(!previous ? ['Online now       ' + data.online] : [])];
       }
       case 'bots': return (previous ? data.previous : data.current)?.map(row =>
-        text(row.bot) + '  ' + text(row.category) + '  ' + row.requests + ' requests') ?? [];
+        text(row.bot) + '  ' + text(row.category) + '  ' + count(row.requests, 'request')) ?? [];
       case 'funnels': return (previous ? data.previous : data.current)?.flatMap(f => [text(f.name), ...f.steps.map((step, i) =>
         '  ' + (i + 1) + '. ' + step.type + ' ' + text(step.value) + '  ' + step.visitors +
         (step.conversion === null ? '' : '  ' + percent(step.conversion) + ' converted') +
         (step.dropOff === null ? '' : '  ' + percent(step.dropOff) + ' drop-off'))]) ?? [];
       default: return (previous ? data.previous : data.current)?.map(row =>
-        [text(row.label), row.visitors + ' visitors', (row.pageviews ?? 0) + (data.report === 'goals' ? ' completions' : ' views'),
+        [text(row.label), count(row.visitors, 'visitor'), data.report === 'goals' ? count(row.completions ?? 0, 'completion') : count(row.pageviews ?? 0, 'view'),
           row.revenue ? money(row.revenue) : ''].filter(Boolean).join('  ')) ?? [];
     }
   }

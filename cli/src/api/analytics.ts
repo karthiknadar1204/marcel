@@ -18,7 +18,7 @@ const totals = z.object({
 });
 const rows = z.array(z.object({
   label: z.string().nullable(), visitors: z.number(), pageviews: z.number().optional(),
-  revenue: z.number(), customers: z.number(),
+  completions: z.number().optional(), revenue: z.number(), customers: z.number(),
 }));
 const bots = z.array(z.object({ bot: z.string(), category: z.string(), requests: z.number() }));
 const funnels = z.array(z.object({
