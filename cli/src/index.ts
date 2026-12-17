@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command, CommanderError } from 'commander';
 import { readFileSync } from 'node:fs';
+import { runtimeCommands } from './commands/runtime.js';
 import { domainCommands } from './commands/domains.js';
 import { environmentCommands } from './commands/environment.js';
 import { releaseCommands } from './commands/releases.js';
@@ -23,6 +24,7 @@ deploymentCommands(program);
 releaseCommands(program);
 environmentCommands(program);
 domainCommands(program);
+runtimeCommands(program);
 
 try {
   if (json && jsonl) throw new CliError('USAGE', 'Choose either --json or --jsonl.');

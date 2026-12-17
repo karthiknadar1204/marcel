@@ -12,12 +12,14 @@ type Options = InspectOptions & {
   project?: string; prod?: boolean; yes?: boolean; dryRun?: boolean; requestId?: string; repo?: string; cache: boolean;
 };
 
+export function timeoutSeconds(value: string) {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < 1 || n > 7200) throw new CliError('INVALID_TIMEOUT', 'Choose 1 to 7200 seconds.');
+  return n;
+}
+
 export function timeoutOption(command: Command) {
-  return command.option('--timeout <seconds>', 'Maximum wait in seconds', value => {
-    const n = Number(value);
-    if (!Number.isSafeInteger(n) || n < 1 || n > 7200) throw new CliError('INVALID_TIMEOUT', 'Choose 1 to 7200 seconds.');
-    return n;
-  }, 1800);
+  return command.option('--timeout <seconds>', 'Maximum wait in seconds', timeoutSeconds, 1800);
 }
 
 function waitOptions(command: Command) {
