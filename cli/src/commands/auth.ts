@@ -93,14 +93,15 @@ export function authCommands(program: Command) {
   });
   tokens.command('create <name>').description('Print a new token once for secure storage')
     .requiredOption('--project <uuid>').option('--days <days>', 'Lifetime in days, 1 to 90', '30')
-    .option('--scopes <list>', 'Comma-separated permissions', 'projects:read,deployments:read')
+    .option('--scopes <list>', 'Comma-separated permissions. Include projects:read and deployments:read when deploying', 'projects:read,deployments:read')
     .action(async (name, opts) => {
       const body = { name, projectId: opts.project, scopes: opts.scopes.split(','), days: Number(opts.days) };
       const value = await api('/tokens', record.extend({ token: z.string() }), { body });
       output(value, value.token);
     });
   tokens.command('revoke <id>').description('Revoke a credential by ID').action(async id => {
-    const result = await api('/tokens/' + z.uuid().parse(id) + '/revoke', revoked, { body: {} });
+    if (!z.uuid().safeParse(id).success) throw new CliError('INVALID_TOKEN_ID', 'Use an ID from marcel tokens list.');
+    const result = await api('/tokens/' + id + '/revoke', revoked, { body: {} });
     output(result, 'Revoked ' + id);
   });
 }

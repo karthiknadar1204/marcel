@@ -64,6 +64,7 @@ export const rebuild: DeploymentHandler = async c => {
   }));
   allowBuild(c.get('credential').scopes, input.environment);
   const result = await redeploy(c.get('userId'), id, { ...input, deploymentId, stageOnly: false });
-  await notifyBuild(result);
+  const queued = await findDeployment(c.get('userId'), id, result);
+  if (queued?.status === 'queued') await notifyBuild(result);
   return c.json({ id: result }, 202);
 };

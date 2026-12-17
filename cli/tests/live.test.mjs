@@ -48,3 +48,34 @@ test('linking again and verifying the current GitHub commit do not queue a build
   assert.equal(plan.commitSha, spawnSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' }).stdout.trim());
   assert.deepEqual(run(['deployments'], null, 0).deployments.map(item => item.id), before);
 });
+
+test('inspect replays recorded events in order and resumes after a known cursor', { skip: !cwd }, async t => {
+  const { deployments } = run(['deployments', '--status', 'ready'], null, 0);
+  const item = deployments[0];
+  if (!item) return t.skip('Requires a completed deployment.');
+  const result = spawnSync(process.execPath, [executable, 'inspect', item.id, '--wait', '--jsonl'],
+    { cwd, encoding: 'utf8', timeout: 30_000 });
+  assert.equal(result.status, 0);
+  const rows = result.stdout.trim().split('\n').map(row => JSON.parse(row));
+  const detail = rows.pop();
+  assert.equal(detail.status, 'ready');
+  assert.equal(detail.id, item.id);
+  assert.ok(detail.previewUrl);
+  assert.deepEqual([...new Set(rows.map(row => row.status))], ['queued', 'preparing', 'building', 'publishing', 'ready']);
+  assert.ok(rows.every((row, i) => !i || row.sequence > rows[i - 1].sequence));
+  const key = run(['tokens', 'create', 'cli-replay', '--days', '1', '--project', detail.projectId], null, 0);
+  try {
+    const { origin } = run(['doctor'], key.token, 0);
+    const path = '/api/v1/cli/projects/' + detail.projectId + '/deployments/' + item.id + '/events';
+    const response = await fetch(origin + path, {
+      headers: { Authorization: 'Bearer ' + key.token, 'Last-Event-ID': String(rows.at(-2).sequence) },
+      signal: AbortSignal.timeout(15_000), redirect: 'error',
+    });
+    assert.equal(response.status, 200);
+    const chunk = await response.text();
+    assert.equal(chunk.match(/^data:/gm)?.length, 1);
+    assert.match(chunk, /"status":"ready"/);
+  } finally {
+    run(['tokens', 'revoke', key.id], null, 0);
+  }
+});

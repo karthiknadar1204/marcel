@@ -45,6 +45,10 @@ cliRoutes.post('/tokens', async c => {
   if (input.scopes.some(scope => !c.get('credential').scopes.includes(scope))) {
     return c.json({ error: 'Cannot grant permissions beyond this sign-in.' }, 403);
   }
+  if (input.scopes.some(scope => scope === 'deployments:preview' || scope === 'deployments:production') &&
+      (!input.scopes.includes('projects:read') || !input.scopes.includes('deployments:read'))) {
+    return c.json({ error: 'Deploy tokens also need projects:read and deployments:read.' }, 400);
+  }
   return c.json(await issueAgentToken(c.get('userId'), input.name, input.scopes, input.projectId, input.days), 201);
 });
 cliRoutes.post('/tokens/:tokenId/revoke', async c => {

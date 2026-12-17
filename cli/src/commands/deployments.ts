@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { api } from '../api/client.js';
 import { deploymentPath, inspect, summary, type InspectOptions } from '../api/deployments.js';
 import { cleanRevision, git, repositoryName } from '../config/git.js';
-import { projectId } from '../config/project.js';
+import { projectId, readLink } from '../config/project.js';
 import { CliError, output, progress } from '../output/index.js';
 import { confirmAction, project } from './projects.js';
 
@@ -28,12 +28,16 @@ function deployOptions(command: Command) {
 }
 
 async function submit(opts: Options, previous?: string) {
-  const id = projectId(opts.project);
+  const link = opts.project === undefined ? readLink() : null;
+  const id = link?.projectId ?? projectId(opts.project);
   const requestId = opts.requestId ?? randomUUID();
   if (!z.uuid().safeParse(requestId).success) throw new CliError('INVALID_REQUEST_ID', 'Use a UUID for --request-id.');
   const environment = opts.prod ? 'production' : 'preview';
   const source = previous ? null : { revision: cleanRevision(), repository: opts.repo ?? repositoryName(git('remote', 'get-url', 'origin')) };
   const target = await api('/projects/' + id, project);
+  if (link && (target.root !== link.root || target.repository !== link.repository)) {
+    throw new CliError('PROJECT_CHANGED', 'The project source changed. Review the root and run marcel link again.');
+  }
   if (source && target.repository.toLowerCase() !== source.repository.toLowerCase()) {
     throw new CliError('PROJECT_MISMATCH', 'Origin differs from the linked repository. Run marcel link.');
   }

@@ -31,6 +31,9 @@ test('linking is local and repeatable and detects uncommitted changes', () => {
     assert.deepEqual(cleanRevision(), { branch: 'main', sha: git('rev-parse', 'HEAD') });
     writeFileSync('post.mdx', '# Draft');
     assert.throws(cleanRevision, error => error.code === 'DIRTY_TREE');
+    git('add', '-f', '.marcel/project.json');
+    assert.throws(readLink, error => error.code === 'TRACKED_LINK');
+    git('reset', '--quiet', 'HEAD', '--', '.marcel/project.json');
     git('checkout', '--detach', '-q');
     rmSync('post.mdx');
     assert.throws(cleanRevision, error => error.code === 'DETACHED_HEAD');

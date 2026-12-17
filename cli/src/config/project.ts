@@ -11,6 +11,9 @@ const link = z.object({ projectId: z.uuid(), workspace: z.string(), repository: 
 function directory() {
   const path = join(git('rev-parse', '--show-toplevel'), '.marcel');
   if (existsSync(path) && !lstatSync(path).isDirectory()) throw new CliError('UNSAFE_LINK', 'Use a regular .marcel directory.');
+  if (git('ls-files', '--', ':(top).marcel/project.json')) {
+    throw new CliError('TRACKED_LINK', 'Remove .marcel/project.json from Git and relink this checkout.');
+  }
   return path;
 }
 
@@ -18,7 +21,13 @@ export function readLink() {
   const file = join(directory(), 'project.json');
   if (!existsSync(file)) throw new CliError('UNLINKED', 'Run marcel link or pass --project <id>.');
   if (!lstatSync(file).isFile()) throw new CliError('UNSAFE_LINK', 'Invalid .marcel/project.json.');
-  const result = link.safeParse(JSON.parse(readFileSync(file, 'utf8')));
+  let data: unknown;
+  try {
+    data = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    throw new CliError('INVALID_LINK', 'Could not read .marcel/project.json. Run marcel link again.');
+  }
+  const result = link.safeParse(data);
   if (!result.success || result.data.origin !== apiOrigin()) throw new CliError('INVALID_LINK', 'Run marcel link for this API origin.');
   return result.data;
 }
@@ -31,7 +40,6 @@ export function projectId(explicit: string | undefined) {
 
 export function saveLink(value: z.infer<typeof link>) {
   const dir = directory();
-  if (git('ls-files', '--', ':(top).marcel/project.json')) throw new CliError('TRACKED_LINK', 'Remove .marcel/project.json from Git before linking.');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const exclude = git('rev-parse', '--git-path', 'info/exclude');
   if (!existsSync(exclude) || !readFileSync(exclude, 'utf8').split(/\r?\n/).includes('/.marcel/')) {
