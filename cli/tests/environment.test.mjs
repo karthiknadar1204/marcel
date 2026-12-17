@@ -8,11 +8,11 @@ import { parseVariables } from '../dist/config/environment.js';
 
 test('dotenv imports preserve quoted, multiline, empty and literal values', () => {
   const input = [
-    '# comment', 'export URL="https://example.com?a=b#c" # comment', 'EMPTY=', "MULTI='one", "two'",
+    '# comment', 'export URL="https://example.com?a=b#c" # comment', 'EMPTY=', "MULTI='one  ", "two'",
     'USER_TEXT=$HOME', 'INLINE=secret=abc # comment', 'COMMAND=$(echo no)', 'ESCAPED="a\\nb"',
   ].join('\r\n');
   assert.deepEqual(Object.fromEntries(parseVariables(input).map(row => [row.key, row.value])), {
-    URL: 'https://example.com?a=b#c', EMPTY: '', MULTI: 'one\ntwo', USER_TEXT: '$HOME', INLINE: 'secret=abc',
+    URL: 'https://example.com?a=b#c', EMPTY: '', MULTI: 'one  \ntwo', USER_TEXT: '$HOME', INLINE: 'secret=abc',
     COMMAND: '$(echo no)', ESCAPED: 'a\nb',
   });
 });
@@ -33,6 +33,8 @@ test('installed commands isolate targets, preserve unrelated variables and never
   function run(args, input, expected) {
     const result = spawnSync(process.execPath, ['dist/index.js', 'env', ...args, '--project', project, '--json'], {
       input, timeout: 30_000, encoding: 'utf8',
+      env: process.env.MARCEL_TEST_PROJECT_TOKEN
+        ? { ...process.env, MARCEL_TOKEN: process.env.MARCEL_TEST_PROJECT_TOKEN } : process.env,
     });
     assert.ok(!(result.stdout + result.stderr).includes(secret));
     assert.equal(result.status, expected, args[0]);

@@ -55,7 +55,8 @@ async function change(operation: Operation, input: string, selected: string | un
     ? [{ key: input, value: opts.empty ? '' : await readValue(input) }]
     : entries;
   const applied = await api(path, result, { body: { ...params, entries: values, dryRun: false } });
-  output(applied, 'Saved ' + applied.changes.length + ' change(s) for ' + target + '. Redeploy to apply.');
+  const count = applied.changes.length;
+  output(applied, 'Saved ' + count + (count === 1 ? ' change' : ' changes') + ' for ' + target + '. Redeploy to apply.');
 }
 
 function options(command: Command) {

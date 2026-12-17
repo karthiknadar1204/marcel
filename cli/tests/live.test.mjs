@@ -26,6 +26,9 @@ test('read-only automation cannot deploy, escalate, or access another project', 
     assert.equal(run(['tokens', 'list'], key.token, 1).error.code, 'HTTP_403');
     assert.equal(run(['deploy', '--dry-run'], key.token, 1).error.code, 'HTTP_403');
     assert.equal(run(['deploy', '--prod', '--dry-run'], key.token, 1).error.code, 'HTTP_403');
+    assert.equal(run(['production'], key.token, 0).project.id, project.id);
+    assert.equal(run(['env', 'ls'], key.token, 1).error.code, 'HTTP_403');
+    assert.equal(run(['resume', '--dry-run'], key.token, 1).error.code, 'HTTP_403');
     const { deployments } = run(['deployments'], key.token, 0);
     if (deployments.length) {
       const item = run(['inspect', deployments[0].id], key.token, 0);
@@ -36,6 +39,29 @@ test('read-only automation cannot deploy, escalate, or access another project', 
     run(['tokens', 'revoke', key.id], null, 0);
   }
   assert.equal(run(['whoami'], key.token, 1).error.code, 'HTTP_401');
+});
+
+const releaseToken = process.env.MARCEL_TEST_PROJECT_TOKEN;
+
+test('release plans validate history and leave the live route and build count unchanged', { skip: !cwd || !releaseToken }, () => {
+  const read = args => run(args, releaseToken, 0);
+  const reject = args => run(args, releaseToken, 1).error.code;
+  const before = read(['production']);
+  const { production, rollback } = before;
+  assert.equal(read(['whoami']).projectId, before.project.id);
+  assert.ok(production.current && rollback && production.autoAssign);
+  const builds = read(['deployments']);
+  const preview = builds.deployments.find(row => row.status === 'ready' && row.environment === 'preview');
+  assert.ok(preview);
+  assert.equal(read(['promote', preview.id, '--dry-run']).rebuild, true);
+  assert.equal(read(['promote', rollback.id, '--dry-run']).rebuild, false);
+  assert.equal(read(['rollback', '--dry-run']).deploymentId, rollback.id);
+  assert.equal(reject(['rollback', preview.id, '--dry-run']), 'HTTP_409');
+  assert.equal(reject(['promote', production.current.id, '--dry-run']), 'HTTP_409');
+  assert.equal(reject(['resume', '--dry-run']), 'HTTP_409');
+  assert.equal(reject(['rollback', '--revision', String(production.revision - 1), '--dry-run']), 'STALE_REVISION');
+  assert.deepEqual(read(['releases']), before);
+  assert.deepEqual(read(['deployments']), builds);
 });
 
 test('linking again and verifying the current GitHub commit do not queue a build', { skip: !cwd }, () => {

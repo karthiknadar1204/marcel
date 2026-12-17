@@ -3,6 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { CliError, machine } from '../output/index.js';
 
 const limit = 512 * 1024;
+const maxValueLength = 65_536;
 const keyPattern = /^[A-Za-z_][A-Za-z0-9_]{0,254}$/;
 
 export function validateKey(key: string) {
@@ -10,7 +11,7 @@ export function validateKey(key: string) {
 }
 
 function validateValue(value: string) {
-  if (value.includes('\0') || value.length > 65536) throw new CliError('INVALID_VALUE', 'Values must be at most 65536 characters without NUL bytes.');
+  if (value.includes('\0') || value.length > maxValueLength) throw new CliError('INVALID_VALUE', 'Values must be at most 65536 characters without NUL bytes.');
   return value;
 }
 
@@ -41,7 +42,7 @@ export function parseVariables(text: string) {
   const values = new Map<string, string>();
   const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!.trim();
+    const line = lines[i]!.trimStart();
     if (!line || line.startsWith('#')) continue;
     const number = i + 1;
     const match = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
@@ -55,6 +56,7 @@ export function parseVariables(text: string) {
       let end = 1;
       while (true) {
         if (end >= value.length) {
+          if (value.length > 2 * maxValueLength + 2) throw new CliError('INVALID_VALUE', 'Quoted value exceeds the size limit.');
           if (++i === lines.length) throw new CliError('INVALID_FILE', 'Unclosed quote on line ' + number + '.');
           value += '\n' + lines[i];
         }
