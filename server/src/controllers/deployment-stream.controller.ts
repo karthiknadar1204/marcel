@@ -3,7 +3,8 @@ import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import type { SessionEnv } from '../middleware/session';
 import { findDeployment } from '../repositories/deployment';
-import { eventsAfter, listen } from '../repositories/deployment-events';
+import { eventsAfter } from '../repositories/deployment-events';
+import { listen } from '../repositories/notifications';
 
 export async function deploymentStream<E extends SessionEnv>(c: Context<E, '/:id/deployments/:deploymentId/events'>, includeLogs: boolean) {
   const { id, deploymentId } = c.req.param();

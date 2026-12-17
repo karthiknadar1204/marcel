@@ -2,7 +2,7 @@ import type { Handler } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import type { SessionEnv } from '../middleware/session';
-import { listen } from '../repositories/deployment-events';
+import { listen } from '../repositories/notifications';
 import { findProjectName } from '../repositories/project';
 import { cloudFrontRequests } from '../integrations/aws/cdn-metrics';
 import { requestDetails, runtimeDistribution, runtimePage } from '../repositories/runtime';

@@ -9,6 +9,7 @@ import { reserveBuild, waitingBuilds } from '../src/repositories/orchestration';
 import { claimBuildJob, finishPreparation, renewBuildLease } from '../src/repositories/build-queue';
 import { claimExecution, finishExecution, recordTask } from '../src/repositories/build-execution';
 import { db } from '../src/config/db';
+import { listen } from '../src/repositories/notifications';
 import { buildJobs, deploymentEvents, deployments, projects, user } from '../src/models';
 import { getDeployment, queueDeployment } from '../src/services/deployment';
 import { claimPublication, finishPublication } from '../src/repositories/publication-queue';
@@ -126,6 +127,41 @@ describe.skipIf(!branch)('deployment worker on Neon', () => {
     const queued = await enqueue();
     await cancelBuild(userId, projectId, queued);
     expect(await reserveBuild(queued)).toBeNull();
+  }, 30000);
+
+  test('concurrent viewers share a connection and only receive their own channel', async () => {
+    const first = await enqueue();
+    const second = await enqueue();
+    const channels = [first, second].map(id => 'marcel_' + id.replaceAll('-', ''));
+    const received: string[] = [];
+    const delivered = Promise.withResolvers<void>();
+    const dropped = () => { received.push('disconnected'); delivered.resolve(); };
+    const viewers = await Promise.all([
+      listen(first, () => received.push('closed'), dropped),
+      listen(first, () => received.push('first'), dropped),
+      listen(second, () => { received.push('second'); delivered.resolve(); }, dropped),
+    ]);
+    try {
+      const sessions = await db.$client.query(
+        'select pid from pg_stat_activity where datname = current_database() and query = any($1::text[])',
+        [channels.map(name => 'LISTEN ' + name)],
+      );
+      expect(sessions.rows).toHaveLength(1);
+      await viewers[0].end();
+      for (const name of channels) await db.$client.query("select pg_notify($1, '')", [name]);
+      await delivered.promise;
+      expect(received).toEqual(['first', 'second']);
+
+      const closing = viewers[2].end();
+      const resumed = Promise.withResolvers<void>();
+      viewers.push(await listen(second, () => { received.push('resumed'); resumed.resolve(); }, dropped));
+      await closing;
+      await db.$client.query("select pg_notify($1, '')", [channels[1]]);
+      await resumed.promise;
+      expect(received).toEqual(['first', 'second', 'resumed']);
+    } finally {
+      await Promise.all(viewers.map(viewer => viewer.end()));
+    }
   }, 30000);
 
   test('streams only to the owner and resumes after the last event without a gap', async () => {

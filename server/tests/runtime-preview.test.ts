@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { db } from '../src/config/db';
-import { listen } from '../src/repositories/deployment-events';
+import { listen } from '../src/repositories/notifications';
 import { requestDetails, runtimePage } from '../src/repositories/runtime';
 import { runtimeQuery } from '../src/validators/runtime';
 
