@@ -7,7 +7,7 @@ export const directory = z.string().trim().min(1).max(1024)
   .transform(root => root.split('/').filter(part => part && part !== '.').join('/') || './')
   .refine(root => !/^[a-z]:/i.test(root));
 
-const variable = z.strictObject({
+export const variable = z.strictObject({
   key: z.string().trim().max(255).regex(/^[A-Za-z_][A-Za-z0-9_]*$/),
   target: z.enum(variableTarget.enumValues),
   value: z.string().max(65536).optional(),

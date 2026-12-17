@@ -1,4 +1,5 @@
 import { cancel, inspect, list, rebuild, submit } from '../controllers/cli-deployment.controller';
+import { environmentChange, readEnvironment, updateEnvironment } from '../services/cli-environment';
 import { updateProduction } from '../controllers/deployment.controller';
 import { rollbackTarget } from '../repositories/production';
 import { getHistory } from '../services/project';
@@ -31,6 +32,16 @@ cliProjects.get('/:id', requireScope('projects:read'), async c => c.json(await c
 cliProjects.post('/', requireScope('projects:create'), async c => {
   const result = await linkProject(c.get('userId'), await body(c, linkRequest));
   return c.json(result, result.created ? 201 : 200);
+});
+
+cliProjects.use('/:id/environment', requireScope('environment:read'));
+cliProjects.get('/:id/environment', async c => c.json(await readEnvironment(c.get('userId'), c.req.param('id'))));
+cliProjects.post('/:id/environment', requireScope('environment:write'), async c => {
+  const input = await body(c, environmentChange);
+  if (input.target !== 'preview' && !c.get('credential').scopes.includes('deployments:production')) {
+    return c.json({ error: 'Production variables require deployments:production.' }, 403);
+  }
+  return c.json(await updateEnvironment(c.get('userId'), c.req.param('id'), input));
 });
 
 cliProjects.use('/:id/production/*', requireScope('deployments:read'));

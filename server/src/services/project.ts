@@ -107,7 +107,7 @@ export async function projectArchive(userId: string, id: string, headers: Header
   }
 }
 
-async function encryptVariables(rows: ProjectSettings['variables']) {
+export async function encryptVariables(rows: ProjectSettings['variables']) {
   const key = process.env.PROJECT_ENCRYPTION_KEY;
   if (rows.length && (!key || key.length < 32)) throw new Error('Project encryption key missing');
   return Promise.all(rows.map(async row => ({

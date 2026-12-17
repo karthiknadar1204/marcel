@@ -3,16 +3,17 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { requireSession } from '../middleware/session';
-import { projectErrorHandler, validateMutation } from '../middleware/project';
+import { projectBodyLimit, projectErrorHandler, validateMutation } from '../middleware/project';
 import { body, limitAttempts, requireCredential, requireScope, type CliEnv } from '../middleware/cli';
 import { agentScopes, decideDevice, exchangeDevice, issueAgentToken, listTokens, requestDevice, revokeToken } from '../services/cli-auth';
 
 export const cliRoutes = new Hono<CliEnv>();
 cliRoutes.onError(projectErrorHandler);
+const defaultLimit = bodyLimit({ maxSize: 8192 });
 cliRoutes.use('*', async (c, next) => {
   c.header('Cache-Control', 'private, no-store');
   await next();
-}, bodyLimit({ maxSize: 8192 }), validateMutation);
+}, (c, next) => c.req.path.endsWith('/environment') ? projectBodyLimit(c, next) : defaultLimit(c, next), validateMutation);
 
 cliRoutes.get('/health', c => c.json({ version: 1 }));
 cliRoutes.post('/device', limitAttempts(12), async c => {
@@ -51,6 +52,9 @@ cliRoutes.post('/tokens', async c => {
   if (input.scopes.some(scope => scope === 'deployments:preview' || scope === 'deployments:production') &&
       (!input.scopes.includes('projects:read') || !input.scopes.includes('deployments:read'))) {
     return c.json({ error: 'Deploy tokens also need projects:read and deployments:read.' }, 400);
+  }
+  if (input.scopes.includes('environment:write') && !input.scopes.includes('environment:read')) {
+    return c.json({ error: 'Variable changes also need environment:read.' }, 400);
   }
   return c.json(await issueAgentToken(c.get('userId'), input.name, input.scopes, input.projectId, input.days), 201);
 });
