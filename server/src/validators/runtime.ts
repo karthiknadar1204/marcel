@@ -33,7 +33,7 @@ export const runtimeQuery = z.object({
   q: label(160).optional(),
   path: label(1024).optional(),
   method: z.string().regex(/^[A-Z-]{1,32}$/).optional(),
-  status: z.enum(['2xx', '3xx', '4xx', '5xx', 'failed', 'timeout']).optional(),
+  status: z.union([z.enum(['1xx', '2xx', '3xx', '4xx', '5xx', 'failed', 'timeout']), z.string().regex(/^[1-5]\d\d$/)]).optional(),
   level: level.optional(),
   minimum: z.coerce.number().int().min(0).max(900000).optional(),
   traced: z.literal('1').optional(),
@@ -42,4 +42,16 @@ export const runtimeQuery = z.object({
 
 export const cdnQuery = runtimeQuery.pick({ range: true }).strict();
 
+const filters = runtimeQuery.omit({ traced: true, cursor: true }).extend({
+  range: z.coerce.number().int().min(1).max(10080),
+  trace: traceId.optional(),
+}).strict();
+
+export const recordsQuery = filters.extend({
+  cursor: runtimeQuery.shape.cursor,
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export const metricsQuery = filters.extend({ routes: z.literal('1').optional(), compare: z.uuid().optional() });
+export type RecordsQuery = z.infer<typeof recordsQuery>;
+export type MetricsQuery = z.infer<typeof metricsQuery>;
 export type RuntimeQuery = z.infer<typeof runtimeQuery>;

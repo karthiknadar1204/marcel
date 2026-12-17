@@ -1,4 +1,6 @@
 import { cancel, inspect, list, rebuild, submit } from '../controllers/cli-deployment.controller';
+import { cdnMetrics, runtimeDetails, runtimeEvents } from '../controllers/runtime.controller';
+import { records, metrics } from '../controllers/cli-runtime.controller';
 import { environmentChange, readEnvironment, updateEnvironment } from '../services/cli-environment';
 import { changeDomain } from '../controllers/domain.controller';
 import { projectDomains } from '../controllers/project.controller';
@@ -35,6 +37,14 @@ cliProjects.post('/', requireScope('projects:create'), async c => {
   const result = await linkProject(c.get('userId'), await body(c, linkRequest));
   return c.json(result, result.created ? 201 : 200);
 });
+
+cliProjects.use('/:id/runtime/*', requireScope('observability:read'));
+cliProjects.get('/:id/runtime/logs', records(false));
+cliProjects.get('/:id/runtime/traces', records(true));
+cliProjects.get('/:id/runtime/metrics', metrics);
+cliProjects.get('/:id/runtime/cdn', cdnMetrics);
+cliProjects.get('/:id/runtime/events', runtimeEvents);
+cliProjects.get('/:id/runtime/:request', runtimeDetails);
 
 cliProjects.get('/:id/domains', requireScope('domains:read'), projectDomains);
 cliProjects.post('/:id/domains', requireScope('domains:read'), requireScope('domains:write'), changeDomain);

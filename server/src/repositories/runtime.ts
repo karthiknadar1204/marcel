@@ -1,7 +1,7 @@
 import { and, desc, eq, getTableColumns, gte, isNotNull, lt, sql } from 'drizzle-orm';
 import { db } from '../config/db';
 import { deployments as d, productionRoutes, projects, requests as r } from '../models';
-import type { RuntimeQuery } from '../validators/runtime';
+import type { MetricsQuery, RecordsQuery, RuntimeQuery } from '../validators/runtime';
 import { cutoff } from './runtime-ingest';
 
 const duration = r.duration;
@@ -10,16 +10,18 @@ const owned = (userId: string, id: string) => and(eq(r.projectId, id), eq(projec
 const release = { environment: d.environment, commit: d.commitSha, branch: d.branch };
 const source = and(eq(d.id, r.deploymentId), eq(d.projectId, r.projectId));
 
-function filters(query: RuntimeQuery) {
-  const { q, status, level, environment, deployment, method, path, minimum, traced } = query;
+function filters(query: RuntimeQuery | RecordsQuery | MetricsQuery) {
+  const { q, status, level, environment, deployment, method, path, minimum } = query;
   const statusFilter = status === 'failed' ? failed : status === 'timeout' ? eq(r.failure, 'timeout')
+    : status && !status.endsWith('xx') ? eq(r.status, Number(status))
     : status ? sql`${r.status} / 100 = ${Number(status[0])}` : undefined;
   return and(
     environment && eq(d.environment, environment),
     deployment ? eq(r.deploymentId, deployment) : undefined,
     method ? eq(r.method, method) : undefined,
     path ? eq(r.path, path) : undefined,
-    traced && isNotNull(r.traceId),
+    'traced' in query && query.traced ? isNotNull(r.traceId) : undefined,
+    'trace' in query && query.trace ? eq(r.traceId, query.trace) : undefined,
     minimum ? gte(duration, minimum) : undefined,
     statusFilter,
     level && sql`${r.logs} @> ${JSON.stringify([{ level }])}::jsonb`,
@@ -49,13 +51,21 @@ export async function requestDetails(user: string, id: string, request: string) 
   return { ...selected, linked };
 }
 
-export async function runtimePage(user: string, id: string, query: RuntimeQuery) {
-  const end = Date.now();
+function runtimeWindow(user: string, id: string, query: RuntimeQuery | RecordsQuery | MetricsQuery, end: number) {
   const interval = Number(query.range) * 60000;
   const start = end - interval;
   const where = and(owned(user, id), gte(r.startedAt, new Date(start)), lt(r.startedAt, new Date(end)), filters(query));
-  const cursor = query.cursor?.split(':');
-  const before = cursor ? sql`(${r.startedAt}, ${r.requestId}) < (${new Date(Number(cursor[0])).toISOString()}::timestamptz, ${cursor[1]}::uuid)` : undefined;
+  return { where, start, interval };
+}
+
+function beforeCursor(value: string | undefined) {
+  const cursor = value?.split(':');
+  return cursor ? sql`(${r.startedAt}, ${r.requestId}) < (${new Date(Number(cursor[0])).toISOString()}::timestamptz, ${cursor[1]}::uuid)` : undefined;
+}
+
+export async function runtimePage(user: string, id: string, query: RuntimeQuery) {
+  const { where, start, interval } = runtimeWindow(user, id, query, Date.now());
+  const before = beforeCursor(query.cursor);
   const rows = await db.select({
     ...release, requestId: r.requestId, deploymentId: r.deploymentId, startedAt: r.startedAt, method: r.method,
     path: r.path, host: r.host, status: r.status, duration, traceId: r.traceId, failure: r.failure, root: r.root,
@@ -68,25 +78,59 @@ export async function runtimePage(user: string, id: string, query: RuntimeQuery)
   const page = rows.slice(0, 50);
   const last = page.at(-1);
   const next = last && rows.length > 50 ? last.startedAt.getTime() + ':' + last.requestId : null;
-  const stats = cursor ? null : await requestMetrics(where, start, interval);
+  const stats = query.cursor ? null : await requestMetrics(where, start, interval);
   return { rows: page, next, stats };
 }
 
 async function requestMetrics(where: ReturnType<typeof and>, start: number, interval: number) {
   const bucket = sql<number>`floor((extract(epoch from ${r.startedAt}) * 1000 - ${start}) / ${interval / 60})::int`;
-  const result = await db.select({
-    bucket, total: sql<number>`count(*)::int`,
-    failed: sql<number>`count(*) filter (where ${failed})::int`,
-    timeout: sql<number>`count(*) filter (where ${r.failure} = 'timeout')::int`,
-    clientErrors: sql<number>`count(*) filter (where ${r.status} between 400 and 499)::int`,
-    invocations: sql<number>`count(${r.invocation})::int`,
-    timed: sql<number>`count(${duration})::int`,
-    p50: sql<number | null>`percentile_cont(0.5) within group (order by ${duration})`,
-    p95: sql<number | null>`percentile_cont(0.95) within group (order by ${duration})`,
-    memory: sql<number | null>`max(${r.memory})`, capacity: sql<number | null>`max(${r.capacity})`,
-    cold: sql<number>`count(${r.init})::int`,
-    compute: sql<number>`coalesce(sum(${r.invocation}), 0)`,
-  }).from(r).innerJoin(d, source).innerJoin(projects, eq(projects.id, r.projectId))
+  const result = await db.select({ bucket, ...measurements }).from(r)
+    .innerJoin(d, source).innerJoin(projects, eq(projects.id, r.projectId))
     .where(where).groupBy(sql`grouping sets ((1), ())`);
   return { start, interval, totals: result.find(row => row.bucket == null), series: result.filter(row => row.bucket != null) };
+}
+
+const measurements = {
+  total: sql<number>`count(*)::int`,
+  failed: sql<number>`count(*) filter (where ${failed})::int`,
+  timeout: sql<number>`count(*) filter (where ${r.failure} = 'timeout')::int`,
+  clientErrors: sql<number>`count(*) filter (where ${r.status} between 400 and 499)::int`,
+  invocations: sql<number>`count(${r.invocation})::int`,
+  timed: sql<number>`count(${duration})::int`,
+  p50: sql<number | null>`percentile_cont(0.5) within group (order by ${duration})`,
+  p95: sql<number | null>`percentile_cont(0.95) within group (order by ${duration})`,
+  memory: sql<number | null>`max(${r.memory})`, capacity: sql<number | null>`max(${r.capacity})`,
+  cold: sql<number>`count(${r.init})::int`,
+  compute: sql<number>`coalesce(sum(${r.invocation}), 0)`,
+};
+
+export async function runtimeRecords(user: string, id: string, query: RecordsQuery, traces: boolean) {
+  const { where } = runtimeWindow(user, id, query, Date.now());
+  const rows = await db.select({
+    ...release, requestId: r.requestId, deploymentId: r.deploymentId, startedAt: r.startedAt,
+    method: r.method, path: r.path, host: r.host, status: r.status, duration, failure: r.failure,
+    traceId: r.traceId, root: r.root, truncated: r.truncated,
+    spanCount: sql<number>`jsonb_array_length(${r.spans})`,
+    logs: traces ? sql<never[]>`'[]'::jsonb` : r.logs,
+  }).from(r).innerJoin(d, source).innerJoin(projects, eq(projects.id, r.projectId))
+    .where(and(where, beforeCursor(query.cursor), traces ? isNotNull(r.traceId) : undefined))
+    .orderBy(desc(r.startedAt), desc(r.requestId)).limit(query.limit + 1);
+  const page = rows.slice(0, query.limit);
+  const last = page.at(-1);
+  const next = last && rows.length > query.limit ? last.startedAt.getTime() + ':' + last.requestId : null;
+  if (query.level) {
+    for (const row of page) row.logs = row.logs.filter(entry => entry.level === query.level);
+  }
+  return { rows: page, next };
+}
+
+export async function runtimeMetrics(user: string, id: string, query: MetricsQuery, end: number) {
+  const { where, start, interval } = runtimeWindow(user, id, query, end);
+  const [stats, routes] = await Promise.all([
+    requestMetrics(where, start, interval),
+    query.routes ? db.select({ method: r.method, path: r.path, ...measurements }).from(r)
+      .innerJoin(d, source).innerJoin(projects, eq(projects.id, r.projectId))
+      .where(where).groupBy(r.method, r.path).orderBy(desc(measurements.total), r.method, r.path).limit(20) : undefined,
+  ]);
+  return { ...stats, routes };
 }

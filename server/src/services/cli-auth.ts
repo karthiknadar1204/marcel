@@ -6,7 +6,7 @@ import { cliDevices, cliTokens, user } from '../models';
 import { ServiceError } from '../errors/service-error';
 import { findProjectName } from '../repositories/project';
 
-const basicScopes = ['projects:read', 'deployments:read', 'deployments:preview', 'environment:read', 'environment:write', 'domains:read'] as const;
+const basicScopes = ['projects:read', 'deployments:read', 'deployments:preview', 'environment:read', 'environment:write', 'domains:read', 'observability:read'] as const;
 export const agentScopes = [...basicScopes, 'deployments:production', 'domains:write'] as const;
 export type CliScope = typeof agentScopes[number] | 'projects:create' | 'tokens:manage';
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

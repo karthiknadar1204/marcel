@@ -44,7 +44,7 @@ export function DeviceApproval({ workspace, project }: { workspace: string; proj
       <h1>Connect the CLI</h1>
       <p className="login-intro">{project
         ? <>Allow the CLI to deploy previews and manage preview variables for <strong>{workspace}/{project.name}</strong> for one hour.</>
-        : <>Allow the CLI to link projects, manage tokens, deploy previews and edit preview variables in <strong>{workspace}</strong> for 30 days.</>} The CLI can read domain settings and variable names.</p>
+        : <>Allow the CLI to link projects, manage tokens, deploy previews and edit preview variables in <strong>{workspace}</strong> for 30 days.</>} The CLI can read domain settings, variable names, runtime logs, traces and metrics.</p>
       <form className="provider-list" onSubmit={event => { event.preventDefault(); void decide("approve"); }}>
         <label htmlFor="device-code">Enter the code from your terminal</label>
         <Input id="device-code" className="h-12 text-center font-mono tracking-widest md:text-lg"
