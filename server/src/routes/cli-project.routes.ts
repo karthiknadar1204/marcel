@@ -1,3 +1,5 @@
+import { cancel, inspect, list, rebuild, submit } from '../controllers/cli-deployment.controller';
+import { deploymentStream } from '../controllers/deployment-stream.controller';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -25,3 +27,15 @@ cliProjects.post('/', requireScope('projects:create'), async c => {
   const result = await linkProject(c.get('userId'), await body(c, linkRequest));
   return c.json(result, result.created ? 201 : 200);
 });
+
+cliProjects.use('/:id/deployments/*', requireScope('deployments:read'));
+cliProjects.use('/:id/deployments/:deploymentId/*', async (c, next) => {
+  if (!z.uuid().safeParse(c.req.param('deploymentId')).success) return c.json({ error: 'Invalid deployment ID.' }, 400);
+  await next();
+});
+cliProjects.get('/:id/deployments', list);
+cliProjects.post('/:id/deployments', submit);
+cliProjects.get('/:id/deployments/:deploymentId', inspect);
+cliProjects.get('/:id/deployments/:deploymentId/events', deploymentStream);
+cliProjects.post('/:id/deployments/:deploymentId/redeploy', rebuild);
+cliProjects.post('/:id/deployments/:deploymentId/cancel', cancel);
