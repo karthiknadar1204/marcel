@@ -210,3 +210,30 @@ test('live requests arrive once and open the same trace by ID', { skip: !cwd || 
     child.kill();
   }
 });
+
+const analyticsToken = process.env.MARCEL_TEST_ANALYTICS_TOKEN;
+
+test('linked analytics setup is idempotent and all reports use the verified site', {skip: !cwd || !analyticsToken}, () => {
+  const read = (...args) => run(['analytics', ...args], analyticsToken, 0);
+  const plan = read('setup', '--dry-run');
+  assert.equal(plan.create, false);
+  assert.deepEqual(plan.changes, []);
+  const state = read('verify');
+  assert.ok(state.verified && state.lastPageview && state.site.installedAt);
+  assert.equal(state.site.domain, plan.domain);
+  const overview = read('overview', '--period', 'all', '--compare', 'previous');
+  assert.ok(overview.current.pageviews >= 1);
+  assert.equal(overview.previousRange.to, overview.range.from);
+  assert.equal(overview.range.to - overview.range.from, overview.previousRange.to - overview.previousRange.from);
+  for (const report of ['pages','countries','sources','devices','goals','funnels','bots','revenue','realtime']) {
+    const data = read(report, ...(['realtime','revenue'].includes(report) ? [] : ['--limit','1','--compare','previous']));
+    assert.equal(data.report, report);
+    assert.equal(data.domain, state.site.domain);
+    if (Array.isArray(data.current)) assert.ok(data.current.length <= 1 && data.previous.length <= 1);
+    assert.doesNotMatch(JSON.stringify(data), /"(?:webhook_secret|api_key|key_hash|visitor_id|email|share_token)":/);
+  }
+  const funnel = read('funnels', '--step', 'page:/', '--step', 'page:/*', '--period', 'all').current[0];
+  assert.ok(funnel.steps[1].visitors <= funnel.steps[0].visitors);
+  assert.equal(read('overview','--filter','page=/'+crypto.randomUUID()).current.visitors, 0);
+  assert.equal(run(['analytics','overview','--project',crypto.randomUUID()], analyticsToken, 1).error.code, 'HTTP_403');
+});
