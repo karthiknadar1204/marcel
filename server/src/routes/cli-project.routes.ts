@@ -1,4 +1,9 @@
 import { cancel, inspect, list, rebuild, submit } from '../controllers/cli-deployment.controller';
+import { updateProduction } from '../controllers/deployment.controller';
+import { rollbackTarget } from '../repositories/production';
+import { getHistory } from '../services/project';
+import { planRelease } from '../services/release';
+import { releaseRequest } from '../validators/deployment';
 import { deploymentStream } from '../controllers/deployment-stream.controller';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -27,6 +32,20 @@ cliProjects.post('/', requireScope('projects:create'), async c => {
   const result = await linkProject(c.get('userId'), await body(c, linkRequest));
   return c.json(result, result.created ? 201 : 200);
 });
+
+cliProjects.use('/:id/production/*', requireScope('deployments:read'));
+cliProjects.get('/:id/production', async c => {
+  const page = z.coerce.number().int().min(1).max(100000).safeParse(c.req.query('page') ?? '1');
+  if (!page.success) return c.json({ error: 'Invalid page.' }, 400);
+  const id = c.req.param('id');
+  const { project, production, items, hasMore } = await getHistory(c.get('userId'), id, { view: 'releases', page: page.data });
+  const rollback = production.current ? await rollbackTarget(id, production.current.id) : null;
+  return c.json({ project, production, rollback, releases: items, hasMore });
+});
+cliProjects.post('/:id/production/plan', requireScope('deployments:production'), async c => {
+  return c.json(await planRelease(c.get('userId'), c.req.param('id'), await body(c, releaseRequest)));
+});
+cliProjects.post('/:id/production', requireScope('deployments:production'), updateProduction);
 
 cliProjects.use('/:id/deployments/*', requireScope('deployments:read'));
 cliProjects.use('/:id/deployments/:deploymentId/*', async (c, next) => {

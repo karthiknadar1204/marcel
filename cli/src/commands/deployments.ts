@@ -12,13 +12,16 @@ type Options = InspectOptions & {
   project?: string; prod?: boolean; yes?: boolean; dryRun?: boolean; requestId?: string; repo?: string; cache: boolean;
 };
 
-function waitOptions(command: Command) {
-  return command.option('--project <uuid>', 'Override the linked project')
-    .option('--timeout <seconds>', 'Maximum wait in seconds', value => {
+export function timeoutOption(command: Command) {
+  return command.option('--timeout <seconds>', 'Maximum wait in seconds', value => {
       const n = Number(value);
       if (!Number.isSafeInteger(n) || n < 1 || n > 7200) throw new CliError('INVALID_TIMEOUT', 'Choose 1 to 7200 seconds.');
       return n;
     }, 1800);
+}
+
+function waitOptions(command: Command) {
+  return timeoutOption(command).option('--project <uuid>', 'Override the linked project');
 }
 
 function deployOptions(command: Command) {
@@ -56,7 +59,7 @@ async function submit(opts: Options, previous?: string) {
     ? await api(deploymentPath(id, previous) + '/redeploy', z.object({ id: z.uuid() }), { body: { ...params, restoreCache: opts.cache } })
     : await api(path, z.object({ id: z.uuid(), created: z.boolean() }), { body: { ...params, ...source, root: target.root, dryRun: false } });
   if ('created' in result && !result.created) progress('Using an existing deployment for this revision.');
-  return inspect(id, result.id, opts);
+  await inspect(id, result.id, opts);
 }
 
 export function deploymentCommands(program: Command) {
@@ -68,7 +71,7 @@ export function deploymentCommands(program: Command) {
     .option('--no-cache', 'Skip restoring the build cache').action(async (id, options) => submit(options, id));
   waitOptions(program.command('inspect <id>').description('Read deployment status and URLs'))
     .option('--wait', 'Follow events until the build finishes').option('--logs', 'Include recorded build logs')
-    .action(async (id, options) => inspect(projectId(options.project), id, options));
+    .action(async (id, options) => { await inspect(projectId(options.project), id, options); });
   program.command('deployments').description('List deployments for the project').option('--project <uuid>')
     .option('--page <number>', 'Page number', '1').option('--status <status>').option('--env <environment>')
     .action(async options => {

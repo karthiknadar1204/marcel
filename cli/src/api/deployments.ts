@@ -83,4 +83,5 @@ export async function inspect(project: string, id: string, options: InspectOptio
   ];
   output(jsonl ? { type: 'deployment', ...item } : item, lines.filter(Boolean).join('\n'));
   if (options.wait && item.status !== 'ready') process.exitCode = 1;
+  return item;
 }

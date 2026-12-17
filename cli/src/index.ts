@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command, CommanderError } from 'commander';
 import { readFileSync } from 'node:fs';
+import { releaseCommands } from './commands/releases.js';
 import { deploymentCommands } from './commands/deployments.js';
 import { projectCommands } from './commands/projects.js';
 import { authCommands } from './commands/auth.js';
@@ -17,6 +18,7 @@ program.configureOutput({ writeErr: () => {} });
 authCommands(program);
 projectCommands(program);
 deploymentCommands(program);
+releaseCommands(program);
 
 try {
   if (json && jsonl) throw new CliError('USAGE', 'Choose either --json or --jsonl.');
