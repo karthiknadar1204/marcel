@@ -76,15 +76,15 @@ export function scoreboards() {
       const indices: number[] = []
       for (const { slot } of entries) {
         const { dir, x, z } = lots[slot]
-        const edge = z + 4.39 * dir
-        const left = x - 2.27 * dir
-        const right = x + 2.27 * dir
+        const edge = z + 4.45 * dir
+        const left = x + 1.75 * dir
+        const right = x + 4.9 * dir
         const u = slot % columns * width
         const v = Math.floor(slot / columns) * height
         const a = (u + 2) / canvas.width, b = (u + width - 2) / canvas.width
         const top = 1 - (v + 2) / canvas.height, bottom = 1 - (v + height - 2) / canvas.height
         const i = coordinates.length / 3
-        coordinates.push(left, 2.94, edge, right, 2.94, edge, right, 3.51, edge, left, 3.51, edge)
+        coordinates.push(left, 0.74, edge, right, 0.74, edge, right, 1.2, edge, left, 1.2, edge)
         uvs.push(a, bottom, b, bottom, b, top, a, top)
         indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
       }

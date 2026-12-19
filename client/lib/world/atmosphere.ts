@@ -17,7 +17,7 @@ export function atmosphere(scene: T.Scene) {
   const sun = new T.DirectionalLight();
   sun.position.set(-27, 60, 27);
   const fill = new T.HemisphereLight();
-  const haze = new T.Fog(0xe6f0ed, 32, 146);
+  const haze = new T.Fog(0xe6f0ed, 72, 158);
   scene.fog = haze;
   scene.add(sun, fill, dome);
 
@@ -73,8 +73,8 @@ export function atmosphere(scene: T.Scene) {
     setNight,
     update(position: T.Vector3, time: number) {
       const aerial = T.MathUtils.smoothstep(position.y, 26, 66);
-      haze.near = 32 + aerial * 65;
-      haze.far = 146 + aerial * 129;
+      haze.near = 72 + aerial * 35;
+      haze.far = 158 + aerial * 117;
       dome.position.copy(position);
       clouds.rotation.y = time * 0.002;
     },

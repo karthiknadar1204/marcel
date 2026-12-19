@@ -1,3 +1,4 @@
+import { exhibits } from "./city/exhibits";
 import { domain, freeSlot } from "./weekly";
 import { studioSchema, worldSchema, type Studio, type World } from "./types";
 
@@ -17,6 +18,7 @@ export const showcase: Studio[] = picks.map(([slot, name, url, description, colo
   description,
   color,
   category: "City pick",
+  furniture: exhibits[name],
   slug: "pick-" + new URL(url).hostname.split(".")[0],
   mine: false,
   hosted: false,

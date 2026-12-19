@@ -30,7 +30,7 @@ export function cladding(slot: number, plaster: string) {
 }
 
 function glassHouse(b: Batch, slot: number) {
-  const stories = 2 + ((slot * 3) % 5)
+  const stories = 1 + slot % 4
   const height = stories * 2.52
   const tone = accent(slot)
   const mid = 4.7 + height / 2
@@ -55,6 +55,7 @@ function glassHouse(b: Batch, slot: number) {
     b.column(2.46, top + 2.54, -0.5, 0.13, 2.76, ink)
     b.shape("glow", 2.46, top + 4, -0.5, 0.27, 0.27, 0.27, "#ff6d6f")
   }
+  return top + (slot % 3 === 0 ? 4.2 : 1.6)
 }
 
 function neonLoft(b: Batch, slot: number) {
@@ -83,6 +84,7 @@ function neonLoft(b: Batch, slot: number) {
   b.shape("glow", 0, top + 0.15, 0, 9.68, 0.12, 9.73, color)
   for (let i = 0; i < 3; i++) b.box(0, top + 0.29 + i * 0.54, 0, 8 - i * 1.73, 0.56, 8 - i * 1.74, dark)
   b.shape("glow", 0, top + 1.79, 0, 3.35, 0.14, 3.35, light)
+  return top + 1.9
 }
 
 const pixelArt = [
@@ -115,6 +117,7 @@ function gameHouse(b: Batch, slot: number) {
     }
   }
   for (let i = 0; i < 3; i++) b.box(0, 8.25 + i * 0.52, 0, 9 - i * 1.04, 0.52, 9.89 - i, i === 1 ? shade : color)
+  return 9.6
 }
 
 function boathouse(b: Batch, slot: number) {
@@ -136,6 +139,7 @@ function boathouse(b: Batch, slot: number) {
   b.shape("post", 0, 7.55, 0, 1.04, 9.93, 1.04, dark, 0, 0, Math.PI / 2)
   b.box(0, 7.55, 0, 0.11, 1.05, 9.97, cream)
   b.box(0, 7.55, 0, 1.05, 0.11, 9.97, cream)
+  return 9.1
 }
 
 export function facade(b: Batch, slot: number) {
@@ -144,5 +148,6 @@ export function facade(b: Batch, slot: number) {
     case "ai": return neonLoft(b, slot)
     case "games": return gameHouse(b, slot)
     case "opensource": return boathouse(b, slot)
+    case "creative": return 4.7
   }
 }

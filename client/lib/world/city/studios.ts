@@ -1,8 +1,7 @@
 import { Group, type Vector3 } from "three"
-import { defaultFurniture } from "../interior/furniture"
-import { objects } from "../interior/objects"
+import { openPlot, pavilion } from "./pavilion"
 import type { Studio } from "../types"
-import { lots, landmarks, neighbourhoods, plotsPerNeighbourhood, type Lot } from "../layout"
+import { buildings, lots, landmarks, neighbourhoods, plotsPerNeighbourhood, type Lot } from "../layout"
 import { Ground } from "./ground"
 import { Batch, Shapes } from "./shapes"
 import { accent, cladding, facade } from "./facades"
@@ -12,7 +11,7 @@ const ink = "#1d3c48"
 const copper = "#c87f4a"
 const leaves = "#54936a"
 const windows = ["#44829a", "#5c95a8", "#355365", "#3e687b"]
-const plaster = ["#efcb95", "#ec9f85", "#b5d9ce", "#e5d4bc", "#95c4cb", "#edb192", "#c4afd4", "#f6d57e"]
+const plaster = ["#e9d5b4", "#e7c2b3", "#bfddd1", "#e8dbcc", "#aacbd0", "#e9bfa8", "#cdc2d8", "#edd59c"]
 const rooftops = ["#446174", "#bc5e42", "#386e72", "#837379"]
 
 function interior(b: Batch, color: string) {
@@ -183,45 +182,13 @@ function studio(b: Batch, lot: Lot) {
   store(b, slot)
   if (slot >= lots.length) {
     landmark(b, slot, 4.7)
-    return
+    return 9.5
   }
-  if (neighbourhoods[Math.floor(slot / plotsPerNeighbourhood)].id !== "creative") return
-  const count = [1, 1, 2, 0, 1, 2, 0, 1, 1, 2, 1, 0, 2, 1, 1, 2][slot % 16]
+  if (neighbourhoods[Math.floor(slot / plotsPerNeighbourhood)].id !== "creative") return facade(b, slot)
+  const count = slot % 2
   for (let i = 0; i < count; i++) windowsAt(b, slot, 6.14 + 2.95 * i, i)
   roof(b, slot, count * 2.95 + 4.7)
-}
-
-function openStudio(street: Batch, lot: Lot, project: Studio) {
-  street.place(lot.x, 0.09, lot.z, lot.dir === 1 ? 0 : Math.PI)
-  const b = new Batch()
-  const tint = project.color
-  b.box(0, -0.1, 0, 12.5, 0.2, 10.62, copper)
-  for (let i = 0; i < 24; i++) b.box(i * 0.5 - 5.75, 0, 0, 0.496, 0.025, 10.4, i % 2 ? "#e4b782" : "#ecc18e")
-  b.box(0, 2.75, -5.06, 12.5, 5.55, 0.24, pearl)
-  b.box(0, 2.75, -4.86, 6.77, 4.1, 0.18, ink)
-  b.box(0, 5.5, -5.06, 12.5, 0.22, 0.38, tint)
-  for (const s of [-1, 1]) {
-    b.box(s * 6.07, 1.65, 0, 0.26, 3.34, 10.4, pearl)
-    b.box(s * 6.07, 3.4, 0, 0.32, 0.16, 10.52, tint)
-    b.box(s * 6.06, 2.4, 5.1, 0.27, 4.8, 0.27, copper)
-    b.box(s * 5.25, 0.23, 5.1, 1.68, 0.44, 0.33, tint)
-    for (let j = 0; j < 8; j++)
-      b.box(s * (3.56 + 0.29 * j), 2.7, -4.86, 0.17, 5.28, 0.17, j % 2 ? copper : "#dda46d")
-    b.column(s * 4.22, 4.25, 4.16, 0.05, 1.16, ink)
-    b.shape("taper", s * 4.22, 3.73, 4.16, 0.77, 0.42, 0.77, tint)
-    b.shape("glow", s * 4.22, 3.51, 4.16, 0.43, 0.14, 0.43, "#fff4c8")
-  }
-  b.box(0, 4.97, 5.07, 12.45, 0.21, 0.34, tint)
-  b.box(0, 4.83, 5.24, 10.5, 1.43, 0.21, pearl)
-  for (let i = 0; i < 19; i++) b.box((i - 9) * 0.65, 5.15, 4.35, 0.58, 0.09, 1.75, i % 2 ? pearl : tint)
-  b.box(0, 0.023, 4.6, 2.66, 0.03, 1.1, tint)
-  for (const s of [-1, 1]) b.box(0.24 * s, 0.048, 4.6, 0.58, 0.025, 0.105, pearl, -0.51 * s)
-  for (const item of project.furniture ?? defaultFurniture) {
-    b.place(item.x, 0.02, item.z, (-item.turn * Math.PI) / 2)
-    if (item.kind === "rug") b.box(0, 0.018, 0, 4.5, 0.015, 3.7, tint)
-    else objects[item.kind](b, tint)
-  }
-  street.append(b, 0.818)
+  return count * 2.95 + 7.8
 }
 
 function shopfronts(parent: Group, row: Lot[]) {
@@ -240,7 +207,7 @@ function shopfronts(parent: Group, row: Lot[]) {
       const key = JSON.stringify(row.map(({slot}) => {
         if (slot === visiting) return false
         const s = occupied.get(slot)
-        return s ? [s.color, s.furniture] : null
+        return s ? [s.color, s.status, s.furniture] : null
       }))
       if (key === previous) return
       previous = key
@@ -251,10 +218,12 @@ function shopfronts(parent: Group, row: Lot[]) {
       for (const lot of row) {
         if (lot.slot === visiting) continue
         const project = occupied.get(lot.slot)
-        if (project) openStudio(batch, lot, project)
-        else studio(batch, lot)
-        batch.place(lot.x, 0, lot.z, lot.dir === 1 ? 0 : Math.PI)
-        facade(batch, lot.slot)
+        if (project || openPlot(lot.slot)) {
+          pavilion(batch, lot, project)
+          buildings[lot.slot].height = 4.12
+        } else {
+          buildings[lot.slot].height = studio(batch, lot)
+        }
       }
       batch.finish(shapes, root)
     },
@@ -276,7 +245,7 @@ export function buildStreets(parent: Group, shapes: Shapes, ground: Ground) {
   })
   for (const lot of landmarks) {
     ground.cast(lot.x, lot.z, 9.9, 10, 4.8)
-    studio(permanent, lot)
+    buildings[lot.slot].height = studio(permanent, lot)
   }
   permanent.finish(shapes, parent)
   return {

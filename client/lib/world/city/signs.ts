@@ -6,10 +6,14 @@ import {
   MeshBasicMaterial,
   SRGBColorSpace,
 } from "three"
+import { studioLogo } from "../identity"
+import { frameFor } from "../interior/artwork"
+import { blend } from "../interior/materials"
 import { landmarks, lots } from "../layout"
+import { deckHeight, openPlot, studioScale } from "./pavilion"
 import { scoreboards } from "./scoreboards"
 import { accent } from "./facades"
-import type { Studio } from "../types"
+import type { Furniture, Studio } from "../types"
 
 const facades = [...lots, ...landmarks]
 const tileSize = 512
@@ -18,12 +22,20 @@ const columns = 8
 const atlasWidth = tileSize * columns
 const atlasHeight = tileHeight * Math.ceil(facades.length / columns)
 const scale = 0.625
+const artTiles = [[270, 76], [346, 76], [270, 150]] as const
 const signs = [
   ...lots.map((l) => "Open plot · " + String(l.slot + 1).padStart(2, "0")),
   ...landmarks.map((l) => l.name),
 ]
-const night = "#132b3d"
-const paper = "#fff9e8"
+const night = "#243f45"
+const paper = "#fffcf5"
+
+function artwork(studio: Studio | undefined) {
+  return studio?.furniture?.filter((item): item is Furniture & { image: string } =>
+    !!item.image && !!frameFor(item.kind) && /^data:image\/(jpeg|png);base64,/.test(item.image),
+  ).slice(0, artTiles.length) ?? []
+}
+
 
 function contrast(color: string) {
   const channel = (i: number) => Math.pow(parseInt(color.slice(i, i + 2), 16) / 255, 2.2)
@@ -40,7 +52,8 @@ function shortText(value: string, limit: number) {
 
 function paintTile(ctx: CanvasRenderingContext2D, slot: number, studio: Studio | undefined) {
   const name = studio?.name ?? signs[slot]
-  const color = studio?.color ?? accent(slot)
+  const vacant = !studio && slot < lots.length
+  const color = studio?.color ?? (vacant ? blend(accent(slot), paper, 0.75) : accent(slot))
   const highlight = contrast(color)
   const initial = !studio && slot < lots.length ? "+" : Array.from(name)[0]?.toUpperCase() || "+"
   const domain = studio
@@ -53,13 +66,14 @@ function paintTile(ctx: CanvasRenderingContext2D, slot: number, studio: Studio |
 
   ctx.save()
   ctx.translate(x, y)
-  ctx.fillStyle = color
+  ctx.fillStyle = studio ? paper : color
   ctx.fillRect(0, 0, tileSize, tileHeight)
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
+  ctx.fillStyle = studio ? night : vacant ? "#4f6b6f" : highlight
+  ctx.font = studio ? "bold 51px Arial, sans-serif" : "600 39px Arial, sans-serif"
+  ctx.fillText(shortText(name, 27), 256, 36, 468)
   ctx.fillStyle = highlight
-  ctx.font = (slot % 4 === 1 && !studio ? "italic 700 46px Georgia" : "800 44px Arial") + ", sans-serif"
-  ctx.fillText(shortText(name, 27), 256, 35, 468)
   ctx.fillRect(292, 84, 116, 116)
   ctx.fillStyle = color
   ctx.font = "900 90px Arial, sans-serif"
@@ -67,7 +81,7 @@ function paintTile(ctx: CanvasRenderingContext2D, slot: number, studio: Studio |
 
   ctx.fillStyle = night
   ctx.fillRect(0, 74, 264, 150)
-  ctx.fillStyle = color
+  ctx.fillStyle = studio ? blend(color, paper, 0.1) : color
   ctx.fillRect(4, 79, 256, 139)
   ctx.fillStyle = highlight
   ctx.font = "900 76px Arial, sans-serif"
@@ -88,7 +102,7 @@ function paintTile(ctx: CanvasRenderingContext2D, slot: number, studio: Studio |
   ctx.restore()
 }
 
-function atlasGeometry(occupied: Set<number>, visiting: number | undefined) {
+export function atlasGeometry(occupied: Map<number, Studio>, visiting: number | undefined) {
   const geometry = new BufferGeometry()
   const positions: number[] = []
   const uvs: number[] = []
@@ -105,15 +119,22 @@ function atlasGeometry(occupied: Set<number>, visiting: number | undefined) {
       sw: number,
       sh: number,
       angle = 0,
+      floor = false,
     ) {
       const dx = (dir * width * Math.cos(angle)) / 2
       const dz = (-dir * width * Math.sin(angle)) / 2
       const mx = x + cx * dir
       const mz = z + cz * dir
-      const lo = cy - height / 2,
-        hi = cy + height / 2
+      const hx = floor ? dir * height * Math.sin(angle) / 2 : 0
+      const hz = floor ? dir * height * Math.cos(angle) / 2 : 0
+      const hy = floor ? 0 : height / 2
       const i = positions.length / 3
-      positions.push(mx - dx, lo, mz - dz, mx + dx, lo, mz + dz, mx + dx, hi, mz + dz, mx - dx, hi, mz - dz)
+      positions.push(
+        mx - dx + hx, cy - hy, mz - dz + hz,
+        mx + dx + hx, cy - hy, mz + dz + hz,
+        mx + dx - hx, cy + hy, mz + dz - hz,
+        mx - dx - hx, cy + hy, mz - dz - hz,
+      )
       const u = ((slot % columns) * tileSize + sx) / atlasWidth
       const v = 1 - (Math.floor(slot / columns) * tileHeight + sy) / atlasHeight
       const end = u + sw / atlasWidth,
@@ -122,10 +143,25 @@ function atlasGeometry(occupied: Set<number>, visiting: number | undefined) {
       indices.push(i, i + 1, i + 2, i + 2, i + 3, i)
     }
     if (slot === visiting) continue
-    if (occupied.has(slot)) {
-      label(0, 4.04, 4.39, 8.39, 0.97, 3, 3, 506, 62)
-      label(0, 2.34, -3.87, 5.28, 3.02, 2, 76, 260, 146)
-      label(4.26, 2.3, -3.83, 1.06, 1.91, 429, 80, 78, 138)
+    const studio = occupied.get(slot)
+    if (studio || openPlot(slot)) {
+      label(0, 3.46, -3.88, 7.8, 1.07, 3, 3, 506, 62)
+      label(0, 1.63, -3.88, 4.58, 2.39, 2, 76, 260, 146)
+      label(3.74, 1.6, -3.88, 1.02, 1.82, 429, 80, 78, 138)
+      for (const [i, item] of artwork(studio).entries()) {
+        const frame = frameFor(item.kind)!
+        const size = studioScale * (item.scale ?? 1)
+        const angle = -item.turn * Math.PI / 2
+        const [u, v] = artTiles[i]
+        const floor = item.kind === "rug"
+        label(
+          item.x * studioScale + Math.sin(angle) * frame.z * size,
+          deckHeight + (floor ? 0.045 : 0.02 * studioScale + frame.y * size),
+          item.z * studioScale + Math.cos(angle) * frame.z * size,
+          frame.w * size, frame.h * size,
+          u + 2, v + 2, 66, 66, angle, floor,
+        )
+      }
       continue
     }
     label(0, 3.88, 4.974, 8.45, 1.07, 3, 3, 506, 62)
@@ -146,7 +182,7 @@ export class Signs {
   private readonly ctx: CanvasRenderingContext2D
   private readonly texture: CanvasTexture
   private readonly scores = scoreboards()
-  private readonly marks = new Map<number, string>()
+  private readonly marks = new Map<number, (string | undefined)[]>()
   readonly mesh: Mesh<BufferGeometry, MeshBasicMaterial>
 
   constructor() {
@@ -160,7 +196,7 @@ export class Signs {
     this.texture = new CanvasTexture(canvas)
     this.texture.colorSpace = SRGBColorSpace
     this.texture.anisotropy = 4
-    this.mesh = new Mesh(atlasGeometry(new Set(), undefined), new MeshBasicMaterial({ map: this.texture }))
+    this.mesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ map: this.texture }))
     this.mesh.add(this.scores.mesh)
     this.mesh.name = "Studio signs"
   }
@@ -168,38 +204,56 @@ export class Signs {
   private arrangement = ""
   refresh(studios: Studio[], visiting: number | undefined) {
     this.scores.refresh(studios, visiting)
-    const key = JSON.stringify([visiting, studios.map((s) => s.slot)])
+    const byLot = new Map(studios.map((studio) => [studio.slot, studio]))
+    const key = JSON.stringify([visiting, studios.map(s => [
+      s.slot, artwork(s).map(a => [a.kind, a.x, a.z, a.turn, a.scale]),
+    ])])
     if (key !== this.arrangement) {
       this.mesh.geometry.dispose()
-      this.mesh.geometry = atlasGeometry(new Set(studios.map((s) => s.slot)), visiting)
+      this.mesh.geometry = atlasGeometry(byLot, visiting)
       this.arrangement = key
     }
-    const byLot = new Map(studios.map((studio) => [studio.slot, studio]))
     for (const { slot } of facades) {
       const studio = byLot.get(slot)
-      const key = JSON.stringify([studio?.name, studio?.color, studio?.url, studio?.banner])
-      if (key === this.marks.get(slot)) continue
-      this.marks.set(slot, key)
+      const pieces = artwork(studio)
+      const marks = [studio?.name, studio?.color, studio?.url, studio?.banner, ...pieces.map(a => a.image)]
+      const previous = this.marks.get(slot)
+      if (previous?.length === marks.length && marks.every((mark, i) => mark === previous[i])) continue
+      this.marks.set(slot, marks)
       paintTile(this.ctx, slot, studio)
       this.texture.needsUpdate = true
-      if (studio?.banner) this.banner(slot, key, studio.banner)
+      if (!studio) continue
+      const logo = studioLogo(studio)
+      if (logo) {
+        this.image(slot, marks, logo, image => {
+          if (image.width > image.height * 1.3) {
+            this.ctx.drawImage(image, 6, 80, 252, 137)
+          } else {
+            this.ctx.drawImage(image, 84, 85, 96, 96)
+          }
+        })
+      }
+      for (const [i, item] of pieces.entries()) {
+        this.image(slot, marks, item.image, image => {
+          const [x, y] = artTiles[i]
+          this.ctx.drawImage(image, x, y, 70, 70)
+        })
+      }
     }
   }
 
-  private banner(slot: number, key: string, url: string) {
-    if (!url.startsWith("data:image/jpeg;base64,") && !url.startsWith("/api/world/studios/")) return
+  private image(slot: number, marks: (string | undefined)[], source: string, draw: (image: HTMLImageElement) => void) {
     const image = new Image()
+    image.decoding = "async"
     image.onload = () => {
-      if (this.marks.get(slot) !== key) return
-      const scale = Math.max(252 / image.width, 137 / image.height)
-      const sx = (image.width - 252 / scale) / 2
-      const sy = (image.height - 137 / scale) / 2
-      const x = (slot % columns) * tileSize + 6
-      const y = Math.floor(slot / columns) * tileHeight + 80
-      this.ctx.drawImage(image, sx, sy, 252 / scale, 137 / scale, x, y, 252, 137)
+      if (this.marks.get(slot) !== marks) return
+      this.ctx.save()
+      this.ctx.translate((slot % columns) * tileSize, Math.floor(slot / columns) * tileHeight)
+      draw(image)
+      this.ctx.restore()
       this.texture.needsUpdate = true
     }
-    image.src = url
+    image.src = source
   }
 
   dispose() {
