@@ -68,3 +68,11 @@
   0% { transform: rotate(-5deg); }
   100% { transform: rotate(4deg); }
 }
+.mw-catches {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:6px;}
+.mw-catches span {display:flex;align-items:center;gap:6px;font-size:13px;text-transform:capitalize;padding:10px;border:1px solid #dce3e5;border-radius:12px;}
+.mw-catches b {margin-left:auto;font-variant-numeric:tabular-nums;}
+.mw-catches [data-caught=false] {color:#5d6c70;}
+.mw-catches [data-caught=false] svg {filter:grayscale(1);opacity:.62;}
+@media(max-width:410px) {
+  .mw-catches span {font-size:12px;padding:8px;gap:4px;}
+}

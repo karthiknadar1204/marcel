@@ -16,7 +16,8 @@ import { boardEntrance, hallEntrance } from "@/lib/world/awards";
 import { spawn } from "@/lib/world/layout";
 import type { Studio } from "@/lib/world/types";
 import { areaForSlot, categoryName, weekLabel, capacity } from "@/lib/world/weekly";
-import { StudioIcon } from "./map";
+import { StudioIcon } from "./studio-icon";
+import { ActivityRecords } from "./activity-records";
 import "@/styles/world-competition.css";
 
 type Props = { w: WorldState };
@@ -85,7 +86,11 @@ function ThisWeek({ w }: Props) {
             <IconPlaneTilt size={42} stroke={1.6} />
             <span>
               <b>
-                {!week ? "Standings unavailable" : rankings.length ? "Cast the first vote" : "The sky is open"}
+                {!week
+                  ? "Standings unavailable"
+                  : rankings.length
+                    ? "Cast the first vote"
+                    : "The sky is open"}
               </b>
               <small>
                 {!week ? "Reconnect to see this week’s projects." : "The leader flies above Fountain Square."}
@@ -142,8 +147,8 @@ function ThisWeek({ w }: Props) {
         </section>
       )}
       <p className="mw-week-info">
-        One upvote per project each week. Ties go to the project that reached the total first. The lineup resets
-        Monday at 00:00 UTC. Queued projects take open plots in order.
+        One upvote per project each week. Ties go to the project that reached the total first. The lineup
+        resets Monday at 00:00 UTC. Queued projects take open plots in order.
       </p>
     </>
   );
@@ -201,7 +206,13 @@ function Hall({ w }: Props) {
               <details>
                 <summary>Final standings · {standings.length}</summary>
                 {standings.map((row) => (
-                  <a key={row.slug} className="mw-row" href={row.url} target="_blank" rel="noopener noreferrer">
+                  <a
+                    key={row.slug}
+                    className="mw-row"
+                    href={row.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     <span className="mw-place-number">{row.rank}</span>
                     <span>{row.name}</span>
                     <b>{row.votes} ↑</b>
@@ -217,19 +228,36 @@ function Hall({ w }: Props) {
 }
 
 export function Competition({ w }: Props) {
+  const [records, setRecords] = useState(false);
   return (
     <div className="mw-competition">
       <div className="mw-tabs">
-        <button aria-pressed={w.panel === "leaderboard"} onClick={() => w.setPanel("leaderboard")}>
+        <button
+          aria-pressed={!records && w.panel === "leaderboard"}
+          onClick={() => {
+            setRecords(false);
+            w.setPanel("leaderboard");
+          }}
+        >
           <IconChartBar size={16} />
           Leaderboard
         </button>
-        <button aria-pressed={w.panel === "hall"} onClick={() => w.setPanel("hall")}>
+        <button
+          aria-pressed={!records && w.panel === "hall"}
+          onClick={() => {
+            setRecords(false);
+            w.setPanel("hall");
+          }}
+        >
           <IconBuildingBank size={16} />
           Hall of Fame
         </button>
+        <button aria-pressed={records} onClick={() => setRecords(true)}>
+          <IconTrophy size={16} />
+          Records
+        </button>
       </div>
-      {w.panel === "hall" ? <Hall w={w} /> : <ThisWeek w={w} />}
+      {records ? <ActivityRecords w={w} /> : w.panel === "hall" ? <Hall w={w} /> : <ThisWeek w={w} />}
     </div>
   );
 }

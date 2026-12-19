@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { boatCircuit, boatStartingLine, displayTime, TimeTrial } from "../lib/world/activities";
+import {
+  boatCircuit,
+  boatStartingLine,
+  displayTime,
+  TimeTrial,
+  souvenirs,
+  starStart,
+} from "../lib/world/activities";
+import { distance } from "../lib/world/layout";
 import { openWater } from "../lib/world/geography";
 import { idle, Motion, wrap } from "../lib/world/motion";
 
@@ -26,4 +34,15 @@ test("a boat can steer through all harbour gates in order without hitting land",
 test("circuit times roll over into whole minutes when rounded", () => {
   assert.equal(displayTime(59.996), "1:00.00");
   assert.equal(displayTime(119.99), "1:59.99");
+});
+
+test("star travel leaves enough distance for the player to approach every collectible", () => {
+  for (const target of souvenirs) {
+    const start = starStart(target, []);
+    const motion = new Motion(start, []);
+    assert.ok(distance(motion.pose, target) >= 3.8, target.name);
+    for (let tick = 0; tick < 500 && distance(motion.pose, target) > 1.7; tick++)
+      motion.step({ ...idle, forward: 1 }, 1 / 120, false, false);
+    assert.ok(distance(motion.pose, target) <= 1.7, target.name);
+  }
 });

@@ -92,3 +92,26 @@
 .mw .mw-entrant .mw-row>.mw-place-number,.mw .mw-week-archive .mw-row>.mw-place-number {flex:0 0 23px;}
 .mw-feedback {position:sticky;bottom:0;background:#e5f5ea;border-radius:12px;padding:10px 14px}
 .mw-design-panel legend {font-size:13px;font-weight:520;margin-bottom:6px;}
+.mw-record-options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:14px;}
+.mw-record-options button {border:1px solid var(--line);border-radius:11px;min-height:39px;font-size:13px;font-weight:520;}
+.mw-record-options button:hover {background:#f0f7f7;}
+.mw-record-options button[aria-pressed=true] {background:#e1f4ee;color:#165b51;border-color:#54a599;}
+.mw-record-personal,.mw-record-head,.mw-record-head b,.mw-records li,.mw-record-actions {display:flex;align-items:center;gap:10px;}
+.mw-records {font-variant-numeric:tabular-nums;}
+.mw-record-personal {border-radius:16px;padding:16px 13px;background:linear-gradient(140deg,#153845,#106264);color:white;}
+.mw-record-personal div,.mw-records li span:nth-child(2) {flex:1;min-width:0;}
+.mw-record-personal small {display:block;color:#d1e6e5;}
+.mw-record-personal svg {color:#ffda84;flex-shrink:0;}
+.mw-record-personal strong {font-size:18px;white-space:nowrap;}
+.mw-record-head {justify-content:space-between;margin-top:8px;}
+.mw-record-head b {gap:6px;}
+.mw-records li {border-bottom:1px solid #edf2f3;padding:10px 0;}
+.mw-records li span:first-child {font-weight:600;display:grid;place-items:center;width:26px;height:26px;background:#edf3f3;border-radius:50%;font-size:12px;}
+.mw-records li:first-child span:first-child {background:#ffdc78;color:#674512;}
+.mw-records li b {color:var(--sea);font-weight:580;}
+.mw-record-actions button {flex:1;padding:0 10px;}
+@media(max-width:440px) {
+  .mw-competition .mw-tabs button {font-size:12px;line-height:1.2;}
+  .mw-competition .mw-tabs button svg {display:none;}
+  .mw-record-personal strong {font-size:16px;}
+}

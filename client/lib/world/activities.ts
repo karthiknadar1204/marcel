@@ -1,7 +1,7 @@
 import { regions, inside, destinations, bridges } from "./region";
-import { airport, helipad, runway, stuntPark, airportLand } from "./geography";
-import { distance, landmarks, neighbourhoodAt, neighbourhoods, spawn } from "./layout";
-import type { Point, Pose } from "./types";
+import { airport, helipad, runway, stuntPark, airportLand, openWater, onLand } from "./geography";
+import { buildings, distance, landmarks, neighbourhoodAt, neighbourhoods, spawn } from "./layout";
+import type { Obstacle, Point, Pose } from "./types";
 
 export const souvenirs = [
   { x: -8, z: 8, name: "Fountain" },
@@ -19,6 +19,28 @@ export const souvenirs = [
     name,
   })),
 ];
+
+export function starStart(star: Point, obstacles: Obstacle[]): Pose {
+  const boat = openWater(star.x, star.z);
+  const boxes = [...buildings, ...obstacles];
+  function clear({ x, z }: Point) {
+    if (boat) return openWater(x, z);
+    if (!onLand(x, z, 0.5)) return false;
+    return !boxes.some(
+      (box) => Math.abs(x - box.x) < 0.5 + box.w / 2 && Math.abs(z - box.z) < 0.5 + box.d / 2,
+    );
+  }
+  for (const length of [10, 7, 4]) {
+    for (let i = 0; i < 12; i++) {
+      const yaw = (i * Math.PI) / 6;
+      const at = (d: number) => ({ x: star.x - Math.sin(yaw) * d, z: star.z - Math.cos(yaw) * d });
+      let safe = true;
+      for (let d = length; d >= 1 && safe; d -= 0.5) safe = clear(at(d));
+      if (safe) return { ...spawn, ...at(length), yaw, mode: boat ? "boat" : "walk" };
+    }
+  }
+  return { ...spawn, x: star.x, z: star.z + 5 };
+}
 
 export const circuit = [
   { x: 55, z: -12 },

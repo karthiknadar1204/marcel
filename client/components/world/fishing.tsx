@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { IconFish } from "@tabler/icons-react";
 import type { WorldState } from "@/hooks/use-world";
+import { recordActivity } from "@/lib/world/challenges";
 import "@/styles/world-fishing.css";
 
 const school = [
@@ -9,6 +10,18 @@ const school = [
   { name: "blue tang", body: "#5aaaff", fin: "#2d4a99" },
   { name: "sea bass", body: "#cce9dd", fin: "#497c89" },
 ];
+
+export function CatchLog({ fish }: { fish: number }) {
+  return <div className="mw-catches">
+    {school.map(({ name, body, fin }, i) => {
+      const number = Math.floor((fish + school.length - i - 1) / school.length);
+      return <span key={name} data-caught={number > 0}>
+        <IconFish size={23} color={fin} fill={body} />
+        {name}<b>{number}</b>
+      </span>;
+    })}
+  </div>;
+}
 
 const limit = 16;
 const required = 3;
@@ -89,6 +102,7 @@ export function Fishing({ w }: { w: WorldState }) {
     held.current = false;
     if (result === "caught") {
       w.patch({ fish: w.progress.fish + 1 });
+      recordActivity(w.me?.id ?? "guest", "fish");
       w.sound()?.collect();
     }
   });
@@ -186,5 +200,9 @@ export function Fishing({ w }: { w: WorldState }) {
       onLostPointerCapture={() => { held.current = false; }}
       onContextMenu={e => e.preventDefault()}>Hold to pull right</button> :
       <button key="cast" type="button" className="mw-primary" onClick={cast}>{stage === "ready" ? "Cast line" : "Cast again"}</button>}
+    {!playing && <>
+      <CatchLog fish={w.progress.fish}/>
+      <button className="mw-secondary" onClick={() => w.setPanel("games")}>All activities</button>
+    </>}
   </div>;
 }
