@@ -23,7 +23,7 @@ export function openPlot(slot: number) {
   return area.id === "creative" ? slot % plotsPerNeighbourhood < 14 : slot % 10 < 4
 }
 
-function frame(b: Batch, slot: number, tint: string, occupied: boolean) {
+export function frame(b: Batch, slot: number, tint: string, occupied: boolean) {
   const district = neighbourhoods[Math.floor(slot / plotsPerNeighbourhood)].id
   const club = district === "ai"
   const marina = district === "opensource"
