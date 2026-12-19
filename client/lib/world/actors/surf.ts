@@ -43,9 +43,9 @@ function spray(water: Part, side: number) {
     return { burst, offset: i / 4 + side * 0.073 }
   })
 
-  return (time: number, power: number, turn: number) => {
-    const lift = 0.248 + 0.169 * turn * side
-    spray.scale.set(0.88 + 0.19 * power, power, 0.35 + 0.65 * power)
+  return (time: number, power: number, turn: number, impact: number) => {
+    const lift = 0.248 + 0.169 * turn * side + impact * 0.53
+    spray.scale.set(0.88 + 0.19 * power + impact * 0.48, power, 0.35 + 0.65 * power)
     spray.rotation.y = -turn * 0.32
     for (const { burst, offset } of drops) {
       const t = (time * 2.64 + 1 + offset) % 1
@@ -60,15 +60,20 @@ export function surf(model: Model, color: string) {
   board(body, color)
   const water = body.joint(0, 0, 0)
   const wakes = [-1, 1].map(side => spray(water, side))
+  let wasAirborne = false
+  let landed = -Infinity
   return (time: number, _dt: number, speed: number, turn: number, pose: Pose) => {
-    const power = MathUtils.clamp(Math.abs(speed) / 9, 0, 1)
     const airborne = pose.y > 1.45 || Math.abs(pose.pitch ?? 0) > 0.5 || Math.abs(pose.roll ?? 0) > 0.5
+    if (wasAirborne && !airborne) landed = time
+    wasAirborne = airborne
+    const impact = MathUtils.clamp(1 - (time - landed) / 0.39, 0, 1)
+    const power = MathUtils.clamp(Math.abs(speed) / 9, impact, 1)
     if (airborne || power < 0.04) {
       water.scale.setScalar(0)
       return
     }
     water.scale.setScalar(Math.min(1, 4 * power))
     if (body.parent) water.quaternion.copy(body.parent.quaternion).invert()
-    for (const wake of wakes) wake(time, power, turn)
+    for (const wake of wakes) wake(time, power, turn, impact)
   }
 }

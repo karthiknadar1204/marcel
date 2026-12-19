@@ -4,6 +4,9 @@ import { avatar } from './avatar'
 import { shadow } from './model'
 import { Motion } from './motion'
 import { vehicle } from './vehicles'
+import { createWake } from './wake'
+import { regionalHeight } from '../region'
+import { rampHeight, swell } from '../stunts'
 
 export { photoToProfile } from './helper'
 
@@ -31,6 +34,7 @@ export function createActor(initial: Profile, occupied = true) {
   let mode: Pose['mode'] = 'walk'
   let carColor: string | undefined
   let ride: ReturnType<typeof vehicle> | undefined
+  let wake: ReturnType<typeof createWake> | undefined
   let turn = 0
   let lastYaw: number | undefined
   let firstPerson = false
@@ -38,7 +42,12 @@ export function createActor(initial: Profile, occupied = true) {
 
   function setMode(next: Pose['mode']) {
     ride?.dispose()
+    wake?.dispose()
+    wake = next === 'surf' || next === 'boat' ? createWake() : undefined
+    if (wake) root.add(wake.mesh)
     mode = next
+    turn = 0
+    lastYaw = undefined
     person.mesh.visible = occupied && !firstPerson && !enclosed(mode)
     const view = firstPerson && enclosed(mode) ? 'cockpit' : mode
     const paint = view === 'car' && carColor ? carColor : profile.color
@@ -85,9 +94,11 @@ export function createActor(initial: Profile, occupied = true) {
       ride.mesh.position.copy(rider.position)
       ride.animate(elapsed, dt, pose.speed, turn, pose)
     }
-    if (rider.visible) motion.animate(person, pose, elapsed, dt, turn)
-
-    const jump = Math.max(0, pose.y)
+    const { x, y, z } = pose
+    const floor = wake ? swell(x, z, elapsed) : y > 0 ? rampHeight(x, z) + regionalHeight(x, z) : 0
+    const jump = Math.max(0, y - floor)
+    if (rider.visible) motion.animate(person, pose, elapsed, dt, turn, jump)
+    wake?.update(pose, elapsed, jump)
     contact.scale.set(width, 1, length)
     contact.position.y = 0.027 - jump
     contact.material.opacity = 1 / (1 + jump)
@@ -104,6 +115,7 @@ export function createActor(initial: Profile, occupied = true) {
     root.removeFromParent()
     person.dispose()
     ride?.dispose()
+    wake?.dispose()
     contact.geometry.dispose()
     contact.material.dispose()
     root.clear()

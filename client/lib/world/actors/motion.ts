@@ -20,10 +20,10 @@ function hang(actor: Avatar, t: number, turn: number) {
   }
 }
 
-function balance(actor: Avatar, t: number, turn: number, surfing: boolean) {
+function balance(actor: Avatar, t: number, turn: number, surfing: boolean, tuck: number) {
   const { hips, chest, head, legs } = actor
   const sway = sin(t * 3.72)
-  const bend = (surfing ? 0.472 : 0.657) + 0.095 * sway + 0.107 * abs(turn)
+  const bend = (surfing ? 0.472 : 0.657) + 0.095 * sway + 0.107 * abs(turn) + 0.24 * tuck
   const spread = surfing ? 0.409 : 0.263
   const ankleY = surfing ? 0.185 : 0.247
   const drop = 0.66 * cos(bend) * (cos(spread) * cos(bend) ** 2 + sin(bend) ** 2)
@@ -50,8 +50,13 @@ export class Motion {
   private jumping = 0
   private sitting = 0
   private travelling = 0
+  private airborne = 0
+  private landing = 0
+  private acceleration = 0
+  private lastSpeed = 0
+  private previous?: Pose['mode']
 
-  animate(actor: Avatar, pose: Pose, t: number, dt: number, turn: number) {
+  animate(actor: Avatar, pose: Pose, t: number, dt: number, turn: number, jump: number) {
     const { speed, mode, emote } = pose
     const { hips, chest, head, legs, eyes } = actor
     const drive = mode === 'car' || mode === 'boat'
@@ -60,9 +65,23 @@ export class Motion {
     const idle = mode === 'walk' && abs(speed) < 0.3
     const run = clamp((abs(speed) - 4) / 4, 0, 1)
 
+    if (mode !== this.previous) {
+      this.airborne = this.landing = this.acceleration = 0
+      this.lastSpeed = speed
+      this.previous = mode
+    }
+    const impulse = (speed - this.lastSpeed) / Math.max(dt, 0.001)
+    this.acceleration = damp(this.acceleration, clamp(impulse / 18, -1, 1), 10, dt)
+    this.lastSpeed = speed
+    this.landing = damp(this.landing, 0, 11, dt)
+    if (jump > 0.05) this.airborne = min(1, this.airborne + dt * 2)
+    else if (this.airborne) {
+      this.landing = this.airborne
+      this.airborne = 0
+    }
     this.travelling = damp(this.travelling, min(1, abs(speed) * 0.33), 16, dt)
     this.walking = damp(this.walking, mode === 'walk' ? min(1, abs(speed) * 0.57) : 0, 17, dt)
-    this.jumping = damp(this.jumping, mode === 'walk' && pose.y > 0.045 ? 1 : 0, 18, dt)
+    this.jumping = damp(this.jumping, mode === 'walk' && jump > 0.045 ? 1 : 0, 18, dt)
     this.dancing = damp(this.dancing, idle && emote === 'dance' ? 1 : 0, 12, dt)
     this.waving = damp(this.waving, free && emote === 'wave' ? 1 : 0, 15, dt)
     this.cheering = damp(this.cheering, free && emote === 'cheer' ? 1 : 0, 15, dt)
@@ -71,23 +90,25 @@ export class Motion {
 
     eyes.scale.y = 1 - 0.91 * Math.pow(Math.max(0, cos(1.75 * t)), 960)
     if (mode === 'glide') return hang(actor, t, turn)
-    if (mode === 'surf' || (skate && pose.y > 0.045)) return balance(actor, t, turn, !skate)
+    if (mode === 'surf' || (skate && jump > 0.045)) return balance(actor, t, turn, !skate, this.airborne + this.landing)
 
     const { stride, dancing, waving, cheering, jumping, sitting, travelling } = this
     const walk = this.walking * (1 - jumping)
     const bounce = sin(9 * t)
     const dance = sin(4.5 * t) * dancing
-    const push = skate ? travelling * sin(5.9 * t) : 0
+    const push = skate ? travelling * clamp(0.22 + this.acceleration, 0, 1) * sin(5.9 * t) : 0
     const breath = sin(2.46 * t)
     const hop = cheering * Math.max(0, bounce)
     const reach = sin(stride) * (0.262 + 0.067 * run) * walk
-    const hipsY = 0.767 - reach * reach * 0.9 - (0.036 + 0.011 * bounce) * dancing
+    const hipsY = 0.767 - reach * reach * 0.9 - (0.036 + 0.011 * bounce) * dancing - 0.115 * this.landing
       - sitting * 0.65 + hop * 0.075 + (skate ? 0.092 - abs(push) * 0.044 : 0)
 
-    hips.position.set(0.049 * dance + 0.017 * walk * sin(stride), drive ? 0.54 : hipsY, drive ? -0.345 : 0)
+    hips.position.set(0.049 * dance + 0.017 * walk * sin(stride), drive ? 0.54 - this.landing * 0.05 : hipsY, drive ? -0.345 : 0)
     hips.rotation.set(0, skate ? -1.31 : 0, drive ? 0 : -0.085 * turn * travelling)
     chest.rotation.set(
-      drive ? -0.035 : (0.077 + 0.128 * run) * walk + 0.058 * dancing * bounce - 0.17 * sitting + 0.016 * breath + 0.086 * jumping,
+      drive ? -0.035 - 0.085 * this.acceleration + 0.09 * this.landing
+        : (0.077 + 0.128 * run + 0.045 * this.acceleration) * walk + 0.058 * dancing * bounce
+          - 0.17 * sitting + 0.016 * breath + 0.086 * jumping + 0.19 * this.landing,
       skate ? 0.47 + 0.084 * push : -0.168 * sin(stride) * walk + 0.47 * dance,
       -dance * 0.18 - 0.05 * waving - 0.048 * walk * cos(stride),
     )

@@ -215,3 +215,77 @@ test('the surf wake responds to speed and disappears when jumping or rolling', (
   assert.ok(wakeLength(13, 0.5, 0) > 2.7)
   actor.dispose()
 })
+
+test('foot contact follows the ramp surface and the rider bends on landing', () => {
+  const actor = createActor(profile)
+  const pose = { ...spawn, x: 138, z: 64, y: 3.25 }
+  actor.update(pose, 0, 1 / 60)
+  const rider = actor.root.children.find(part => part instanceof SkinnedMesh)
+  const shadow = actor.root.children.find(child => child instanceof Mesh && !(child instanceof SkinnedMesh))
+  assert.ok(rider instanceof SkinnedMesh && shadow)
+  const center = shadow.getWorldPosition(new Vector3())
+  assert.ok(Math.abs(center.y - pose.y - 0.027) < 1e-6)
+  const headHeight = () => {
+    actor.root.updateMatrixWorld()
+    rider.computeBoundingBox()
+    assert.ok(rider.boundingBox)
+    return rider.boundingBox.max.y
+  }
+  const standing = headHeight()
+  for (let i = 1; i <= 30; i++) actor.update({ ...pose, y: 4.3 }, i / 60, 1 / 60)
+  actor.update(pose, 31 / 60, 1 / 60)
+  assert.ok(headHeight() < standing - 0.06)
+  for (let i = 32; i <= 90; i++) actor.update(pose, i / 60, 1 / 60)
+  assert.ok(Math.abs(headHeight() - standing) < 0.04)
+  actor.dispose()
+})
+
+test('foam follows the boat and surfer through turns, fades at rest and clears on travel', () => {
+  const actor = createActor(profile)
+  for (const mode of ['boat', 'surf'] as const) {
+    const pose = { ...spawn, mode, x: 50, z: 120, speed: 12 }
+    for (let frame = 0; frame < 60; frame++) {
+      pose.yaw = frame * Math.PI / 120
+      pose.x += Math.sin(pose.yaw) * 0.2
+      pose.z += Math.cos(pose.yaw) * 0.2
+      actor.update(pose, frame / 60, 1 / 60)
+    }
+    actor.root.updateMatrixWorld()
+    const trail = actor.root.getObjectByName('Foam trail')
+    assert.ok(trail instanceof Mesh && trail.visible)
+    const position = trail.geometry.getAttribute('position')
+    const aft = new Vector3().fromBufferAttribute(position, 17 * 6 + 1)
+    const old = trail.localToWorld(aft)
+    assert.ok(old.x < pose.x - 3 && old.z < pose.z - 1)
+    for (let frame = 60; frame < 125; frame++) actor.update({ ...pose, speed: 0 }, frame / 60, 1 / 60)
+    assert.ok(!trail.visible)
+    actor.update({ ...pose, x: -305 }, 2.1, 1 / 60)
+    assert.ok(!trail.visible)
+    const disposed = new Set<string>()
+    trail.geometry.addEventListener('dispose', () => disposed.add('geometry'))
+    trail.material.addEventListener('dispose', () => disposed.add('material'))
+    actor.update(spawn, 2.2, 1 / 60)
+    assert.equal(trail.parent, null)
+    assert.equal(disposed.size, 2)
+  }
+  actor.dispose()
+})
+
+test('the surfer kicks up a short splash on landing even when speed is zero', () => {
+  const actor = createActor(profile)
+  actor.setFirstPerson(true)
+  function extent(time: number, y: number) {
+    actor.update({ ...spawn, mode: 'surf', y }, time, 1 / 60)
+    actor.root.updateMatrixWorld()
+    const mesh = actor.root.children.find(part => part instanceof SkinnedMesh && part.visible)
+    assert.ok(mesh instanceof SkinnedMesh)
+    mesh.computeBoundingBox()
+    assert.ok(mesh.boundingBox)
+    return mesh.boundingBox.max.y
+  }
+  const height = extent(0, 0)
+  extent(0.3, 2)
+  assert.ok(extent(0.65, 0) > height + 0.25)
+  assert.equal(extent(1.3, 0), height)
+  actor.dispose()
+})
