@@ -105,3 +105,47 @@ test("the camera eases around a tall roof as the player crosses its edge", () =>
   }
   assert.ok(motion.pose.x > 10 && position.z > 30);
 });
+
+test("a full speed drive past a tall building keeps the player visible at 30, 60 and 120 Hz", () => {
+  for (const fps of [30, 60, 120]) {
+    const camera = new ChaseCamera();
+    const m = new Motion({ ...spawn, x: -438, z: 96, mode: "car", yaw: Math.PI / 2 },
+      [{ x: -336, z: 103, w: 10, d: 8, height: 17 }]);
+    m.heading = Math.PI;
+    let frames = 0;
+    for (let i = 0; i < fps * 6; i++) {
+      const before = camera.lens.quaternion.clone();
+      for (let k = 0; k < 120 / fps; k++) m.step({ ...idle, forward: 1, boost: true }, 1 / 120, true, false);
+      camera.follow(m, neutral, 1 / fps);
+      if (Math.abs(m.pose.x + 336) < 21) assert.ok(before.angleTo(camera.lens.quaternion) < 4.2 / fps);
+      if (Math.abs(m.pose.x + 336) > 5) continue;
+      const { y, z } = camera.lens.position;
+      assert.ok(1 + (3 * (y - 1)) / (z - 96) > 17);
+      frames++;
+    }
+    assert.ok(frames > 5);
+  }
+});
+
+test("a boat approaching a bridge brings the camera below the deck and lifts again on exit", () => {
+  const camera = new ChaseCamera();
+  const m = new Motion({ ...spawn, mode: "boat", x: -127, z: -80, yaw: 0 }, []);
+  let crossings = 0;
+  for (let i = 0; i < 360; i++) {
+    m.step({ ...idle, forward: 1, boost: true }, tick, false, false);
+    camera.follow(m, { ...neutral, zoom: 2.4 }, tick);
+    const { y, z } = camera.lens.position;
+    if (y > 5.76) {
+      const from = m.pose.y + 1;
+      const entry = m.pose.z + ((5.76 - from) * (z - m.pose.z)) / (y - from);
+      const exit = m.pose.z + ((Math.min(y, 7.66) - from) * (z - m.pose.z)) / (y - from);
+      assert.ok(Math.min(entry, exit) > -25 || Math.max(entry, exit) < -37);
+    }
+    if (Math.abs(m.pose.z + 31) <= 6) {
+      assert.ok(y < 5.76);
+      crossings++;
+    }
+  }
+  assert.ok(crossings > 20);
+  assert.ok(m.pose.z > 0 && camera.lens.position.y > 10);
+});

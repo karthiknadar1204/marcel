@@ -1,6 +1,7 @@
 import { MathUtils, PerspectiveCamera } from "three";
 import type { Controls } from "./controls";
 import { isAircraft } from "./geography";
+import { bridges } from "./region";
 import { buildings } from "./layout";
 import { clamp, ease, wrap, type Motion } from "./motion";
 import type { Obstacle, Pose } from "./types";
@@ -22,15 +23,29 @@ function framing(view: CameraMode, mode: Pose["mode"]) {
   return view === "isometric" ? cruising : driving;
 }
 
-function clearance(boxes: Obstacle[], p: Pose, dx: number, dz: number, reach: number, pitch: number) {
+function underpass(p: Pose) {
+  if (p.mode !== "boat" && p.mode !== "surf") return 0;
+  for (const span of bridges) {
+    const alongX = span.w > span.d;
+    const along = Math.abs(alongX ? p.x - span.x : p.z - span.z);
+    const across = Math.abs(alongX ? p.z - span.z : p.x - span.x);
+    const center = Math.max(span.w, span.d) * 0.24;
+    if (across > 32 || along > center + 7) continue;
+    return (1 - MathUtils.smoothstep(across, 13, 32)) * (1 - MathUtils.smoothstep(along, center, center + 7));
+  }
+  return 0;
+}
+
+function clearance(
+  boxes: Obstacle[], p: Pose, dx: number, dz: number, reach: number, pitch: number, margin: number,
+) {
   const absX = Math.abs(dx);
   const absZ = Math.abs(dz);
   const inverseX = 1 / Math.max(absX, 1e-7);
   const inverseZ = 1 / Math.max(absZ, 1e-7);
-  const margin = 2.5;
   let angle = 0;
   for (const b of boxes) {
-    if (b.w < 3 || b.d < 3) continue;
+    if (b.w < 2.7 || b.d < 2.7) continue;
     const x = b.x - p.x;
     const z = b.z - p.z;
     const halfW = b.w * 0.5;
@@ -46,8 +61,8 @@ function clearance(boxes: Obstacle[], p: Pose, dx: number, dz: number, reach: nu
     const nearZ = ((z + dx * shift) * Math.sign(dz) - halfD) * inverseZ;
     const entry = Math.max(nearX, nearZ);
     if (entry <= 0 || entry >= reach + margin) continue;
-    const fade = MathUtils.smoothstep(Math.max(gap, entry - reach), 0.75, margin);
-    const side = gap > 0 ? MathUtils.smoothstep(entry, 0, margin * Math.min(1, 2 * gap)) : 1;
+    const fade = MathUtils.smoothstep(Math.max(gap, entry - reach), margin * 0.3, margin);
+    const side = gap > 0 ? MathUtils.smoothstep(entry, 0, Math.min(2.5, 5 * gap)) : 1;
     angle = Math.max(angle, (Math.atan(top / entry) - pitch) * (1 - fade) * side);
   }
   return angle;
@@ -61,6 +76,9 @@ export class ChaseCamera {
   private lead = 0;
   private focusY = 0;
   private yaw = 0;
+  private lastX = 0;
+  private lastZ = 0;
+  private lateral = 0;
   hideActor = false;
   first = false;
   reset = true;
@@ -80,23 +98,32 @@ export class ChaseCamera {
     const { lens } = this;
     const zoom = frame === street && controls.zoom > 1 ? 1 + 0.5 * (controls.zoom - 1) : controls.zoom;
     const speed = Math.abs(p.speed);
-    const reach = frame.distance * zoom;
+    const passage = this.first ? 0 : underpass(p);
+    const normalReach = frame.distance * zoom;
+    const reach = MathUtils.lerp(normalReach, Math.min(7.5, normalReach), Math.sqrt(passage));
     const retreat = this.reset ? 1 : ease(10, dt);
     this.distance += (reach - this.distance) * retreat;
     this.yaw += wrap(motion.heading - this.yaw) * (this.reset || this.first ? 1 : ease(27, dt));
     const dx = -Math.sin(this.yaw);
     const dz = -Math.cos(this.yaw);
+    const sideways = Math.abs((p.x - this.lastX) * dz - (p.z - this.lastZ) * dx);
+    const across = this.reset || dt <= 0 ? 0 : Math.min(speed, sideways / dt);
+    this.lateral = this.reset ? 0 : this.lateral + (across - this.lateral) * ease(17, dt);
+    this.lastX = p.x;
+    this.lastZ = p.z;
+    const margin = 2.5 + clamp((this.lateral - 4.5) * 0.36, 0, 11);
     const base = frame.elevation + controls.pitch - 0.37;
     const lift = frame === flying ? 0.2 * Math.min(1, p.y / 29) : 0;
     const angle = clamp(base + lift + 0.24 * Math.max(0, zoom - 1), 0.08, 1.53);
-    const extent = reach * Math.cos(angle);
-    const guard = this.first || frame === flying
+    const extent = Math.max(reach, this.distance) * Math.cos(angle);
+    const guard = (this.first && this.distance < 1.1) || (frame === flying && p.y > 24)
       ? 0
       : Math.max(
-          clearance(buildings, p, dx, dz, extent, angle),
-          clearance(motion.obstacles, p, dx, dz, extent, angle),
+          clearance(buildings, p, dx, dz, extent, angle, margin),
+          clearance(motion.obstacles, p, dx, dz, extent, angle, margin),
         );
-    const target = this.first ? base : Math.min(angle + guard, 1.53);
+    const outside = Math.min(angle + guard, 1.53);
+    const target = this.first && !guard ? base : MathUtils.lerp(outside, Math.min(outside, 0.24), passage);
     const tilt = guard > 0 && target > this.elevation ? 21 : 10;
     this.elevation += (target - this.elevation) * (this.reset ? 1 : ease(tilt, dt));
     this.lead += (frame.lead - this.lead) * retreat;
