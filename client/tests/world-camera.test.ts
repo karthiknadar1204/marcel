@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Vector3 } from "three";
+import { ChaseCamera } from "../lib/world/camera";
+import { arrival, lots, spawn } from "../lib/world/layout";
+import { Motion, idle } from "../lib/world/motion";
+import { runwayStart } from "../lib/world/geography";
+
+const neutral = { pitch: 0.37, zoom: 1 };
+const tick = 1 / 60;
+
+function frame(motion: Motion, camera: ChaseCamera, count: number) {
+  for (let i = 0; i < count; i++) camera.follow(motion, neutral, tick);
+  camera.lens.updateMatrixWorld();
+}
+
+test("the square opens with the player and both studio signs in the frame on phone and desktop", () => {
+  const motion = new Motion(spawn, []);
+  for (const aspect of [390 / 844, 1390 / 835]) {
+    const camera = new ChaseCamera();
+    const { lens } = camera;
+    lens.aspect = aspect;
+    lens.updateProjectionMatrix();
+    camera.follow(motion, { pitch: 0.265, zoom: 1 }, tick);
+    lens.updateMatrixWorld();
+    assert.equal(camera.mode, "isometric");
+    const player = new Vector3(spawn.x, 1, spawn.z).project(lens);
+    assert.ok(Math.abs(player.x) < 0.001 && player.y > -0.54 && player.y < -0.1);
+    for (const studio of lots.filter((lot) => Math.abs(lot.x) === 10 && lot.z === -21)) {
+      const sign = new Vector3(studio.x, 4, studio.z + 5).project(lens);
+      assert.ok(Math.abs(sign.x) < 0.9 && Math.abs(sign.y) < 0.8 && sign.z < 1);
+    }
+  }
+});
+
+test("orbit, wheel zoom and perspective changes interpolate without shifting the movement axis", () => {
+  const motion = new Motion(arrival(40), []);
+  const camera = new ChaseCamera();
+  const player = new Vector3(motion.pose.x, 1, motion.pose.z);
+  const distance = () => camera.lens.position.distanceTo(player);
+  frame(motion, camera, 1);
+  const start = distance();
+  camera.follow(motion, { ...neutral, zoom: 0.65 }, tick);
+  assert.ok(distance() < start && distance() > 0.65 * start);
+  camera.setMode("chase");
+  frame(motion, camera, 1);
+  assert.ok(distance() > 0.6 * start);
+  frame(motion, camera, 60);
+  assert.ok(distance() < 8);
+  camera.first = true;
+  frame(motion, camera, 1);
+  assert.ok(!camera.hideActor && distance() > 4);
+  frame(motion, camera, 60);
+  assert.ok(camera.hideActor);
+  assert.equal(camera.mode, "first");
+  assert.ok(distance() < 0.7);
+  camera.first = false;
+  frame(motion, camera, 60);
+  assert.equal(camera.mode, "chase");
+  assert.ok(!camera.hideActor);
+  motion.heading = Math.PI / 2;
+  frame(motion, camera, 60);
+  assert.ok(camera.lens.getWorldDirection(new Vector3()).x > 0.9);
+  assert.equal(motion.pose.yaw, Math.PI);
+  for (let i = 0; i < 60; i++) motion.step({ ...idle, forward: 1 }, tick, false, false);
+  assert.ok(motion.pose.x > player.x + 3.5);
+});
+
+test("a roof behind the avatar lifts the view without zooming through the player", () => {
+  const camera = new ChaseCamera();
+  const motion = new Motion(spawn, [{ x: 0, z: 18, w: 10, d: 8, height: 13 }]);
+  frame(motion, camera, 1);
+  const { position } = camera.lens;
+  const slope = (position.y - 1) / (position.z - spawn.z);
+  assert.ok(1 + slope * (14 - spawn.z) > 13);
+  assert.ok(position.distanceTo(new Vector3(0, 1, spawn.z)) > 25);
+});
+
+test("at full speed the aircraft and the horizon both fit in the elevated flight view", () => {
+  const motion = new Motion(runwayStart, []);
+  const camera = new ChaseCamera();
+  for (let i = 0; i < 360; i++) {
+    motion.step({ ...idle, boost: true, forward: 1 }, tick, false, false);
+    camera.follow(motion, neutral, tick);
+  }
+  const { x, y, z } = motion.pose;
+  camera.lens.updateMatrixWorld();
+  const plane = new Vector3(x, y, z).project(camera.lens);
+  const horizon = new Vector3(x, y, z - 220).project(camera.lens);
+  assert.ok(plane.y > -0.65 && plane.y < 0 && horizon.y > 0 && horizon.y < 1);
+});

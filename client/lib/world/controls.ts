@@ -5,7 +5,7 @@ export class Controls {
   private keys = new Set<string>();
   private pointer: { id: number; x: number; y: number; distance: number } | null = null;
   private pinch: { id: number; x: number; y: number } | null = null;
-  private released = 0;
+  private released = -Infinity;
   private jump = false;
   axis = { x: 0, y: 0 };
   pitch = 0.37;
@@ -45,7 +45,7 @@ export class Controls {
     canvas.addEventListener(
       "pointerdown",
       (e) => {
-        if (this.paused || this.pinch) return;
+        if (this.paused || this.pinch || e.button !== 0) return;
         if (this.pointer) {
           if (e.pointerType === "touch") {
             this.pointer.distance = Infinity;
@@ -79,6 +79,7 @@ export class Controls {
         if (p.id !== e.pointerId) return;
         const dx = e.clientX - p.x;
         const dy = e.clientY - p.y;
+        if (!p.distance && Math.hypot(dx, dy) < 4) return;
         p.distance += Math.hypot(dx, dy);
         if (!motion.room) motion.heading = wrap(motion.heading - dx * 0.005);
         this.pitch = clamp(this.pitch + dy * 0.004, -0.17, 1.22);
@@ -90,10 +91,7 @@ export class Controls {
     canvas.addEventListener(
       "pointerup",
       (e) => {
-        if (this.pointer?.id !== e.pointerId) return;
-        if (this.pointer.distance < 6) select(e.clientX, e.clientY);
-        this.pointer = null;
-        this.released = performance.now();
+        if (this.pointer?.id === e.pointerId && !this.pointer.distance) select(e.clientX, e.clientY);
       },
       { signal },
     );
@@ -101,15 +99,20 @@ export class Controls {
       "lostpointercapture",
       (e) => {
         if (this.pinch?.id === e.pointerId) this.pinch = null;
-        if (this.pointer?.id === e.pointerId) this.pointer = null;
+        if (this.pointer?.id !== e.pointerId) return;
+        this.released = this.pointer.distance ? performance.now() : -Infinity;
+        this.pointer = this.pinch ? { ...this.pinch, distance: Infinity } : null;
+        this.pinch = null;
       },
       { signal },
     );
     canvas.addEventListener(
       "wheel",
       (e) => {
+        if (this.paused) return;
         e.preventDefault();
-        this.zoom = clamp(this.zoom * Math.exp(e.deltaY * 0.001), 0.52, 3.8);
+        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1;
+        this.zoom = clamp(this.zoom * Math.exp(clamp(e.deltaY * unit * 0.001, -0.32, 0.32)), 0.52, 3.8);
       },
       { passive: false, signal },
     );
@@ -122,6 +125,7 @@ export class Controls {
     this.jump = this.boost = this.braking = false;
     this.pointer = null;
     this.pinch = null;
+    this.released = -Infinity;
   }
 
   get orbiting() {
