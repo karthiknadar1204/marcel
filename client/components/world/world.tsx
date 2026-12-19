@@ -46,6 +46,7 @@ function Decorator({ w, studio }: { w: WorldState; studio: Studio }) {
   return (
     <Furnish
       studio={studio}
+      owner={w.me?.id ?? w.visitor}
       game={runtime}
       initial={studio.furniture ?? defaultFurniture}
       close={w.close}

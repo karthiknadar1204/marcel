@@ -8,7 +8,8 @@ import * as T from "three";
 import { createActor } from "./actors";
 import { startingLine, souvenirs, TimeTrial } from "./activities";
 import { atmosphere } from "./atmosphere";
-import { ChaseCamera } from "./camera";
+import { ChaseCamera, type CameraMode } from "./camera";
+import { ViewTransition } from "./transition";
 import { createCity } from "./city";
 import { markers } from "./collectibles";
 import { Controls } from "./controls";
@@ -25,6 +26,7 @@ export type Hud = {
   heading: number;
   fps: number;
   first: boolean;
+  cameraMode: CameraMode;
   nearbyCar: string | null;
   race: { elapsed: number; index: number; flight: boolean } | null;
 };
@@ -33,6 +35,7 @@ export const initialHud: Hud = {
   heading: spawn.yaw,
   fps: 0,
   first: false,
+  cameraMode: "isometric",
   nearbyCar: null,
   race: null,
 };
@@ -58,6 +61,14 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
   const scene = new T.Scene();
   const sky = atmosphere(scene);
   const camera = new ChaseCamera();
+  const transition = new ViewTransition();
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let view = camera.lens;
+  const preferenceKey = "marcel:world:camera";
+  try {
+    if (localStorage.getItem(preferenceKey) === "chase") camera.setMode("chase");
+  } catch {}
+
   const city = createCity(scene, inDistrict(studios, initial.pose.district));
   const pins = projectPins(scene);
   pins.assign(inDistrict(studios, initial.pose.district));
@@ -84,7 +95,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     const rect = canvas.getBoundingClientRect();
     ray.setFromCamera(
       pointer.set((2 * (x - rect.left)) / rect.width - 1, 1 - (2 * (y - rect.top)) / rect.height),
-      motion.room ? room.lens : camera.lens,
+      view,
     );
     if (motion.room) {
       if (!room.targetsDisplay(ray)) return -1;
@@ -95,11 +106,15 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     if (pin !== undefined) return pin;
     const award = awards.pick(ray) ?? airshow.pick(ray);
     if (award) return award;
-    let min = ["glide", "plane", "helicopter"].includes(motion.pose.mode) ? 150 : 55,
+    let min = ["glide", "plane", "helicopter"].includes(motion.pose.mode)
+        ? 180
+        : camera.mode === "isometric"
+          ? 155
+          : 55,
       id = -1;
     for (const [i, box] of boxes.entries()) {
       if (!ray.ray.intersectBox(box, point)) continue;
-      const dist = point.distanceTo(camera.lens.position);
+      const dist = point.distanceTo(view.position);
       if (dist < min) {
         id = i;
         min = dist;
@@ -131,6 +146,13 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     const studio = target.room
       ? studios.find((s) => (!isPreview(s) || s.slug === "private-draft") && s.slug === target.room)
       : undefined;
+    const nearbyDoor =
+      !!oldRoom !== !!studio &&
+      (studio
+        ? nearSlot(motion.pose) === studio.slot % lots.length
+        : studios.some((s) => s.slug === oldRoom && s.slot % lots.length === nearSlot(target)));
+    if (!reduced.matches && nearbyDoor && !camera.first) transition.begin(view, actor.root);
+    else transition.cancel();
     motion.room = room.prepare(studio);
     camera.first = false;
     actor.setFirstPerson(false);
@@ -147,8 +169,9 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
       pins.assign(studio ? [] : local);
     }
     race = null;
-    const view = nearAward(target);
-    controls.pitch = view === "board" ? 0.19 : view === "hall" ? 0.24 : distance(target, spawn) < 1 ? 0.265 : 0.37;
+    const award = nearAward(target);
+    controls.pitch =
+      award === "board" ? 0.19 : award === "hall" ? 0.24 : distance(target, spawn) < 1 ? 0.265 : 0.37;
     controls.zoom = 1;
     camera.reset = true;
   }
@@ -167,7 +190,8 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     const slot = nearSlot(p);
     if (slot === undefined) return;
     const lot = lots[slot];
-    if (Math.abs(p.x - lot.x) > 1.24 || Math.abs(p.z - lot.z) > 5.48 || Math.cos(p.yaw) * lot.dir > -0.65) return;
+    if (Math.abs(p.x - lot.x) > 1.24 || Math.abs(p.z - lot.z) > 5.48 || Math.cos(p.yaw) * lot.dir > -0.65)
+      return;
     const studio = studios.find((s) => s.slot === slot + p.district * lots.length);
     if (studio && (!isPreview(studio) || studio.slug === "private-draft")) {
       travel({ ...spawn, district: p.district, room: studio.slug, z: 3.8 });
@@ -222,7 +246,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
       events.land(landing.name, landing.score);
       motion.stunts.landed = null;
     }
-    actor.update(p, elapsed, dt);
+    actor.update(p, p.mode === "surf" || p.mode === "boat" ? motion.time : elapsed, dt);
     players.update(elapsed, dt, p);
     const position = motion.room ? room.lens.position : actor.root.position;
     awards.update(elapsed, dt, position);
@@ -232,7 +256,8 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
       pins.update(p, elapsed);
       sky.update(room.lens.position, elapsed);
       city.update(elapsed, dt, room.lens.position);
-      renderer.render(room.stage, room.lens);
+      view = transition.update(room.lens, actor.root, dt);
+      renderer.render(room.stage, view);
     } else {
       for (let i = 0; i < souvenirs.length; i++) {
         if (p.y > 3 || collected.includes(i) || distance(p, souvenirs[i]) > 1.7) continue;
@@ -240,13 +265,15 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
         events.collect(i);
       }
       camera.follow(motion, controls, dt);
+      actor.setFirstPerson(camera.hideActor);
+      view = transition.update(camera.lens, actor.root, dt);
       sky.update(camera.lens.position, elapsed);
       if (!controls.paused) crowd.update(elapsed, dt, p);
       city.update(elapsed, dt, actor.root.position);
       pins.update(p, elapsed);
       activities.update(motion.time, p.x, p.z);
       items.update(elapsed, collected, race);
-      renderer.render(scene, camera.lens);
+      renderer.render(scene, view);
     }
     events.move(p, now);
     if (!lastMeasure) lastMeasure = now;
@@ -284,7 +311,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
         p.speed !== prev.speed ||
         motion.heading !== lastHud.heading ||
         fps !== lastHud.fps ||
-        camera.first !== lastHud.first ||
+        camera.mode !== lastHud.cameraMode ||
         race ||
         lastHud.race
       ) {
@@ -294,6 +321,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
           heading: motion.heading,
           fps,
           first: camera.first,
+          cameraMode: camera.mode,
           race: race && { elapsed: race.elapsed, index: race.index, flight: race.flight },
         };
         events.hud(lastHud);
@@ -320,17 +348,20 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     takeCar() {
       const car = crowd.take(motion.pose);
       if (!car) return false;
+      if (!reduced.matches && !camera.first) transition.begin(view, actor.root);
       motion.teleport(car);
       controls.clear();
-      camera.reset = true;
+      camera.reset = reduced.matches;
       return true;
     },
     setNight: sky.setNight,
     snapshot() {
-      if (motion.room) renderer.render(room.stage, room.lens);
-      else renderer.render(scene, camera.lens);
+      renderer.render(motion.room ? room.stage : scene, view);
       return new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No image available"))), "image/png"),
+        canvas.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error("No image available"))),
+          "image/png",
+        ),
       );
     },
     pause(active: boolean) {
@@ -373,6 +404,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     },
     highlight: room.highlight,
     decorate(editing: boolean) {
+      transition.cancel();
       room.edit(editing);
       controls.zoom = 1;
       actor.root.visible = players.root.visible = !editing;
@@ -387,7 +419,9 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
         travel(studio ? arrival(studio.slot) : spawn);
       }
       race = null;
-      if (mode === "walk" && motion.pose.mode === "car") {
+      const previous = motion.pose;
+      if (mode === "walk" && previous.mode === "car") {
+        if (!reduced.matches && !camera.first) transition.begin(view, actor.root);
         crowd.park(motion.pose, carColor);
         motion.dismount();
       } else motion.change(mode);
@@ -398,7 +432,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
         controls.pitch = 0.37;
       }
       controls.clear();
-      camera.reset = true;
+      camera.reset = reduced.matches || distance(previous, motion.pose) > 10;
     },
     act(emote: Pose["emote"]) {
       if (motion.pose.mode === "car") this.ride("walk");
@@ -412,12 +446,18 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     stopRace() {
       race = null;
     },
-    camera() {
+    camera(mode?: CameraMode) {
       if (motion.room) return;
-      camera.first = !camera.first;
-      controls.pitch = camera.first ? 0.42 : 0.37;
-      actor.setFirstPerson(camera.first);
-      camera.reset = true;
+      if (mode) camera.setMode(mode);
+      else camera.first = !camera.first;
+      controls.pitch = 0.37;
+      controls.zoom = 1;
+      camera.reset = reduced.matches;
+      if (!camera.first) {
+        try {
+          localStorage.setItem(preferenceKey, camera.mode);
+        } catch {}
+      }
     },
     dispose() {
       cancelAnimationFrame(frame);

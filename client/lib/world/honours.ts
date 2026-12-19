@@ -12,7 +12,7 @@ const mahogany = "#ae6440";
 
 export const hallX = -26.5;
 export const hallZ = -21;
-export const boardZ = -24;
+export const boardZ = -34;
 
 export function boundaries(): Obstacle[] {
   return [
