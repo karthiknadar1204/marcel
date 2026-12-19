@@ -26,6 +26,7 @@ export type Hud = {
   fps: number;
   first: boolean;
   cameraMode: CameraMode;
+  followCamera: boolean;
   nearbyCar: string | null;
   race: { elapsed: number; index: number; boat: boolean; flight: boolean } | null;
 };
@@ -34,14 +35,15 @@ export const initialHud: Hud = {
   heading: spawn.yaw,
   fps: 0,
   first: false,
-  cameraMode: "isometric",
+  cameraMode: "chase",
+  followCamera: true,
   nearbyCar: null,
   race: null,
 };
 type Events = {
   move: (pose: Pose, now: number) => void;
   hud: (state: Hud) => void;
-  pick: (slot: number) => void;
+  pick: (slot: number, exhibit?: number) => void;
   award: (target: "leader" | "board" | "hall") => void;
   collect: (id: number) => void;
   finish: (time: number, flight: boolean, boat: boolean) => void;
@@ -71,7 +73,7 @@ export function createGame(
   let view = camera.lens;
   const preferenceKey = "marcel:world:camera";
   try {
-    if (localStorage.getItem(preferenceKey) === "chase") camera.setMode("chase");
+    if (localStorage.getItem(preferenceKey) === "isometric") camera.setMode("isometric");
   } catch {}
 
   const pins = projectPins(scene);
@@ -84,6 +86,10 @@ export function createGame(
   const items = markers(scene);
   const motion = new Motion(initial.pose, city.obstacles);
   motion.traffic = crowd.blocked;
+  const followKey = "marcel:world:follow";
+  try {
+    motion.followCamera = localStorage.getItem(followKey) !== "off";
+  } catch {}
   const abort = new AbortController();
   const ray = new T.Raycaster();
   const boxes = buildings.map(
@@ -92,16 +98,19 @@ export function createGame(
   );
   const point = new T.Vector3();
   const pointer = new T.Vector2();
-  function slotAt(x: number, y: number): number | "board" | "hall" | "leader" {
+  function slotAt(x: number, y: number): number | "board" | "hall" | "leader" | { slot: number; exhibit: number } {
     const rect = canvas.getBoundingClientRect();
     ray.setFromCamera(
       pointer.set((2 * (x - rect.left)) / rect.width - 1, 1 - (2 * (y - rect.top)) / rect.height),
       view,
     );
     if (motion.room) {
-      if (!room.targetsDisplay(ray)) return -1;
+      const display = room.targetDisplay(ray);
+      if (display === undefined) return -1;
       const studio = studios.find((s) => s.slug === motion.pose.room);
-      return studio ? studio.slot % lots.length : -1;
+      if (!studio) return -1;
+      const slot = studio.slot % lots.length;
+      return display === "panel" ? slot : { slot, exhibit: display };
     }
     const pin = pins.pick(ray);
     if (pin !== undefined) return pin;
@@ -135,6 +144,7 @@ export function createGame(
   function pick(x: number, y: number) {
     const slot = slotAt(x, y);
     if (typeof slot === "string") events.award(slot);
+    else if (typeof slot === "object") events.pick(slot.slot, slot.exhibit);
     else if (slot >= 0) events.pick(slot);
     else if (!motion.room && motion.pose.mode === "walk" && ray.ray.intersectPlane(ground, point)) {
       motion.walkTo(point);
@@ -143,6 +153,7 @@ export function createGame(
   const controls = new Controls(canvas, motion, pick, abort.signal);
   function nameAt(x: number, y: number) {
     const slot = slotAt(x, y);
+    if (typeof slot === "object") return "View exhibit " + (slot.exhibit + 1);
     if (slot === "hall") return "Hall of Fame";
     if (slot === "board") return "Weekly leaderboard";
     if (slot === "leader") return "Weekly leader";
@@ -226,8 +237,13 @@ export function createGame(
     hudTime = 0,
     accumulator = 0;
   let lastHud: Hud | undefined;
+  let dimmed = false;
   const step = 1 / 120;
   function update(now: number) {
+    if (dimmed && now - last < 1000 / 15 - 1) {
+      frame = requestAnimationFrame(update);
+      return;
+    }
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
     last = now;
     elapsed += dt;
@@ -292,9 +308,10 @@ export function createGame(
     }
     hover(now, controls.paused || editing);
     events.move(p, now);
-    if (!lastMeasure) lastMeasure = now;
-    frames++;
-    if (dt > 0.032) slowFrames++;
+    if (!dimmed && lastMeasure) {
+      frames++;
+      if (dt > 0.032) slowFrames++;
+    } else lastMeasure = now;
     if (now - lastMeasure > 1500) {
       fps = Math.round((frames * 1000) / (now - lastMeasure));
       viewport.adapt(fps, slowFrames / frames);
@@ -320,6 +337,7 @@ export function createGame(
         motion.heading !== lastHud.heading ||
         fps !== lastHud.fps ||
         camera.mode !== lastHud.cameraMode ||
+        motion.followCamera !== lastHud.followCamera ||
         race ||
         lastHud.race
       ) {
@@ -330,6 +348,7 @@ export function createGame(
           fps,
           first: camera.first,
           cameraMode: camera.mode,
+          followCamera: motion.followCamera,
           race: race && { elapsed: race.elapsed, index: race.index, flight: race.flight, boat: race.boat },
         };
         events.hud(lastHud);
@@ -341,6 +360,7 @@ export function createGame(
     cancelAnimationFrame(frame);
     controls.clear();
     last = frames = slowFrames = lastMeasure = 0;
+    accumulator = 0;
     if (!document.hidden) frame = requestAnimationFrame(update);
   }
   document.addEventListener("visibilitychange", visibility, { signal: abort.signal });
@@ -377,7 +397,9 @@ export function createGame(
         ),
       );
     },
-    pause(active: boolean) {
+    pause(active: boolean, animate = false) {
+      dimmed = active && !animate;
+      last = lastMeasure = frames = slowFrames = 0;
       controls.paused = active;
       controls.clear();
     },
@@ -474,6 +496,12 @@ export function createGame(
         motion.room ? 0.62 : 0.52,
         max,
       );
+    },
+    setFollow(follow: boolean) {
+      motion.followCamera = follow;
+      try {
+        localStorage.setItem(followKey, follow ? "on" : "off");
+      } catch {}
     },
     camera(mode?: CameraMode) {
       if (motion.room) return;

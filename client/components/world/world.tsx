@@ -27,7 +27,7 @@ import { nearSlot } from "@/lib/world/engine";
 import { isPick, isPreview, record, updateStudio } from "@/lib/world/directory";
 import { areaForSlot } from "@/lib/world/weekly";
 import { landmarkAt, lots } from "@/lib/world/layout";
-import { defaultFurniture } from "@/lib/world/interior/furniture";
+import { defaultFurniture, onDisplay } from "@/lib/world/interior/furniture";
 import { SaveProject } from "./studio";
 import { Furnish } from "./furnish";
 import type { Studio, World } from "@/lib/world/types";
@@ -99,7 +99,7 @@ function Proximity({ w }: { w: WorldState }) {
           </header>
           <p>{studio.guide?.update || studio.description || new URL(studio.url).hostname}</p>
           <button className="mw-discovery-link" onClick={() => w.openStudio(studio)}>
-            {studio.furniture?.some(item => item.note || item.url) ? "View exhibits" : "Project details"}
+            {studio.furniture?.some(onDisplay) ? "View exhibits" : "Project details"}
             <IconChevronRight size={15}/>
           </button>
         </aside>

@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useDiscovery, useSharedSaves } from "@/components/world/use-discovery";
 import { createAudio } from "@/lib/world/audio";
 import { displayTime, souvenirs } from "@/lib/world/activities";
 import { isPick, personalDirectory, directoryData, updateStudio } from "@/lib/world/directory";
@@ -18,6 +19,7 @@ export type Panel =
   | "furnish"
   | "map"
   | "studio"
+  | "tour"
   | "design"
   | "avatar"
   | "menu"
@@ -66,6 +68,10 @@ export function useWorld(world: World | null, target: string, origin: string) {
     return me && progress.draft && sessionStorage.getItem("marcel:world:publish") ? "design" : null;
   });
   const [selected, setSelected] = useState(project ? "preview:" + project : "");
+  const discovery = useDiscovery();
+  const [focusedExhibit, focusExhibit] = useState<number>();
+  const [tourOrigin, setTourOrigin] = useState<Panel>(null);
+  useSharedSaves(me?.id ?? "guest", progress.saved, patch);
   const [mapStart, setMapStart] = useState<"Projects" | "Places" | "Mine">("Projects");
   const [plot, setPlot] = useState<number | null>(null);
   function openMap(tab: "Projects" | "Places" | "Mine") {
@@ -118,7 +124,17 @@ export function useWorld(world: World | null, target: string, origin: string) {
     setPanel(null);
     canvas.current?.focus({ preventScroll: true });
   }
-  function openStudio(s: Studio) {
+  function present(s: Studio) {
+    if (panel !== "tour") setTourOrigin(panel);
+    setSelected(s.slug);
+    setPanel("tour");
+  }
+  function backFromTour() {
+    if (tourOrigin) setPanel(tourOrigin);
+    else close();
+  }
+  function openStudio(s: Studio, exhibit?: number) {
+    focusExhibit(exhibit);
     setSelected(s.slug);
     setPanel("studio");
   }
@@ -226,13 +242,13 @@ export function useWorld(world: World | null, target: string, origin: string) {
     setMessages((prev) => prev.filter((m) => m.id !== id));
     toast("Player muted for this visit.");
   }
-  const onPick = useEffectEvent((slot: number) => {
+  const onPick = useEffectEvent((slot: number, exhibit?: number) => {
     if (slot >= lots.length) {
       setPanel(landmarks.find((l) => l.slot === slot)?.panel ?? null);
       return;
     }
     const found = studios.find((s) => s.slot === slot + hud.pose.district * lots.length);
-    if (found) openStudio(found);
+    if (found) openStudio(found, exhibit);
     else designAt(slot + hud.pose.district * lots.length);
   });
   const onAward = useEffectEvent((place: "hall" | "leader" | "board") => {
@@ -300,7 +316,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
     }
     game.current = runtime;
     runtime?.setRankings(rankings, winners);
-    runtime?.pause(!!panel);
+    runtime?.pause(!!panel, panel === "furnish" || panel === "tour");
     if (target || project) {
       if (target && !studios.some((s) => s.slug === target))
         toast("Studio unavailable. Explore the city instead.");
@@ -390,7 +406,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
     return () => clearTimeout(timeout);
   }, [panel, studios, hud.pose.room]);
   useEffect(() => {
-    game.current?.pause(!!panel);
+    game.current?.pause(!!panel, panel === "furnish" || panel === "tour");
   }, [panel]);
   useEffect(() => {
     game.current?.setNight(progress.night);
@@ -408,6 +424,10 @@ export function useWorld(world: World | null, target: string, origin: string) {
   return {
     canvas,
     hoverLabel,
+    discovery,
+    present,
+    backFromTour,
+    focusedExhibit,
     mapStart,
     openMap,
     plot,

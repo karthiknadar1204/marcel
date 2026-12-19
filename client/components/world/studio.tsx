@@ -432,7 +432,7 @@ export function StudioDetails({ w }: { w: WorldState }) {
       </div>
       {s.description && <p>{s.description}</p>}
       <Guide value={s.guide} />
-      <FurnitureNotes studio={s} />
+      <FurnitureNotes studio={s} focus={w.focusedExhibit} />
       {!draft && !inactive && (
         <a className="mw-discovery-link" href={"/world/discover/" + s.slug} target="_blank" rel="noopener">
           Public project page <IconArrowUpRight size={16}/>
