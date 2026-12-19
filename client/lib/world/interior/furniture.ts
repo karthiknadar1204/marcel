@@ -33,6 +33,10 @@ export const defaultFurniture: Furniture[] = [
   { kind: "plant", x: 5, z: 3.75, turn: 0 },
 ]
 
+export function onDisplay(item: Furniture) {
+  return Boolean(item.note || item.url || item.image)
+}
+
 export function footprint({ x, z, kind, turn, scale }: Furniture): Obstacle {
   const item = furnitureOptions.find((option) => option.kind === kind)
   if (!item) throw new Error("Unknown furniture type")

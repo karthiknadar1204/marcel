@@ -33,7 +33,8 @@ export function studioRoom(city: Scene) {
   outline.renderOrder = 20;
   outline.visible = false;
   scene.add(outline);
-  const lens = new PerspectiveCamera(44, 1, 0.05, 520);
+  const viewDistance = 75;
+  const lens = new PerspectiveCamera(44, 1, 0.05, viewDistance);
   const floor = new Plane(new Vector3(0, 1, 0), 0);
   const ray = new Raycaster();
   const eye = new Vector3();
@@ -70,6 +71,9 @@ export function studioRoom(city: Scene) {
           studio.slug,
           studio.url,
           studio.name,
+          studio.description,
+          studio.category,
+          studio.guide,
           studio.color,
           studio.banner,
           studio.furniture,
@@ -121,10 +125,8 @@ export function studioRoom(city: Scene) {
     get stage() {
       return editing ? scene : city;
     },
-    targetsDisplay(ray: Raycaster) {
-      if (editing || !inside) return false;
-      if (ray.intersectObject(inside.panel).length) return true;
-      return inside.exhibits.length > 0 && ray.intersectObjects(inside.exhibits, true).length > 0;
+    targetDisplay(ray: Raycaster) {
+      if (!editing) return inside?.targetDisplay(ray);
     },
     attach(player: Group, peers: Group) {
       space.add(player, peers);
@@ -159,6 +161,7 @@ export function studioRoom(city: Scene) {
         space.localToWorld(eye);
         space.localToWorld(look);
       }
+      lens.far = editing ? Math.max(viewDistance, eye.distanceTo(look) + 12) : viewDistance;
       lens.position.copy(eye);
       lens.lookAt(look);
       lens.setViewOffset(w, h, 0, 0, width, height);

@@ -1,5 +1,6 @@
-import { CanvasTexture, Sprite, SpriteMaterial, SRGBColorSpace, type Group, type Object3D } from "three";
+import { CanvasTexture, Sprite, SpriteMaterial, SRGBColorSpace, type Group, type Object3D, type Raycaster } from "three";
 import type { Furniture } from "../types";
+import { onDisplay } from "./furniture";
 
 const heights: Record<Furniture["kind"], number> = {
   arcade: 2.4,
@@ -44,20 +45,35 @@ function marker(number: number) {
   return sprite;
 }
 
-export function exhibits(root: Group, models: Group) {
+export function pickDisplay(ray: Raycaster, targets: Object3D[]): "panel" | number | undefined {
+  const hit = ray.intersectObjects(targets, true)[0];
+  if (!hit) return;
+  const { object } = hit;
+  return object.userData.exhibit ?? object.parent?.userData.exhibit ?? "panel";
+}
+
+export function exhibits(root: Group, models: Group, panel: Object3D) {
   const pins: Sprite[] = [];
-  const targets: Object3D[] = [];
+  const targets = [panel];
   return {
-    targets,
+    targetDisplay(ray: Raycaster) {
+      return pickDisplay(ray, targets);
+    },
     arrange(items: Furniture[]) {
       let count = 0;
-      targets.length = 0;
+      targets.length = 1;
       items.forEach((item, index) => {
-        if (!item.note && !item.url) return;
+        const object = models.children[index];
+        if (!onDisplay(item)) {
+          delete object.userData.exhibit;
+          if (item.kind === "screen") targets.push(object);
+          return;
+        }
         const pin = (pins[count] ??= marker(count + 1));
         if (!pin.parent) root.add(pin);
         pin.position.set(item.x, heights[item.kind] * (item.scale ?? 1) + 0.46, item.z);
-        targets.push(pin, models.children[index]);
+        pin.userData.exhibit = object.userData.exhibit = count;
+        targets.push(pin, object);
         count++;
       });
       for (let i = count; i < pins.length; i++) pins[i].removeFromParent();

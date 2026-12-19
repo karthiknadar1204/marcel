@@ -16,7 +16,7 @@ export function createInterior(scene: Scene | Group, studio: Studio) {
   const boards = floor(root, studio.color)
   const project = display(root, studio)
   const models = furnishing(root, studio.color, project.screen)
-  const pins = exhibits(root, models.models)
+  const pins = exhibits(root, models.models, project.panel)
   const obstacles: Obstacle[] = []
   function layout(items: Furniture[]) {
     models.arrange(items)
@@ -30,8 +30,7 @@ export function createInterior(scene: Scene | Group, studio: Studio) {
   return {
     root,
     obstacles,
-    panel: project.panel,
-    exhibits: pins.targets,
+    targetDisplay: pins.targetDisplay,
     models: models.models,
     layout,
     update: shell.update,
