@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Group, Mesh, PlaneGeometry, Raycaster, Vector3 } from "three";
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, Raycaster, Vector3 } from "three";
 import { pickDisplay } from "../lib/world/interior/exhibits";
 import { onDisplay } from "../lib/world/interior/furniture";
 import { furnishing } from "../lib/world/interior/objects";
@@ -29,7 +29,7 @@ test("art without a note gets its own display number while bare furniture stays 
 
 test("a click picks the nearest exhibit ahead of the back wall, including exhibit zero", () => {
   const root = new Group();
-  const wall = new Mesh(new PlaneGeometry(5.6, 2.92));
+  const wall = new Mesh(new PlaneGeometry(5.6, 2.92), new MeshBasicMaterial());
   wall.position.set(0, 1.87, -4.745);
   root.add(wall);
   const stage = furnishing(root, "#224488");
