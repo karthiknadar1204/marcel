@@ -12,7 +12,7 @@ type Props = {
   proposal: Proposal | null;
   disabled: boolean;
   preview: (design: Proposal | null) => void;
-  apply: (pieces: Furniture[]) => void;
+  apply: (pieces: Furniture[], keepSelection: boolean) => void;
 };
 
 function MiniPlan({ pieces }: { pieces: Furniture[] }) {
@@ -29,9 +29,10 @@ function MiniPlan({ pieces }: { pieces: Furniture[] }) {
 
 export function FurnitureDesign({ studio, items, proposal, disabled, preview, apply }: Props) {
   const pieces = proposal?.pieces ?? items;
+  const generated = projectDesign(studio);
   function update(next: Furniture[]) {
     if (proposal) preview({ ...proposal, pieces: next });
-    else apply(next);
+    else apply(next, true);
   }
   return (
     <div className="mw-design">
@@ -44,16 +45,12 @@ export function FurnitureDesign({ studio, items, proposal, disabled, preview, ap
           </div>
         </div>
       ) : (
-        <button
-          className="mw-design-trigger"
-          disabled={disabled}
-          onClick={() => preview(projectDesign(studio))}
-        >
+        <button className="mw-design-trigger" disabled={disabled} onClick={() => preview(generated)}>
           <IconWand size={19} />
           <span>
             <strong>Preview project design</strong>
             <small>
-              {new URL(studio.url).hostname} · {projectDesign(studio).name}
+              {new URL(studio.url).hostname} · {generated.name}
             </small>
           </span>
         </button>
@@ -67,12 +64,15 @@ export function FurnitureDesign({ studio, items, proposal, disabled, preview, ap
       <div className="mw-palettes">
         {palettes(studio).map(({ name, tones }) => {
           const next = recolour(pieces, tones);
+          const active = !!pieces.length && pieces.every((item, i) => item.color === next[i].color);
           return (
             <button
               key={name}
-              aria-pressed={!!pieces.length && pieces.every((item, i) => item.color === next[i].color)}
+              aria-pressed={active}
               disabled={disabled || !pieces.length}
-              onClick={() => update(next)}
+              onClick={() => {
+                if (!active) update(next);
+              }}
             >
               <span>
                 {tones.map((color, i) => (
@@ -94,7 +94,7 @@ export function FurnitureDesign({ studio, items, proposal, disabled, preview, ap
                 aria-pressed={items === preset}
                 disabled={disabled}
                 onClick={() => {
-                  if (items !== preset) apply(preset);
+                  if (items !== preset) apply(preset, false);
                 }}
               >
                 <MiniPlan pieces={preset} />

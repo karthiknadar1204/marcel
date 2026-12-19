@@ -33,6 +33,9 @@ test("a rebuild previews, cancels and applies in one undo step without overwriti
   await page.keyboard.press("Escape");
   await expect(pieces).toHaveCount(0);
   await preview.click();
+  await button(page, "Close preview").click();
+  await expect(pieces).toHaveCount(0);
+  await preview.click();
   await page.reload();
   await button(page, "Decorate").click();
   await expect(page.getByText("Draft restored")).toBeVisible();

@@ -79,7 +79,7 @@ export function FurnitureInspector({
           data-exhibit={!!(selected?.note || selected?.url)}
           onClick={exhibit}
         >
-          <IconMessageCirclePlus size={17} />
+          <IconMessageCirclePlus size={17} /> <span>Note</span>
         </button>
         <button title="Rotate (R)" onClick={rotate} aria-label="Rotate">
           <IconRotateClockwise size={17} />

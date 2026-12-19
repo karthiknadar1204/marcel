@@ -60,8 +60,12 @@
 .mw-inventory .mw-row > svg:first-child { width: 32px; height: 32px; }
 .mw-inventory .mw-row > svg:not(:first-child) { width: 16px; height: 16px; }
 .mw-inventory p { text-align: center; margin: 15px auto; }
-.mw-furnish-tools button[data-exhibit] { color: #15584b; background: #ebf3ef; }
+.mw-furnish-tools button[data-exhibit] { width:auto; padding-inline:7px; font-size:12px; font-weight:560; color: #15584b; background: #ebf3ef; }
 .mw-furnish-tools button[data-exhibit=true] { color: white; background: #166957; }
+@media (max-width: 342px), (max-width: 745px) and (min-width: 681px), (orientation: landscape) and (max-height: 540px) {
+  .mw-furnish-tools button[data-exhibit] { padding-inline:0; width:30px; }
+  .mw-furnish-tools button[data-exhibit] span { display:none; }
+}
 .mw-furnish-tools strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mw-exhibit-editor {
   width: min(372px, calc(100vw - 24px));

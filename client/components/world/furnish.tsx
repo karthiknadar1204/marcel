@@ -481,7 +481,12 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
             <p>{studio.name}</p>
           </div>
           <div className="mw-item-count">{visible.length} / 24</div>
-          <button className="mw-icon" onClick={cancel} disabled={saving} aria-label="Close without saving">
+          <button
+            className="mw-icon"
+            onClick={() => (proposal ? previewDesign(null) : cancel())}
+            disabled={saving}
+            aria-label={proposal ? "Close preview" : "Close without saving"}
+          >
             <IconX />
           </button>
         </header>
@@ -509,7 +514,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
               proposal={proposal}
               disabled={saving}
               preview={previewDesign}
-              apply={(pieces) => apply(pieces, 0, true)}
+              apply={(pieces, keepSelection) => apply(pieces, keepSelection ? index : 0, true)}
             />
           )}
           {mode === "In room" && (
