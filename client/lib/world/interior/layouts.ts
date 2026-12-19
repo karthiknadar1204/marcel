@@ -33,9 +33,42 @@ const gallery: Furniture[] = [
   { kind: "lamp", x: 5, z: 4, turn: 0 },
 ];
 
-export const layouts: { name: string; pieces: Furniture[] }[] = [
-  { name: "Workspace", pieces: defaultFurniture },
-  { name: "Arcade lounge", pieces: arcade },
-  { name: "Gallery", pieces: gallery },
+const lab: Furniture[] = [
+  { kind: "desk", x: -3.5, z: -2, turn: 0 },
+  { kind: "chair", x: -3.5, z: -0.5, turn: 2 },
+  { kind: "desk", x: 3.5, z: -2, turn: 0 },
+  { kind: "chair", x: 3.5, z: -0.5, turn: 2 },
+  { kind: "lamp", x: -5.25, z: -4, turn: 0 },
+  { kind: "lamp", x: 5.25, z: -4, turn: 0 },
+  { kind: "pedestal", x: -3, z: -4, turn: 0 },
+  { kind: "pedestal", x: 3, z: -4, turn: 0 },
+  { kind: "rug", x: -3.25, z: 2.75, turn: 0 },
+  { kind: "sofa", x: -3.25, z: 3.5, turn: 2 },
+  { kind: "screen", x: 5.25, z: 2.5, turn: 1 },
+  { kind: "bench", x: 2, z: 2.5, turn: 3 },
+];
+
+const makerspace: Furniture[] = [
+  { kind: "shelf", x: -4, z: -4.25, turn: 0 },
+  { kind: "shelf", x: 4, z: -4.25, turn: 0 },
+  { kind: "poster", x: -5.25, z: -2, turn: 3 },
+  { kind: "counter", x: 4.5, z: -1, turn: 1 },
+  { kind: "bench", x: 2.5, z: -1, turn: 3 },
+  { kind: "rug", x: -3.5, z: 1.25, turn: 0 },
+  { kind: "table", x: -3.5, z: 1.25, turn: 0 },
+  { kind: "sofa", x: -3.5, z: -0.25, turn: 0 },
+  { kind: "sofa", x: -3.5, z: 2.75, turn: 2 },
+  { kind: "lamp", x: -5, z: 4.25, turn: 0 },
+  { kind: "planter", x: 3.5, z: 1.25, turn: 0 },
+  { kind: "desk", x: 3.5, z: 2.5, turn: 0 },
+  { kind: "chair", x: 3.5, z: 4, turn: 2 },
+];
+
+export const layouts: { name: string; pieces: Furniture[]; category?: string }[] = [
+  { name: "Workspace", pieces: defaultFurniture, category: "saas" },
+  { name: "Arcade lounge", pieces: arcade, category: "games" },
+  { name: "Gallery", pieces: gallery, category: "creative" },
+  { name: "Demo lab", pieces: lab, category: "ai" },
+  { name: "Makerspace", pieces: makerspace, category: "opensource" },
   { name: "Empty studio", pieces: [] },
 ];

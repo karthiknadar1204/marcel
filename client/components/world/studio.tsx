@@ -10,7 +10,8 @@ import {
   type Category,
 } from "@/lib/world/weekly";
 import { studioLogo, studioColor, artworkColor, siteArtwork } from "@/lib/world/identity";
-import { layouts } from "@/lib/world/interior/layouts";
+import { projectDesign } from "@/lib/world/interior/design";
+import { FurnitureNotes } from "./furniture-notes";
 import { useState } from "react";
 import { IconArrowUpRight, IconBookmark, IconBookmarkFilled, IconCopy, IconFlag } from "@tabler/icons-react";
 import type { WorldState } from "@/hooks/use-world";
@@ -86,10 +87,6 @@ export function StudioForm({ w }: { w: WorldState }) {
   const url = project?.url ?? raw;
   const color = accent || studioColor(url);
   const mark = studioLogo({ url, banner });
-  const layout = layouts.find(
-    (l) =>
-      l.name === (category === "games" ? "Arcade lounge" : category === "creative" ? "Gallery" : "Workspace"),
-  )!;
   const [useIcon, setUseIcon] = useState(!draft);
   const title =
     name.trim() ||
@@ -130,7 +127,7 @@ export function StudioForm({ w }: { w: WorldState }) {
         !existing && !banner && useIcon ? await siteArtwork(address).catch(() => undefined) : undefined;
       if (!accent && art?.color) look.color = art.color;
       const artwork = art?.banner ?? banner;
-      const furniture = draft?.furniture ?? layout.pieces;
+      const furniture = draft?.furniture ?? projectDesign({ ...look, url: address }).pieces;
       if (!publish) {
         const used = new Set(
           w.studios.filter((s) => !isPick(s) && s.slug !== "private-draft").map((s) => s.slot),
@@ -429,6 +426,7 @@ export function StudioDetails({ w }: { w: WorldState }) {
         <b>{categoryName(s.category)}</b> · {new URL(s.url).hostname}
       </div>
       {s.description && <p>{s.description}</p>}
+      <FurnitureNotes studio={s} />
       {s.status === "queued" && (
         <div className="mw-queue-note">
           Queue position {s.queuePosition}. You’ll move in as soon as a plot opens. All {capacity} plots reset

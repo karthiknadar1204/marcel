@@ -1,0 +1,22 @@
+.mw-exhibits {
+  background: #f2f5f3;
+  padding: 12px;
+  border-radius: 14px;
+}
+.mw-exhibits h3 { font-weight: 630; font-size: 13px; }
+.mw-exhibit {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+.mw-exhibit + .mw-exhibit { border-top: 1px solid var(--line); }
+.mw-exhibit:last-child { padding-bottom: 0; }
+.mw-exhibit > svg, .mw-exhibit i { width: 40px; height: 40px; }
+.mw-exhibit i { background: center / cover; border-radius: 7px; }
+.mw-exhibit small { color: #586860; font-size: 11px; }
+.mw-exhibit a { color: #136b58; font-size: 13px; font-weight: 600; }
+.mw-exhibit a:hover { text-decoration: underline; }
+.mw-exhibit a svg { display: inline; vertical-align: middle; }
