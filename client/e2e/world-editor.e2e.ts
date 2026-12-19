@@ -69,3 +69,24 @@ test("furniture can be dragged from the catalog onto the plan and explicitly dis
   await expect(button(page, "Save layout")).toBeDisabled();
   await expect(page.getByText("Draft restored")).toHaveCount(0);
 });
+
+test("Escape during a drag restores the furniture and keeps earlier changes", async ({ page }) => {
+  await studio(page);
+  await button(page, "Add plant").click();
+  await button(page, "Floor plan").click();
+  const floor = page.getByLabel("Studio floor plan");
+  const plant = floor.locator("[data-kind=plant]");
+  const before = await plant.getAttribute("style");
+  const bounds = await floor.boundingBox();
+  if (!bounds) throw new Error("Missing floor plan");
+  await plant.hover();
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width / 4, bounds.y + bounds.height / 4, { steps: 6 });
+  await expect(plant).not.toHaveAttribute("style", before!);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(plant).toHaveAttribute("style", before!);
+  await expect(button(page, "Save layout")).toBeEnabled();
+  await button(page, "Undo").click();
+  await expect(plant).toHaveCount(0);
+});

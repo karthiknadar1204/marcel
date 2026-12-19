@@ -49,6 +49,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
   const drag = useRef<Drag | null>(null);
   const board = useRef<HTMLDivElement>(null);
   const selected = items[index];
+  const [preview, setPreview] = useState<Furniture | null>(null);
   const draggingKind = useRef<Kind | null>(null);
   useEffect(() => {
     game?.highlight(selected);
@@ -138,6 +139,13 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
     if (selected) replace(index, { ...selected, turn: (selected.turn + 1) % 4 });
   }
 
+  function cancelDrag() {
+    const active = drag.current;
+    drag.current = null;
+    if (active?.changed) undo();
+    warn("");
+  }
+
   const key = useEffectEvent((event: KeyboardEvent) => {
     if (saving || event.altKey || (drag.current && event.key !== "Escape")) return;
     const modifier = event.metaKey || event.ctrlKey;
@@ -148,8 +156,10 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
     )
       return;
     const delta = event.shiftKey ? 0.5 : 0.25;
-    if (event.key === "Escape") cancel();
-    else if (modifier && event.code === "KeyZ" && !event.repeat) {
+    if (event.key === "Escape") {
+      if (drag.current) cancelDrag();
+      else if (!event.repeat) cancel();
+    } else if (modifier && event.code === "KeyZ" && !event.repeat) {
       if (event.shiftKey) redo();
       else undo();
     } else if (!selected || modifier) return;
@@ -261,11 +271,13 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
     e.dataTransfer.dropEffect = reason ? "none" : "copy";
     if (e.type === "drop") {
       draggingKind.current = null;
+      setPreview(null);
       if (!reason) apply([...items, item], items.length, true);
       return;
     }
     warn(reason);
-    if (!plan) game?.highlight(reason ? undefined : item);
+    if (plan) setPreview(item);
+    else game?.highlight(reason ? undefined : item);
   }
 
   const imageCount = items.reduce((count, piece) => count + Number(!!piece.image), 0);
@@ -311,9 +323,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
         onLostPointerCapture={() => {
           drag.current = null;
         }}
-        onPointerCancel={() => {
-          drag.current = null;
-        }}
+        onPointerCancel={cancelDrag}
         onWheel={(e) => game?.zoomEditor(e.deltaY)}
       >
         <div className="mw-glass mw-orbit-info">Drag furniture to move it · Drag empty space to rotate</div>
@@ -331,14 +341,17 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
             onDrop={placeFromCatalog}
             onPointerDown={start}
             onPointerMove={move}
-            onPointerCancel={() => {
-              drag.current = null;
-            }}
+            onPointerCancel={cancelDrag}
             onLostPointerCapture={() => {
               drag.current = null;
             }}
           >
             <div className="mw-entry" aria-hidden />
+            {preview && (
+              <div className="mw-drop-preview" aria-hidden data-blocked={!!issue} style={position(preview)}>
+                <PlanIcon {...preview} />
+              </div>
+            )}
             {items.map((item, i) => {
               return (
                 <button
@@ -354,7 +367,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
                   }}
                   style={position(item)}
                 >
-                  <PlanIcon kind={item.kind} />
+                  <PlanIcon {...item} />
                 </button>
               );
             })}
@@ -428,7 +441,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
                   <span className="mw-mini-plan" aria-hidden>
                     {pieces.map((piece, i) => (
                       <span key={i} data-kind={piece.kind} style={position(piece)}>
-                        <PlanIcon kind={piece.kind} />
+                        <PlanIcon {...piece} />
                       </span>
                     ))}
                   </span>
@@ -441,7 +454,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
             <div className="mw-inventory">
               {items.map((piece, i) => (
                 <button className="mw-row" key={i} aria-pressed={i === index} onClick={() => select(i)}>
-                  <PlanIcon kind={piece.kind} />
+                  <PlanIcon {...piece} />
                   <span>{labels[piece.kind]}</span>
                   <small>{i + 1}</small>
                 </button>
@@ -456,6 +469,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
               disabled={saving || items.length >= 24}
               drag={(kind) => {
                 if (!kind && draggingKind.current) {
+                  setPreview(null);
                   game?.highlight(selected);
                   warn("");
                 }

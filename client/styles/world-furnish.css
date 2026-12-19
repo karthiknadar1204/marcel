@@ -163,12 +163,9 @@
 .mw-floor-frame {
   width:min(100cqw, 118cqh, 920px);
   box-shadow:0 4px 0 #ae855d, 0 18px 54px #24392826;
-}
-.mw-floor-frame {
   background: #d8aa78;
   padding: 5px;
   border-radius: 10px;
-
 }
 .mw-floor {
   position: relative;
@@ -224,6 +221,21 @@
   box-shadow: 0 0 0 2px white;
 }
 .mw-floor button[aria-pressed=true]:not([data-kind="rug"]) { z-index: 2; }
+.mw-drop-preview {
+  position: absolute;
+  border-radius: 4px;
+  z-index: 3;
+  pointer-events: none;
+  outline: 2px dashed #13776d;
+  outline-offset: 3px;
+  background: #dafce8;
+  opacity: .8;
+}
+.mw-drop-preview[data-blocked=true] {
+  outline-color: #be4234;
+  background: #ffd4c9;
+}
+.mw-drop-preview svg,
 .mw-floor button svg {
   display: block;
   width: 100%;
