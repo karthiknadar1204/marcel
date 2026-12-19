@@ -34,6 +34,21 @@ test("two guests see the same weekly entry, independent ballots and a live withd
     expect(result.status()).toBe(201);
     slug = (await result.json()).studio.slug;
     await button(page, "Enter studio").click();
+    await button(page, "Decorate").click();
+    await button(page, "Layouts").click();
+    await button(page, "Empty studio").click();
+    await button(page, "Furniture").click();
+    await button(page, "Add framed poster").click();
+    const buffer = await page.locator(".mw-catalog").screenshot();
+    await page.getByLabel("Choose artwork").setInputFiles({ name: "art.png", mimeType: "image/png", buffer });
+    await expect(button(page, "Remove image")).toBeVisible();
+    const artPath = "/api/world/studios/" + slug + "/art/0";
+    const images: number[] = [];
+    visitor.on("response", (response) => {
+      if (new URL(response.url()).pathname === artPath) images.push(response.status());
+    });
+    await button(page, "Save layout").click();
+    await expect(button(page, "Decorate")).toBeVisible();
     const entry = visitor.locator(".mw-entrant").filter({ hasText: name });
     await expect(entry).toContainText("Neon District");
     await button(visitor, "Upvote " + name).click();
@@ -45,7 +60,11 @@ test("two guests see the same weekly entry, independent ballots and a live withd
     await entry.locator(".mw-row").click();
     await expect(button(visitor, "Enter studio")).toBeVisible();
     await expect(button(visitor, "Edit studio")).toHaveCount(0);
-    await button(visitor, "Close").click();
+    expect(images).toEqual([]);
+    await button(visitor, "Enter studio").click();
+    await expect.poll(() => images).toEqual([200]);
+    await expect(button(visitor, "Decorate")).toHaveCount(0);
+    await button(visitor, "Leave studio").click();
     await visitor.keyboard.press("l");
     await page.locator(".mw-indoor .mw-row").click();
     await button(page, "Remove studio").click();

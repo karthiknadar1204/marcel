@@ -65,3 +65,12 @@ test("the studio interior fits the street pavilion in each district and in the d
     shell.dispose();
   }
 });
+
+test("room artwork is restricted to Marcel images and known file formats", () => {
+  const poster = { kind: "poster", x: 0, z: 0, turn: 0 };
+  const route = "/api/world/studios/green-room/art/23?v=1761621000000";
+  assert.ok(layoutSchema.safeParse([{ ...poster, image: route }]).success);
+  for (const image of [route.replace("/23?", "/24?"), "https://example.org" + route, route + "&x=1"]) {
+    assert.equal(layoutSchema.safeParse([{ ...poster, image }]).success, false);
+  }
+});

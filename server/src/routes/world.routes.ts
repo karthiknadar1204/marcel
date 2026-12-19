@@ -27,6 +27,7 @@ worldRoutes.use('*', worldRequest, validateMutation, bodyLimit({
 worldRoutes.get('/', worldIdentity, world.getWorld);
 worldRoutes.get('/weeks/:date/banner', world.winnerBanner);
 worldRoutes.get('/studios/:slug/banner', world.studioBanner);
+worldRoutes.get('/studios/:slug/art/:index', world.studioArt);
 worldRoutes.get('/designs/:slug/banner', worldIdentity, world.designBanner);
 worldRoutes.post('/studios/:slug/event', limitRequests(240), world.recordEvent);
 worldRoutes.put('/me', signedIn, limitRequests(120), world.updatePlayer);

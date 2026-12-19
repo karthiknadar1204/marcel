@@ -140,6 +140,14 @@ export async function vote(slug: string, voter: string, week: string) {
   return added.rows.length > 0;
 }
 
+export async function getArtwork(slug: string, index: number) {
+  const [row] = await previewDb.select({
+    image: sql<string | null>`${worldStudios.furniture} -> ${index}::int ->> 'image'`,
+  }).from(worldStudios).where(and(eq(worldStudios.slug, slug), isNotNull(worldStudios.slot)));
+  if (!row?.image) throw missingStudio();
+  return row.image;
+}
+
 export async function getBanner(slug: string) {
   const [row] = await previewDb.select({ banner: worldStudios.banner }).from(worldStudios)
     .where(and(eq(worldStudios.slug, slug), isNotNull(worldStudios.slot)));

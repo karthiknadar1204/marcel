@@ -1,6 +1,6 @@
 import type { Context, Handler } from 'hono';
 import type { WorldEnv } from '../middleware/world';
-import { getBanner, getDesignBanner, getWinnerBanner } from '../repositories/world';
+import { getArtwork, getBanner, getDesignBanner, getWinnerBanner } from '../repositories/world';
 import * as world from '../services/world';
 import { playerUpdate, studioCreate, studioEvent, studioPatch, studioVote } from '../validators/world';
 
@@ -41,21 +41,27 @@ export const removeStudio: StudioHandler = async c => {
   return c.json({ ok: true });
 };
 
-export const studioBanner: StudioHandler = async c => sendBanner(c, await getBanner(c.req.param('slug')), false);
+export const studioArt: Handler<WorldEnv, '/studios/:slug/art/:index'> = async c => {
+  const { slug, index } = c.req.param();
+  if (!/^(?:[0-9]|1[0-9]|2[0-3])$/.test(index)) return c.notFound();
+  return sendImage(c, await getArtwork(slug, Number(index)), false);
+};
+
+export const studioBanner: StudioHandler = async c => sendImage(c, await getBanner(c.req.param('slug')), false);
 
 export const designBanner: Handler<WorldEnv, '/designs/:slug/banner'> = async c => {
   c.header('Vary', 'Cookie');
-  return sendBanner(c, await getDesignBanner(c.get('identity'), c.req.param('slug')), true);
+  return sendImage(c, await getDesignBanner(c.get('identity'), c.req.param('slug')), true);
 };
 
 export const winnerBanner: Handler<WorldEnv, '/weeks/:date/banner'> = async c => {
   const date = c.req.param('date');
   const start = new Date(date);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(start.getTime())) return c.notFound();
-  return sendBanner(c, await getWinnerBanner(start), false);
+  return sendImage(c, await getWinnerBanner(start), false);
 };
 
-function sendBanner(c: Context<WorldEnv>, image: string, privateImage: boolean) {
+function sendImage(c: Context<WorldEnv>, image: string, privateImage: boolean) {
   const [header, content] = image.split(',');
   c.header('Content-Type', header.startsWith('data:image/png;') ? 'image/png' : 'image/jpeg');
   if (!privateImage) c.header('Cache-Control', 'public, max-age=300');

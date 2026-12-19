@@ -364,11 +364,21 @@ test.skipIf(!process.env.TEST_BRANCH)('studio layout and indoor player position 
     expect((await owner.send('PATCH', base, { name: 'Reopened' })).status).toBe(200);
     const restored = await visitor.get();
     expect(restored.me.pose).toEqual(inside);
-    expect(restored.studios).toContainEqual(expect.objectContaining({ slug: studio.slug, name: 'Reopened', furniture }));
+    const art = path + base + '/art/' + (furniture.length - 1);
+    const visitorLayout = [...furniture.slice(0, -1), { ...poster, image: expect.stringContaining(art + '?v=') }];
+    expect(restored.studios).toContainEqual(expect.objectContaining({
+      slug: studio.slug, name: 'Reopened', furniture: visitorLayout,
+    }));
+    const image = await app.request(art);
+    expect(image.headers.get('Content-Type')).toBe('image/png');
+    expect(Buffer.from(await image.arrayBuffer()).toString('base64')).toBe(png.split(',')[1]);
+    expect((await app.request(path + base + '/art/-1')).status).toBe(404);
+    expect((await app.request(path + base + '/art/0')).status).toBe(404);
     for (const reset of [[], null]) {
       const updated = await owner.send('PATCH', base, { furniture: reset });
       expect(updated.status).toBe(200);
       expect((await updated.json()).studio.furniture).toEqual(reset);
+      expect((await app.request(art)).status).toBe(404);
     }
   } finally {
     await cleanup();

@@ -45,6 +45,20 @@ export function withdrawn(tx: Transaction) {
 }
 
 const active = isNotNull(studios.slot);
+function visibleLayout(identity: Identity | null) {
+  const layout = studios.furniture;
+  if (!identity) return layout;
+  return sql<typeof layout._.data>`case
+    when ${owns(studios, identity)} or ${layout} is null or not (${layout} @? '$[*].image') then ${layout}
+    else (
+      select jsonb_agg(case when piece ? 'image'
+        then jsonb_set(piece, '{image}', to_jsonb('/api/world/studios/' || ${studios.slug}
+          || '/art/' || (position - 1) || '?v=' || (extract(epoch from ${studios.updatedAt}) * 1000)::bigint))
+        else piece end order by position)
+      from jsonb_array_elements(${layout}) with ordinality as items(piece, position)
+    ) end`;
+}
+
 const ranking = sql<number>`row_number() over (
   partition by (${studios.slot} is not null)
   order by ${studios.votes} desc, ${studios.lastVoteAt} asc, ${studios.createdAt} asc, ${studios.slug}
@@ -59,7 +73,7 @@ export function listings(connection: Transaction | typeof previewDb, identity: I
     where ${worldVotes.slug} = ${studios.slug} and ${worldVotes.voter} = ${voter})` : sql<boolean>`false`;
   return connection.select({
     slug: studios.slug, slot: studios.slot, name: studios.name, description: studios.description,
-    category: studios.category, color: studios.color, externalUrl: studios.url, furniture: studios.furniture,
+    category: studios.category, color: studios.color, externalUrl: studios.url, furniture: visibleLayout(identity),
     host: productionRoutes.host, custom: domains.hostname, projectId: studios.projectId, ownerId: studios.ownerId,
     guestKey: studios.guestKey, votes: studios.votes, voted,
     rank: sql<number | null>`case when ${active} then ${ranking} end`,

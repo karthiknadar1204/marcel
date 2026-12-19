@@ -57,7 +57,10 @@ export const furnitureSchema = z.object({
   turn: z.int().min(0).max(3),
   color: color.optional(),
   scale: z.number().min(0.5).max(1.5).optional(),
-  image: z.string().max(20 * 1024).regex(/^data:image\/(jpeg|png);base64,[a-zA-Z0-9+/]+={0,2}$/).optional(),
+  image: z.union([
+    z.string().max(20 * 1024).regex(/^data:image\/(jpeg|png);base64,[a-zA-Z0-9+/]+={0,2}$/),
+    z.string().max(150).regex(/^\/api\/world\/studios\/[a-z0-9-]+\/art\/(?:[0-9]|1[0-9]|2[0-3])\?v=\d+$/),
+  ]).optional(),
 }).refine((item) => !item.image || ["desk", "rug", "poster", "screen"].includes(item.kind));
 export const layoutSchema = z.array(furnitureSchema).max(24)
   .refine((items) => items.filter((item) => item.image).length <= 3);
