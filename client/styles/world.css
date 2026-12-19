@@ -147,7 +147,7 @@
   .mw-touch .mw-stick span {width:45px;height:45px;background:#fff;border-radius:50%;box-shadow:0 3px 10px #2223;}
   .mw-near,.mw-tutorial {bottom:calc(192px + env(safe-area-inset-bottom));}
 }
-@media(max-width:390px){.mw-brand strong{font-size:0}.mw-brand strong::after{content:"World";font-size:14px}.mw-brand .marcel-mark{width:18px;}}
+@media(max-width:390px){.mw-brand .marcel-mark{width:18px;}}
 @media(max-height:540px) {.mw-place,.mw-tutorial,.mw-side button:last-child{display:none}.mw-near{bottom:75px}.mw-location{top:68px;bottom:auto}.mw-radar{width:87px}}
 
 .mw-near .mw-row span { overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }

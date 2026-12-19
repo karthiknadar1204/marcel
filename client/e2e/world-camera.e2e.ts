@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 
-for (const width of [390, 1280]) {
+for (const [width, height] of [[390, 844], [844, 390], [1280, 720]]) {
   test("selecting a view and returning after refresh at " + width, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 720 });
+    await page.setViewportSize({ width, height });
     await page.goto("/world");
     const camera = page.getByRole("button", { name: "Switch camera" });
     const view = page.getByRole("group", { name: "Camera views" });

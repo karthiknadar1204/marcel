@@ -371,7 +371,6 @@ export default function Experience({
                 onClick={() => w.setPanel("leaderboard")}
               >
                 <IconTrophy size={19} />
-
               </button>
               <button
                 className="mw-explore mw-glass"
@@ -380,7 +379,7 @@ export default function Experience({
                 onClick={() => w.openMap("Projects")}
               >
                 <IconSearch size={17} />
-                <span>Explore projects</span>
+                <span>Explore<span> projects</span></span>
               </button>
               <button className="mw-primary" aria-label="Add project" onClick={() => w.designAt(null)}>
                 <IconPlus size={18} />

@@ -113,6 +113,9 @@ test("on a phone the movement stick, the race timer and the map stay accessible"
     await page.goto("/world");
     await ready(page);
     await expect(button(page, "Movement joystick")).toBeVisible();
+    const radar = await button(page, "World map").boundingBox();
+    expect(radar!.y + radar!.height).toBeLessThan(844 / 4);
+    await expect(button(page, "Explore projects")).toBeInViewport({ ratio: 1 });
     await button(page, "Play").tap();
     await page.getByText("Coastal circuit").tap();
     const timer = await page.locator(".mw-race").boundingBox();

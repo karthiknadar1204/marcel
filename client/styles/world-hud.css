@@ -125,6 +125,23 @@
   .mw-header .mw-explore { padding: 0 9px; font-size:12px; }
   .mw-header .mw-count { display: none; }
   .mw-radar { width: 68px; }
+  .mw-location { justify-items: start; }
+  .mw-place { min-height: 23px; font-size: 10px; }
+}
+@media(max-width: 400px) {
+  .mw-explore span span { display: none; }
+}
+@media(max-width: 350px) {
+  .mw-header .mw-explore { width: 40px; justify-content: center; }
+  .mw-header .mw-explore span { display: none; }
+}
+@media(pointer: fine) and (max-width: 850px) {
+  .mw-tutorial .mw-desktop { display: block; }
+  .mw-tutorial .mw-desktop>span:last-child, .mw-tutorial .mw-mobile { display: none; }
+}
+@media(pointer: coarse) {
+  .mw-tutorial .mw-mobile { display: block; }
+  .mw-tutorial .mw-desktop { display: none; }
 }
 @media(max-height:540px) {
   .mw-side .mw-view button,.mw-side .mw-vehicle .mw-exit { display:flex; }
