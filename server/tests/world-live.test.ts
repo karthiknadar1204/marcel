@@ -12,8 +12,35 @@ test('world upgrades require trusted browser origin and valid district', async (
   expect((await app.request('/api/world/live', { headers })).status).toBe(403);
   headers.Origin = origin;
   expect((await app.request('/api/world/live?district=67108864', { headers })).status).toBe(400);
+  expect((await app.request('/api/world/live?watch=1&room=private', { headers })).status).toBe(400);
   expect((await app.request('/api/world/live?room=other%2Froom', { headers })).status).toBe(400);
   expect((await app.request('/api/world/live', { headers: { Origin: origin } })).status).toBe(426);
+});
+
+test('spectators can follow outdoor movement without joining chat or taking player slots', async () => {
+  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: app.fetch, websocket: worldSocket });
+  const base = 'ws://127.0.0.1:' + server.port + '/api/world/live';
+  const tv = openPlayer(base + '?watch=1', 0);
+  try {
+    await tv.next();
+    tv.send({ type: 'join', profile, pose });
+    tv.send({ type: 'ping' });
+    expect(await tv.next()).toEqual({ type: 'pong' });
+    const player = openPlayer(base, 0);
+    const { id, players } = await player.next();
+    expect(players).toHaveLength(0);
+    player.send({ type: 'join', profile, pose });
+    expect(await tv.next()).toMatchObject({ type: 'join', id });
+    player.send({ type: 'chat', text: 'street only' });
+    player.send({ type: 'move', pose: { ...pose, x: 2 } });
+    expect(await tv.next()).toMatchObject({ type: 'move', id });
+    player.send({ type: 'move', pose: { ...pose, room: 'workshop' } });
+    expect(await tv.next()).toEqual({ type: 'leave', id });
+    player.socket.close();
+  } finally {
+    tv.socket.close();
+    server.stop(true);
+  }
 });
 
 test('real sockets share poses, profile updates and chat only with their own district', async () => {

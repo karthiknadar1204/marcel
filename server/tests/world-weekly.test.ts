@@ -39,6 +39,7 @@ async function guest() {
     submit: async (name: string) => {
       const result = await request('POST', '', {
         name, url: 'https://' + name + '.example.com', description: 'QA', color: '#554477', category: 'ai',
+        guide: { maker: 'Studio QA', lookingFor: 'Beta readers', tags: ['writer'] },
         furniture: [{ kind: 'desk', x: 1, z: 1, turn: 2 }],
       });
       expect(result.status).toBe(201);
@@ -98,7 +99,7 @@ test.skipIf(!process.env.TEST_BRANCH || process.env.WORLD_WEEKLY_TEST !== '1')(
       expect((await visitor.request('POST', restore, {})).status).toBe(404);
       const restored = await player.request('POST', restore, {});
       expect(restored.status).toBe(200);
-      expect((await restored.json()).studio).toMatchObject({ slug: first.slug, furniture: first.furniture, voted: false, votes: 0 });
+      expect((await restored.json()).studio).toMatchObject({ slug: first.slug, guide: first.guide, furniture: first.furniture, voted: false, votes: 0 });
       expect((await player.vote(first.slug, startsAt)).status).toBe(200);
       expect((await visitor.view()).history[0].standings[0].votes).toBe(2);
     } finally {

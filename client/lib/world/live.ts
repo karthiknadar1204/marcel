@@ -94,6 +94,7 @@ export function connectWorld(origin: string, initial: Profile | null, events: Ca
   function open() {
     const url = new URL("/api/world/live", origin);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    if (initial === null) url.searchParams.set("watch", "1");
     url.searchParams.set("district", String(events.pose().district));
     const room = events.pose().room;
     if (room) url.searchParams.set("room", room);

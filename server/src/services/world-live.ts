@@ -11,6 +11,7 @@ interface Client {
   id: string;
   district: number;
   room: string;
+  spectator: boolean;
   player: Player | null;
   limits: ReturnType<typeof messageLimits>;
 }
@@ -25,9 +26,9 @@ function messageLimits() {
   return { expires: performance.now() + 1000, messages: 0, chats: 0, joins: 0, transfers: 0 };
 }
 
-export function upgrade(server: WorldServer, request: Request, district: number, room: string) {
+export function upgrade(server: WorldServer, request: Request, district: number, room: string, spectator: boolean) {
   return server.upgrade(request, {
-    data: { id: crypto.randomUUID(), district, room, player: null, limits: messageLimits() },
+    data: { id: crypto.randomUUID(), district, room, spectator, player: null, limits: messageLimits() },
   });
 }
 
@@ -38,6 +39,7 @@ function present(peer: Peer, district: number, room: string) {
 function announce(peer: Peer, message: WorldMessage | { type: 'leave' }) {
   const data = JSON.stringify({ ...message, id: peer.data.id });
   for (const other of peers) {
+    if (other.data.spectator && message.type === 'chat') continue;
     if (other !== peer && present(other, peer.data.district, peer.data.room)) other.sendText(data);
   }
 }
@@ -51,7 +53,7 @@ function enter(peer: Peer, district: number, room: string) {
   let occupants = 0;
   for (const other of peers) {
     if (other === peer || !present(other, district, room)) continue;
-    occupants++;
+    if (peer.data.spectator === other.data.spectator) occupants++;
     if (other.data.player) players.push(other.data.player);
   }
   if (occupants >= capacity || (!peers.has(peer) && peers.size >= 512)) {
@@ -69,6 +71,7 @@ function enter(peer: Peer, district: number, room: string) {
 function receive(peer: Peer, message: WorldMessage) {
   const client = peer.data;
   if (message.type === 'ping') return peer.sendText('{"type":"pong"}');
+  if (client.spectator) return;
   if (message.type === 'chat') {
     if (client.player && ++client.limits.chats <= 3) announce(peer, message);
     return;

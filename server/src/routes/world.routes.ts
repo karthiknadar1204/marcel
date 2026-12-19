@@ -15,7 +15,9 @@ worldRoutes.get('/live', limitRequests(60), c => {
   const sector = district.safeParse(Number(c.req.query('district') ?? 0));
   const interior = room.safeParse(c.req.query('room') ?? '');
   if (!sector.success || !interior.success) return c.text('Unknown district or room.', 400);
-  if (!c.env?.upgrade || !upgrade(c.env, c.req.raw, sector.data, interior.data)) return c.text('Could not upgrade request.', 400);
+  const spectator = c.req.query('watch') === '1';
+  if (spectator && (interior.data || sector.data !== 0)) return c.text('Only city streets are broadcast.', 400);
+  if (!c.env?.upgrade || !upgrade(c.env, c.req.raw, sector.data, interior.data, spectator)) return c.text('Could not upgrade request.', 400);
   return new Response(null);
 });
 
