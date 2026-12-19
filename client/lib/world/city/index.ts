@@ -44,6 +44,7 @@ export function createCity(scene: Scene, studios: Studio[]) {
       const radius = (scene.fog && "far" in scene.fog ? scene.fog.far : 240) + 28
       port.visible = Math.max(Math.abs(position.x), Math.abs(position.z)) < radius + 73
       airfield.visible = Math.abs(position.x - 146) < radius + 78 && Math.abs(position.z) < radius + 91
+      signs.update(elapsed, position)
       streets.update(position, radius)
       lanes.update(position, radius)
       region.update(position, radius, elapsed)

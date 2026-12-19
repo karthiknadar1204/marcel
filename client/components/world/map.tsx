@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { studioLogo } from "@/lib/world/identity";
 import { useMemo, useState } from "react";
 import { IconArrowUpRight, IconBookmarkFilled, IconSearch } from "@tabler/icons-react";
@@ -188,15 +189,12 @@ export function MapArt({
 export function StudioIcon({ studio }: { studio: Pick<Studio, "name" | "color" | "banner" | "url"> }) {
   const mark = studioLogo(studio);
   return (
-    <span
-      className="mw-tile"
-      aria-hidden="true"
-      style={{
-        backgroundColor: studio.color,
-        backgroundImage: mark ? "url(" + JSON.stringify(mark) + ")" : undefined,
-      }}
-    >
-      {!mark && Array.from(studio.name)[0]?.toUpperCase()}
+    <span className="mw-tile" aria-hidden="true" style={{ backgroundColor: studio.color }}>
+      {mark ? (
+        <Image unoptimized loading="lazy" alt="" width={48} height={48} src={mark} />
+      ) : (
+        Array.from(studio.name)[0]?.toUpperCase()
+      )}
     </span>
   );
 }

@@ -5,6 +5,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   SRGBColorSpace,
+  type Vector3,
 } from "three"
 import { studioLogo } from "../identity"
 import { frameFor } from "../interior/artwork"
@@ -32,7 +33,7 @@ const paper = "#fffcf5"
 
 function artwork(studio: Studio | undefined) {
   return studio?.furniture?.filter((item): item is Furniture & { image: string } =>
-    !!item.image && !!frameFor(item.kind) && /^data:image\/(jpeg|png);base64,/.test(item.image),
+    !!item.image && !!frameFor(item.kind),
   ).slice(0, artTiles.length) ?? []
 }
 
@@ -200,6 +201,24 @@ export class Signs {
     this.mesh.name = "Studio signs"
   }
 
+  private readonly pending = new Map<number, { radius: number; load: () => void }[]>()
+  private nextCheck = 0
+
+  update(time: number, position: Vector3) {
+    if (!this.pending.size || time < this.nextCheck) return
+    this.nextCheck = time + 0.15
+    for (const [slot, tasks] of this.pending) {
+      const lot = lots[slot]
+      const distanceSq = (position.x - lot.x) ** 2 + (position.z - lot.z) ** 2 + position.y ** 2
+      for (let i = tasks.length - 1; i >= 0; i--) {
+        if (distanceSq > tasks[i].radius ** 2) continue
+        tasks[i].load()
+        tasks.splice(i, 1)
+      }
+      if (!tasks.length) this.pending.delete(slot)
+    }
+  }
+
   private arrangement = ""
   refresh(studios: Studio[], visiting: number | undefined) {
     this.scores.refresh(studios, visiting)
@@ -218,13 +237,21 @@ export class Signs {
       const marks = [studio?.name, studio?.color, studio?.url, studio?.banner, ...pieces.map(a => a.image)]
       const previous = this.marks.get(slot)
       if (previous?.length === marks.length && marks.every((mark, i) => mark === previous[i])) continue
+      this.pending.delete(slot)
       this.marks.set(slot, marks)
-      this.draw(slot, () => paintTile(this.ctx, slot, studio))
+      this.draw(slot, () => {
+        paintTile(this.ctx, slot, studio)
+        for (const [i, piece] of pieces.entries()) {
+          const [x, y] = artTiles[i]
+          this.ctx.fillStyle = piece.color ?? studio?.color ?? paper
+          this.ctx.fillRect(x, y, 70, 70)
+        }
+      })
       if (!studio) continue
       const logo = studioLogo(studio)
-      if (logo) this.image(slot, marks, logo, image => paintLogo(this.ctx, image))
+      if (logo) this.image(slot, marks, logo, 56, image => paintLogo(this.ctx, image))
       for (const [i, item] of pieces.entries()) {
-        this.image(slot, marks, item.image, image => {
+        this.image(slot, marks, item.image, 12, image => {
           const [x, y] = artTiles[i]
           this.ctx.drawImage(image, x, y, 70, 70)
         })
@@ -240,18 +267,31 @@ export class Signs {
     this.texture.needsUpdate = true
   }
 
-  private image(slot: number, marks: (string | undefined)[], source: string, draw: (image: HTMLImageElement) => void) {
-    const image = new Image()
-    image.decoding = "async"
-    image.onload = () => {
-      if (this.marks.get(slot) !== marks) return
-      this.draw(slot, () => draw(image))
-    }
-    image.src = source
+  private image(
+    slot: number,
+    marks: (string | undefined)[],
+    source: string,
+    radius: number,
+    draw: (image: HTMLImageElement) => void,
+  ) {
+    const tasks = this.pending.get(slot) ?? []
+    tasks.push({
+      radius,
+      load: () => {
+        const image = new Image()
+        image.decoding = "async"
+        image.onload = () => {
+          if (this.marks.get(slot) === marks) this.draw(slot, () => draw(image))
+        }
+        image.src = source
+      },
+    })
+    this.pending.set(slot, tasks)
   }
 
   dispose() {
     this.scores.dispose()
+    this.pending.clear()
     this.marks.clear()
     this.texture.dispose()
     this.mesh.material.dispose()

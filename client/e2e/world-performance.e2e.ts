@@ -35,19 +35,35 @@ async function measure(page: Page, scene: string) {
 
 test("measure frame intervals at the plaza and on the road", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 720 });
+  const banners = new Set<string>();
+  const artwork = new Set<string>();
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith("/banner")) banners.add(path);
+    if (path.includes("/art/")) artwork.add(path);
+  });
   await page.goto("/world");
   await expect(page.locator(".mw-brand i.is-online")).toBeVisible();
   await expect(page.locator(".mw-scene")).toBeVisible();
   const warmup = await measure(page, "warmup");
   const plaza = await measure(page, "plaza");
+  const atSpawn = { banners: banners.size, artwork: artwork.size };
+  console.log("At spawn", atSpawn);
+  expect(atSpawn.artwork).toBe(0);
   await page.keyboard.press("3");
   await expect(page.getByRole("button", { name: "Exit car" })).toBeVisible();
   await page.keyboard.down("w");
   await expect(page.locator(".mw-speed")).toContainText(/[1-9]\d* km\/h/);
   const drive = await measure(page, "drive");
   await page.keyboard.up("w");
+  await page.keyboard.press("e");
+  await page.getByRole("button", { name: "Explore projects" }).click();
+  await page.locator(".mw-results .mw-row").first().click();
+  await page.getByRole("button", { name: "Enter studio" }).click();
+  await expect(page.getByRole("button", { name: "Leave studio" })).toBeVisible();
+  const interior = await measure(page, "studio");
   await testInfo.attach("frame-times.json", {
-    body: JSON.stringify({ warmup, plaza, drive }),
+    body: JSON.stringify({ warmup, plaza, drive, interior, atSpawn }),
     contentType: "application/json",
   });
 });

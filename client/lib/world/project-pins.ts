@@ -63,6 +63,7 @@ export function projectPins(scene: Scene) {
   const group = new Group();
   scene.add(group);
   const pins = new Map<number, ReturnType<typeof marker>>();
+  let pending = new Map<number, Studio>();
   return {
     assign(studios: Studio[]) {
       const next = new Map(studios.map((s) => [s.slot, s]));
@@ -75,11 +76,7 @@ export function projectPins(scene: Scene) {
         pin.dispose();
         pins.delete(slot);
       }
-      for (const [slot, studio] of next) {
-        const pin = marker(studio);
-        pins.set(slot, pin);
-        group.add(pin.sprite);
-      }
+      pending = next;
     },
     pick(ray: Raycaster) {
       if (!group.visible) return;
@@ -88,11 +85,19 @@ export function projectPins(scene: Scene) {
         | undefined;
     },
     update(pose: Pose, t: number) {
-      group.visible = !pose.room;
+      group.visible = !pose.room && pose.y < 14;
       if (!group.visible) return;
+      for (const [slot, studio] of pending) {
+        const lot = lots[slot];
+        if ((lot.x - pose.x) ** 2 + (lot.z - pose.z) ** 2 > 50 ** 2) continue;
+        const pin = marker(studio);
+        pins.set(slot, pin);
+        group.add(pin.sprite);
+        pending.delete(slot);
+      }
       for (const [slot, { sprite }] of pins) {
         const d = Math.hypot(sprite.position.x - pose.x, sprite.position.z - pose.z);
-        sprite.visible = d > 4 && d < 43 && pose.y < 14;
+        sprite.visible = d > 4 && d < 43;
         if (!sprite.visible) continue;
         sprite.material.opacity = Math.min(1, (43 - d) / 6, d - 4);
         sprite.position.y = 2.8 + 0.055 * Math.sin(t * 2 + slot);
@@ -102,6 +107,7 @@ export function projectPins(scene: Scene) {
     dispose() {
       group.removeFromParent();
       for (const pin of pins.values()) pin.dispose();
+      pending.clear();
       pins.clear();
     },
   };
