@@ -99,3 +99,23 @@
   .mw-exhibit-editor :is(input,textarea) { font-size: 16px; }
   .mw-palettes button { font-size: 10px; }
 }
+.mw-floor[data-grid=false] { background-image:none; }
+.mw-floor [data-resize] {
+  position:absolute;
+  bottom:-12px;
+  right:-12px;
+  width:19px;
+  height:19px;
+  cursor:nwse-resize;
+  border:2px solid white;
+  border-radius:50%;
+  background:#187964;
+  box-shadow:0 1px 4px #2e46383d;
+}
+.mw-floor [data-resize]::before {
+  content:"";
+  position:absolute;
+  inset:3px;
+  background:linear-gradient(135deg, transparent 35%, white 36% 48%, transparent 49% 60%, white 61% 72%, transparent 73%);
+}
+.mw-floor [data-resize]:hover { background:#0d513f; }

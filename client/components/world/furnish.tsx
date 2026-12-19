@@ -11,6 +11,7 @@ import {
 import type { Game } from "@/lib/world/engine";
 import { FurnitureInspector } from "./furniture-inspector";
 import { useLayoutDraft } from "./layout-draft";
+import { frameFor } from "@/lib/world/interior/artwork";
 import { prepareArtwork } from "@/lib/world/interior/prepare-artwork";
 import { FurnitureCatalog } from "./furniture-catalog";
 import { FurnitureDesign, type Proposal } from "./furniture-design";
@@ -32,7 +33,7 @@ type Props = {
   onPreview: (items: Furniture[]) => void;
   close: () => void;
 };
-type Drag = { id: number; index: number; dx: number; dz: number; changed: boolean };
+type Drag = { id: number; index: number; dx: number; dz: number; changed: boolean; resize?: number };
 type Snapshot = { items: Furniture[]; index: number };
 
 export function Furnish({ game, owner, studio, initial, onPreview, onSave, close }: Props) {
@@ -173,7 +174,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
       (!modifier || event.target.type === "search")
     )
       return;
-    const delta = event.shiftKey ? 0.5 : 0.25;
+    const delta = event.shiftKey ? 0.5 : grid ? 0.25 : 0.05;
     if (event.key === "Escape") {
       if (drag.current) cancelDrag();
       else if (proposal) previewDesign(null);
@@ -184,20 +185,30 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
     } else if (!selected || modifier) return;
     else if (event.code === "KeyR" && !event.repeat) rotate();
     else if (["Delete", "Backspace"].includes(event.key) && !event.repeat) remove();
-    else if (event.key === "ArrowUp") replace(index, { ...selected, z: selected.z - delta });
-    else if (event.key === "ArrowDown") replace(index, { ...selected, z: selected.z + delta });
-    else if (event.key === "ArrowLeft") replace(index, { ...selected, x: selected.x - delta });
-    else if (event.key === "ArrowRight") replace(index, { ...selected, x: selected.x + delta });
+    else if (event.key === "ArrowUp") replace(index, { ...selected, z: snap(selected.z - delta) });
+    else if (event.key === "ArrowDown") replace(index, { ...selected, z: snap(selected.z + delta) });
+    else if (event.key === "ArrowLeft") replace(index, { ...selected, x: snap(selected.x - delta) });
+    else if (event.key === "ArrowRight") replace(index, { ...selected, x: snap(selected.x + delta) });
     else return;
     event.stopImmediatePropagation();
     event.preventDefault();
   });
 
+  const paste = useEffectEvent((event: ClipboardEvent) => {
+    if (editingExhibit || proposal || saving || drag.current || !selected) return;
+    if (event.target instanceof HTMLInputElement && event.target.type === "search") return;
+    const file = event.clipboardData?.files[0];
+    if (!file?.type.startsWith("image/")) return;
+    event.preventDefault();
+    void upload(file, index);
+  });
+
   useEffect(() => {
     board.current?.focus({ preventScroll: true });
-    const listener = (event: KeyboardEvent) => key(event);
-    window.addEventListener("keydown", listener, true);
-    return () => window.removeEventListener("keydown", listener, true);
+    const controller = new AbortController();
+    window.addEventListener("keydown", (event) => key(event), { capture: true, signal: controller.signal });
+    window.addEventListener("paste", (event) => paste(event), { signal: controller.signal });
+    return () => controller.abort();
   }, []);
 
   function point(e: PointerEvent<HTMLDivElement> | DragEvent<HTMLDivElement>) {
@@ -224,6 +235,8 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
       changed: false,
       dx: hit ? x - item.x : 0,
       dz: hit ? z - item.z : 0,
+      resize:
+        e.target instanceof Element && e.target.hasAttribute("data-resize") ? (item.scale ?? 1) : undefined,
     };
     select(i);
     warn("");
@@ -234,7 +247,14 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
     const p = drag.current;
     if (!p || p.id !== e.pointerId || saving) return;
     const { x, z } = point(e);
-    replace(p.index, { ...items[p.index], x: snap(x - p.dx), z: snap(z - p.dz) });
+    const item = items[p.index];
+    if (p.resize && (p.dx || p.dz)) {
+      const projection = ((x - item.x) * p.dx + (z - item.z) * p.dz) / (p.dx ** 2 + p.dz ** 2);
+      const scale = Math.min(1.5, Math.max(0.5, Math.round(20 * p.resize * projection) / 20));
+      if (scale !== (item.scale ?? 1)) replace(p.index, { ...item, scale });
+      return;
+    }
+    replace(p.index, { ...item, x: snap(x - p.dx), z: snap(z - p.dz) });
   }
 
   function grab(e: PointerEvent<HTMLDivElement>) {
@@ -279,7 +299,27 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
       });
   }
 
+  function dropArtwork(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    if (proposal || saving) return;
+    const hit = e.target instanceof Element && e.target.closest<HTMLButtonElement>("[data-piece]");
+    const planIndex = hit ? Number(hit.dataset.piece) : -1;
+    const target = plan ? planIndex : game?.editorPoint(e.clientX, e.clientY)?.index;
+    const i = target !== undefined && target >= 0 ? target : index;
+    const piece = items[i];
+    if (!piece || !frameFor(piece.kind)) {
+      e.dataTransfer.dropEffect = "none";
+      return warn("Drop an image on a desk, screen, rug or poster.");
+    }
+    e.dataTransfer.dropEffect = "copy";
+    warn("");
+    if (e.type !== "drop") return;
+    if (e.dataTransfer.files.length !== 1) return warn("Drop one image at a time.");
+    void upload(e.dataTransfer.files[0], i);
+  }
+
   function placeFromCatalog(e: DragEvent<HTMLDivElement>) {
+    if (e.dataTransfer.types.includes("Files")) return dropArtwork(e);
     const kind = draggingKind.current;
     if (!kind || saving || proposal || items.length >= 24) return;
     e.preventDefault();
@@ -300,18 +340,28 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
   }
 
   const imageCount = items.reduce((count, piece) => count + Number(!!piece.image), 0);
-  async function upload(file: File) {
-    if (!selected || saving) return;
-    if (!selected.image && imageCount >= 3) return warn("Remove an image first. Each studio holds three.");
+  async function upload(file: File, i: number) {
+    const item = items[i];
+    if (!item || saving) return;
+    if (!item.image && imageCount >= 3) return warn("Remove an image first. Each studio holds three.");
     setBusy("uploading");
     try {
-      const image = await prepareArtwork(file, selected.kind);
-      replace(index, { ...selected, image });
+      const image = await prepareArtwork(file, item.kind);
+      replace(i, { ...item, image });
     } catch (error) {
       warn(error instanceof Error ? error.message : "Couldn't read this image.");
     } finally {
       setBusy(null);
     }
+  }
+
+  function editStatus() {
+    if (busy === "uploading") return "Preparing image…";
+    if (draft.status) return draft.status;
+    if (!selected) return "Add a piece or choose a layout.";
+    if (plan) return "Drag the corner to resize. Use arrows to move.";
+    if (frameFor(selected.kind)) return "Drop or paste an image onto the selected piece.";
+    return "Drag a piece or use the arrows to move it.";
   }
 
   async function save() {
@@ -353,6 +403,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
         <div className="mw-floor-frame">
           <div
             className="mw-floor"
+            data-grid={grid}
             role="group"
             aria-label="Studio floor plan"
             aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight R Delete"
@@ -389,6 +440,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
                   style={position(item)}
                 >
                   <PlanIcon {...item} />
+                  {!proposal && i === index && <span data-resize title="Drag to resize" aria-hidden />}
                 </button>
               );
             })}
@@ -513,7 +565,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
                 warn("");
               }}
               exhibit={() => setEditingExhibit(true)}
-              upload={upload}
+              upload={(file) => upload(file, index)}
               rotate={rotate}
               remove={remove}
               duplicate={() => selected && add(selected)}
@@ -522,9 +574,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
               <p role="alert">{issue}</p>
             ) : (
               <p className="mw-edit-status" role="status">
-                {busy === "uploading"
-                  ? "Preparing image…"
-                  : draft.status || "Drag a piece or use the arrows to move it."}
+                {editStatus()}
               </p>
             )}
             <footer>
