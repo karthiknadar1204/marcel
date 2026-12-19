@@ -55,6 +55,7 @@ export type Game = ReturnType<typeof createGame>;
 export function createGame(
   canvas: HTMLCanvasElement,
   label: HTMLSpanElement,
+  street: HTMLDivElement,
   initial: Progress,
   studios: Studio[],
   events: Events,
@@ -76,8 +77,7 @@ export function createGame(
     if (localStorage.getItem(preferenceKey) === "isometric") camera.setMode("isometric");
   } catch {}
 
-  const pins = projectPins(scene);
-  pins.assign(inDistrict(studios, initial.pose.district));
+  const pins = projectPins(street);
   const room = studioRoom(scene);
   let carColor = initial.profile.color;
   const actor = createActor(initial.profile);
@@ -112,8 +112,6 @@ export function createGame(
       const slot = studio.slot % lots.length;
       return display === "panel" ? slot : { slot, exhibit: display };
     }
-    const pin = pins.pick(ray);
-    if (pin !== undefined) return pin;
     const award = awards.pick(ray) ?? airshow.pick(ray);
     if (award) return award;
     let min = ["glide", "plane", "helicopter"].includes(motion.pose.mode)
@@ -195,7 +193,7 @@ export function createGame(
     if (old !== motion.pose.district || oldRoom !== motion.pose.room || studio) {
       const local = inDistrict(studios, motion.pose.district);
       city.setStudios(local, studio ? studio.slot % lots.length : undefined);
-      pins.assign(local);
+      pins.assign();
     }
     race = null;
     const award = nearAward(target);
@@ -275,12 +273,9 @@ export function createGame(
     const editing = room.stage !== scene;
     if (!editing) {
       actor.update(p, p.mode === "surf" || p.mode === "boat" || p.mode === "car" ? motion.time : elapsed, dt);
-      reaction.animate(p.y > 2 ? 4 : 2.55);
-      players.update(elapsed, dt, p);
       const position = motion.room ? room.lens.position : actor.root.position;
       awards.update(elapsed, dt, position);
       airshow.update(elapsed, dt, position);
-      pins.update(p, elapsed);
     }
     if (motion.room) {
       room.update(elapsed, dt, p, canvas.clientWidth, canvas.clientHeight, controls.zoom);
@@ -289,7 +284,6 @@ export function createGame(
         city.update(elapsed, dt, room.lens.position);
       }
       view = transition.update(room.lens, actor.root, dt);
-      renderer.render(room.stage, view);
     } else {
       for (let i = 0; i < souvenirs.length; i++) {
         if (p.y > 3 || collected.includes(i) || distance(p, souvenirs[i]) > 1.7) continue;
@@ -304,8 +298,13 @@ export function createGame(
       city.update(elapsed, dt, actor.root.position);
       activities.update(motion.time, p.x, p.z);
       items.update(elapsed, collected, race);
-      renderer.render(scene, view);
     }
+    if (!editing) {
+      reaction.animate(p.y > 2 ? 4 : 2.55);
+      players.update(elapsed, dt, p);
+    }
+    renderer.render(motion.room ? room.stage : scene, view);
+    if (!street.hidden) pins.update(p, view, canvas.clientWidth, canvas.clientHeight);
     hover(now, controls.paused || editing);
     events.move(p, now);
     if (!dimmed && lastMeasure) {
@@ -412,7 +411,7 @@ export function createGame(
       const local = inDistrict(next, motion.pose.district);
       const studio = motion.pose.room ? studios.find((s) => s.slug === motion.pose.room) : undefined;
       city.setStudios(local, studio ? studio.slot % lots.length : undefined);
-      pins.assign(local);
+      pins.assign();
       if (!motion.room) return;
       if (studio && Math.floor(studio.slot / lots.length) !== motion.pose.district) {
         travel({ ...motion.pose, district: Math.floor(studio.slot / lots.length) });
@@ -527,7 +526,6 @@ export function createGame(
       target.geometry.dispose();
       target.material.dispose();
       items.dispose();
-      pins.dispose();
       room.dispose();
       outside.dispose();
       renderer.dispose();

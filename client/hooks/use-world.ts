@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useDiscovery, useSharedSaves } from "@/components/world/use-discovery";
 import { createAudio } from "@/lib/world/audio";
 import { displayTime, souvenirs } from "@/lib/world/activities";
@@ -95,6 +95,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
   const [online, setOnline] = useState(false);
   const [failed, setFailed] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const street = useRef<HTMLDivElement>(null);
   const hoverLabel = useRef<HTMLSpanElement>(null);
   const game = useRef<Game | null>(null);
   const live = useRef<ReturnType<typeof connectWorld> | null>(null);
@@ -133,11 +134,11 @@ export function useWorld(world: World | null, target: string, origin: string) {
     if (tourOrigin) setPanel(tourOrigin);
     else close();
   }
-  function openStudio(s: Studio, exhibit?: number) {
+  const openStudio = useCallback((s: Studio, exhibit?: number) => {
     focusExhibit(exhibit);
     setSelected(s.slug);
     setPanel("studio");
-  }
+  }, []);
   function go(target: Pose) {
     game.current?.go(target);
     const pose = restingPose(game.current?.motion.pose ?? target);
@@ -272,7 +273,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
     });
   });
   const start = useEffectEvent(() => {
-    if (!canvas.current || !hoverLabel.current) return;
+    if (!canvas.current || !hoverLabel.current || !street.current) return;
     const sound = createAudio();
     audio.current = sound;
     const lost = () => {
@@ -283,7 +284,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
       pose.room === "private-draft" ? { ...pose, room: "draft-" + visitor } : pose;
     let runtime: Game | null = null;
     try {
-      runtime = createGame(canvas.current, hoverLabel.current, progress, studios, {
+      runtime = createGame(canvas.current, hoverLabel.current, street.current, progress, studios, {
         move: (pose, now) => live.current?.move(publicPose(pose), now),
         hud: syncRadio,
         pick: onPick,
@@ -424,6 +425,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
   return {
     canvas,
     hoverLabel,
+    street,
     discovery,
     present,
     backFromTour,

@@ -35,6 +35,7 @@ import { boardingPoint, isAircraft } from "@/lib/world/geography";
 import { board, Touch, useShortcuts, rides, exits, ride as switchRide, interact } from "./controls";
 import { MapArt, StudioIcon } from "./map";
 import { CameraControls } from "./camera-controls";
+import { StreetLabels } from "./street-labels";
 import { Panels } from "./panels";
 
 function Decorator({ w, studio }: { w: WorldState; studio: Studio }) {
@@ -67,7 +68,7 @@ function Decorator({ w, studio }: { w: WorldState; studio: Studio }) {
 
 function Proximity({ w }: { w: WorldState }) {
   const { pose } = w.hud;
-  const slot = isAircraft(pose.mode) || pose.mode === "glide" ? undefined : nearSlot(pose);
+  const slot = pose.mode === "walk" ? nearSlot(pose) : undefined;
   const studio = pose.room
     ? w.studios.find((s) => s.slug === pose.room)
     : slot === undefined
@@ -85,7 +86,7 @@ function Proximity({ w }: { w: WorldState }) {
     seen.current = studio.slug;
     void record(studio, w.visitor, "visit").catch(() => {});
   }, [studio, w.visitor]);
-  if (w.panel || pose.mode === "glide" || isAircraft(pose.mode)) return null;
+  if (w.panel || pose.mode !== "walk") return null;
   if (pose.room && studio) {
     const studios = w.studios.filter((s) => !isPreview(s));
     const next = studios[(studios.indexOf(studio) + 1) % studios.length];
@@ -338,6 +339,8 @@ export default function Experience({
         tabIndex={0}
         aria-label="Port Marcel. Move with WASD or arrows, drag to look around. M opens map, Escape opens menu."
       />
+      <StreetLabels layer={w.street} studios={w.studios} district={pose.district} open={w.openStudio}
+        hidden={!!w.panel || w.failed || !!pose.room || !!w.hud.race || pose.mode !== "walk"} />
       <span ref={hoverLabel} className="mw-hover" hidden aria-hidden="true" />
       {w.panel === "furnish" && inside?.mine ? (
         <Decorator key={inside.slug} w={w} studio={inside} />

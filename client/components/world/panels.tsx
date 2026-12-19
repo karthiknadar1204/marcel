@@ -23,6 +23,7 @@ const titles = {
   map: "World map",
   avatar: "Your avatar",
   studio: "Project studio",
+  tour: "Studio tour",
   design: "Your studio",
   collection: "Activities",
   games: "Activities",
@@ -273,7 +274,8 @@ function Panel({ w }: { w: WorldState }) {
     case "games":
       return <Activities w={w} />;
     case "discover":
-      return <Discovery studios={w.studios} target="" saved={w.progress.saved}
+      return <Discovery studios={w.studios} saved={w.progress.saved}
+        search={w.discovery} showMap={() => w.openMap("Projects")}
         open={w.failed ? w.openStudio : w.enter}
         controls={s => <><SaveProject studio={s} w={w}/><Upvote studio={s} w={w} compact/></>} />;
     case "rides":
