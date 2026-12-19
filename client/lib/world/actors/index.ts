@@ -5,6 +5,8 @@ import { shadow } from './model'
 import { Motion } from './motion'
 import { vehicle } from './vehicles'
 import { createWake } from './wake'
+import { createCompanion } from '../companion'
+import { atSea } from '../geography'
 import { regionalHeight } from '../region'
 import { rampHeight, swell } from '../stunts'
 
@@ -27,6 +29,7 @@ function enclosed(mode: Pose['mode']) {
 
 export function createActor(initial: Profile, occupied = true) {
   const root = new Group()
+  const companion = createCompanion(root, initial.companion)
   const contact = shadow()
   const motion = new Motion()
   let profile = initial
@@ -56,6 +59,7 @@ export function createActor(initial: Profile, occupied = true) {
   }
 
   function setProfile(next: Profile) {
+    companion.set(next.companion)
     if (profile.color === next.color && profile.hair === next.hair && profile.skin === next.skin &&
       profile.style === next.style && profile.photo === next.photo) return
     const repaint = profile.color !== next.color && mode !== 'walk' && !carColor
@@ -80,6 +84,7 @@ export function createActor(initial: Profile, occupied = true) {
     const rate = Math.atan2(Math.sin(delta), Math.cos(delta)) / Math.max(dt, 0.001)
     lastYaw = pose.yaw
     turn = MathUtils.damp(turn, MathUtils.clamp(rate / 1.7, -1, 1), 9, dt)
+    companion.update(pose, elapsed, turn, firstPerson)
     const [width, length, pivot] = mounts[mode]
     const cockpit = firstPerson && enclosed(mode)
     const bank = mode === 'surf' ? 0.18 : enclosed(mode) ? Math.min(1, pose.y) * 0.37 : 0
@@ -95,10 +100,18 @@ export function createActor(initial: Profile, occupied = true) {
       ride.animate(elapsed, dt, pose.speed, turn, pose)
     }
     const { x, y, z } = pose
-    const floor = wake ? swell(x, z, elapsed) : y > 0 ? rampHeight(x, z) + regionalHeight(x, z) : 0
+    const afloat = mode === 'car' && atSea(pose)
+    if (afloat && !wake) {
+      wake = createWake()
+      root.add(wake.mesh)
+    }
+    const water = afloat || mode === 'surf' || mode === 'boat'
+    const floor = water ? swell(x, z, elapsed) - (afloat ? 0.46 : 0) : y > 0 ? rampHeight(x, z) + regionalHeight(x, z) : 0
     const jump = Math.max(0, y - floor)
     if (rider.visible) motion.animate(person, pose, elapsed, dt, turn, jump)
-    wake?.update(pose, elapsed, jump)
+    if (water) wake?.update(pose, elapsed, jump)
+    else if (wake) wake.clear()
+    contact.visible = !afloat
     contact.scale.set(width, 1, length)
     contact.position.y = 0.027 - jump
     contact.material.opacity = 1 / (1 + jump)
@@ -112,6 +125,7 @@ export function createActor(initial: Profile, occupied = true) {
   }
 
   function dispose() {
+    companion.dispose()
     root.removeFromParent()
     person.dispose()
     ride?.dispose()

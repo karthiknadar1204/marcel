@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { arrival, lots, spawn } from "../lib/world/layout";
 import { regionalHeight } from "../lib/world/region";
-import { onLand } from "../lib/world/geography";
+import { createWake } from "../lib/world/actors/wake";
+import { atSea, onLand } from "../lib/world/geography";
 import { Motion, idle } from "../lib/world/motion";
 
 const walk = { ...idle, forward: 1 };
@@ -44,11 +45,12 @@ test("jump lands, gestures cancel on move and a skate ride accelerates", () => {
   assert.ok(motion.pose.speed > 12);
 });
 
-test("cars stay on land, boats stay at sea, disembarking returns to shore", () => {
+test("a car crosses the shoreline, boats stay at sea, disembarking returns to shore", () => {
   const motion = new Motion({ ...spawn, x: 55 }, []);
   motion.change("car");
   move(motion, { ...walk, boost: true }, 5);
-  assert.ok(motion.pose.z > -69 && motion.pose.z < -67);
+  assert.ok(motion.pose.z < -80 && atSea(motion.pose));
+  assert.ok(motion.pose.y < -0.35);
   motion.change("boat");
   move(motion, walk, 11);
   assert.ok(motion.pose.x <= 112 && motion.pose.x > 111 && motion.pose.z >= 72);
@@ -179,4 +181,59 @@ test("a ground click avoids studios and parked vehicles, rejects sea and yields 
   assert.equal(m.destination, null);
   m.change("car");
   assert.equal(m.walkTo(spawn), false);
+});
+
+test("a street car sails across the channel, restores offshore, and retracts its wake on the next island", () => {
+  const m = new Motion({ ...spawn, mode: "car", x: 62, z: 0, yaw: Math.PI / 2, carColor: "#ffad29" }, []);
+  const wake = createWake();
+  move(m, walk, 2);
+  assert.ok(atSea(m.pose));
+  const saved = new Motion(m.pose, []);
+  assert.equal(saved.pose.x, m.pose.x);
+  assert.ok(saved.pose.y < -0.28);
+  for (let i = 0; i < 12; i++) {
+    saved.step(walk, 1 / 60, false, false);
+    wake.update(saved.pose, saved.time, 0);
+  }
+  assert.ok(wake.mesh.visible);
+  assert.ok(Array.from(wake.mesh.geometry.attributes.position.array).every(Number.isFinite));
+  move(saved, walk, 3.5);
+  assert.ok(saved.pose.x > 114 && !atSea(saved.pose));
+  wake.clear();
+  assert.equal(wake.mesh.visible, false);
+  assert.equal(saved.pose.y, 0);
+  wake.dispose();
+});
+
+test("dismount and recovery return to the nearest coast even far from the main island", () => {
+  const car = { ...spawn, x: 223, z: 380, district: 6, mode: "car" as const, carColor: "#ffad29" };
+  const m = new Motion(car, []);
+  m.dismount();
+  assert.equal(m.pose.mode, "walk");
+  assert.ok(onLand(m.pose.x, m.pose.z, 0.34));
+  assert.ok(m.pose.x > 180 && m.pose.x < 196 && m.pose.z === 380);
+  assert.equal(m.pose.district, 6);
+  const restored = new Motion(car, []);
+  restored.recover();
+  assert.ok(onLand(restored.pose.x, restored.pose.z, 1.5));
+  assert.equal(restored.pose.district, 6);
+  assert.equal(restored.pose.carColor, car.carColor);
+  assert.equal(restored.pose.mode, "car");
+});
+
+test("recovery rewinds a collision, clears the jump and never moves an on-foot player", () => {
+  const m = new Motion({ ...spawn, mode: "car", z: 16 }, [{ x: 0, z: 0, w: 5, d: 5 }]);
+  move(m, walk, 2);
+  const hit = m.pose.z;
+  move(m, { ...walk, jump: true }, 0.05);
+  assert.ok(m.stunts.flying);
+  m.recover();
+  assert.ok(m.pose.z > hit + 3);
+  assert.equal(m.pose.speed, 0);
+  assert.equal(m.pose.y, 0);
+  assert.equal(m.stunts.flying, false);
+  m.dismount();
+  const foot = { ...m.pose };
+  m.recover();
+  assert.deepEqual(m.pose, foot);
 });

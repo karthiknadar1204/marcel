@@ -1,4 +1,5 @@
 import { MathUtils } from 'three'
+import { atSea } from '../geography'
 import type { Pose } from '../types'
 import { helicopter, plane } from './aircraft'
 import { cockpit } from './cockpit'
@@ -110,8 +111,22 @@ function car(model: Model, color: string) {
     }
   }
 
-  return (time: number, dt: number, speed: number, turn: number) => {
+  const floats = sides.map(side => {
+    const pontoon = body.joint(side * 0.77, 0.23, 0)
+    pontoon.rounded(tire, [0, 0, 0], [0.51, 0.42, 3.29])
+    pontoon.rounded(color, [0, 0.058, 0], [0.53, 0.25, 3.13])
+    for (const z of [-0.58, 0.58]) pontoon.rounded(cream, [0, 0.072, z], [0.55, 0.299, 0.15])
+    return pontoon
+  })
+  let extension = 0
+  return (time: number, dt: number, speed: number, turn: number, pose: Pose) => {
+    extension = MathUtils.damp(extension, atSea(pose) ? 1 : 0, 15, dt)
+    for (const [i, pontoon] of floats.entries()) {
+      pontoon.scale.setScalar(Math.max(0.001, extension))
+      pontoon.position.x = sides[i] * (0.77 + extension * 0.26)
+    }
     for (const wheel of wheels) {
+      wheel.position.y = 0.322 + extension * 0.057
       wheel.rotation.x += dt * speed / 0.322
       if (wheel.position.z > 0) wheel.rotation.set(wheel.rotation.x, turn * 0.347, 0, 'YXZ')
     }

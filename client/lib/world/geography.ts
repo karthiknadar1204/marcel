@@ -21,6 +21,10 @@ export function onLand(x: number, z: number, r: number) {
   return regionalLand(x, z, r) || bridge || airportLand(x, z, r) || Math.max(Math.abs(x), Math.abs(z)) < 70 - r;
 }
 
+export function atSea({ x, z }: Point) {
+  return !onLand(x, z, 0);
+}
+
 export function openWater(x: number, z: number) {
   return (
     Math.max(Math.abs(x), Math.abs(z)) >= 72 &&

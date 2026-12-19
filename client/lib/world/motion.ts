@@ -6,6 +6,7 @@ import { regionalHeight } from "./region";
 import { Flight } from "./flight";
 import { walkingRoute } from "./walk-route";
 import {
+  atSea,
   helicopterStart,
   isAircraft,
   landingSite,
@@ -41,6 +42,8 @@ export class Motion {
   private legDistance = Infinity;
   private lastProgress = 0;
   private retries = 0;
+  private checkpoint?: Pose;
+  private previousCheckpoint?: Pose;
   traffic?: (x: number, z: number, r: number) => boolean;
 
   constructor(
@@ -58,7 +61,9 @@ export class Motion {
     if (mode === "surf" || mode === "boat") return openWater(x, z);
     const r = radius[mode];
     if ((mode === "walk" || mode === "skate") && this.traffic?.(x, z, r)) return false;
-    return onLand(x, z, r) && !blocked(x, z, r, buildings) && !blocked(x, z, r, this.obstacles);
+    if (Math.max(Math.abs(x), Math.abs(z)) > 516) return false;
+    if ((mode !== "car" || regionalHeight(x, z) > 0.45) && !onLand(x, z, r)) return false;
+    return !blocked(x, z, r, buildings) && !blocked(x, z, r, this.obstacles);
   }
 
   get destination() {
@@ -163,6 +168,8 @@ export class Motion {
                 ? swell(x, z, this.time)
                 : rampHeight(x, z) + regionalHeight(x, z),
     });
+    if (target.mode === "car" && atSea(this.pose)) this.pose.y = swell(x, z, this.time) - 0.46;
+    this.checkpoint = this.previousCheckpoint = undefined;
     this.heading = this.room ? Math.PI : target.yaw;
     this.direction = target.yaw;
     this.steering = 0;
@@ -184,14 +191,44 @@ export class Motion {
     else if (mode !== "glide") {
       if (prev === "boat") Object.assign(next, { x: 0, z: 65, yaw: Math.PI });
       else if (prev === "surf") Object.assign(next, { x: 40, z: 61, yaw: Math.PI });
-      else if (prev === "glide" || isAircraft(prev)) Object.assign(next, landingSite(this.pose));
+      else if (prev === "glide" || isAircraft(prev) || (prev === "car" && atSea(this.pose)))
+        Object.assign(next, landingSite(this.pose));
     }
     next.district = this.pose.district;
     this.teleport(next);
   }
 
+  private saveCheckpoint() {
+    const p = this.pose;
+    if (this.checkpoint && distance(this.checkpoint, p) < 4) return;
+    if (this.stunts.flying || p.y !== 0 || !onLand(p.x, p.z, 2)) return;
+    this.previousCheckpoint = this.checkpoint;
+    this.checkpoint = { ...p };
+  }
+
+  recover() {
+    const p = this.pose;
+    if (p.mode !== "car" || this.room) return;
+    const backup = this.previousCheckpoint ?? this.checkpoint;
+    if (backup && !atSea(p) && distance(backup, p) > 1.5) return this.teleport(backup);
+    const shore = landingSite(p);
+    const origin = this.nearest(shore, "walk");
+    for (let r = 1; r <= 12; r++) {
+      for (let i = 0; i < 16; i++) {
+        const yaw = p.yaw + Math.PI + (i * Math.PI) / 8;
+        const x = origin.x + r * Math.sin(yaw);
+        const z = origin.z + r * Math.cos(yaw);
+        if (onLand(x, z, 2) && this.free(x, z, "car") && !this.traffic?.(x, z, 1.5)) {
+          return this.teleport({ ...p, x, z, yaw: wrap(yaw) });
+        }
+      }
+    }
+    this.teleport({ ...spawn, mode: "car", district: p.district, carColor: p.carColor });
+  }
+
   dismount() {
     const car = this.pose;
+    if (atSea(car)) return this.change("walk");
     const side = [-1, 1]
       .map((sign) => ({
         x: car.x + sign * Math.cos(car.yaw) * 1.9,
@@ -234,7 +271,7 @@ export class Motion {
   private drive(input: Input, dt: number) {
     const p = this.pose;
     const { forward, right, boost, brake } = input;
-    const boat = p.mode === "boat";
+    const boat = p.mode === "boat" || (p.mode === "car" && atSea(p));
     const surf = p.mode === "surf";
     const highway = p.x < -98 || p.x > 236 || Math.abs(p.z) > 98;
     const top = surf ? 13 + 3 * swell(p.x, p.z, this.time) : boat ? 22 : highway ? 35 : 25;
@@ -281,12 +318,18 @@ export class Motion {
     if (isVehicle(p.mode) && !orbiting)
       this.heading = wrap(this.heading + wrap(p.yaw - this.heading) * ease(firstPerson ? 24 : 6, dt));
     if (aircraft) return;
+    if (p.mode === "car") this.saveCheckpoint();
     this.advance(dt);
     if (p.mode === "boat") {
       p.y = -0.18 + swell(p.x, p.z, this.time);
       return;
     }
-    const ground = p.mode === "surf" ? swell(p.x, p.z, this.time) : rampHeight(p.x, p.z) + regionalHeight(p.x, p.z);
+    const afloat = p.mode === "car" && atSea(p);
+    let ground = p.mode === "surf" || afloat
+      ? swell(p.x, p.z, this.time) - (afloat ? 0.46 : 0)
+      : rampHeight(p.x, p.z) + regionalHeight(p.x, p.z);
+    if (p.mode === "car" && !this.stunts.flying && Math.min(ground, p.y) < 0)
+      ground = clamp(ground, p.y - 3 * dt, p.y + 3 * dt);
     this.stunts.step(p, ground, input, dt);
   }
 }

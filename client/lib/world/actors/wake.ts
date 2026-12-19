@@ -35,7 +35,7 @@ export function createWake() {
   mesh.visible = false
 
   function update(p: Pose, t: number, height: number) {
-    const boat = p.mode === 'boat'
+    const boat = p.mode !== 'surf'
     const latest = history[head]
     if (samples && (t < latest.t || Math.hypot(latest.x - p.x, latest.z - p.z) > 6)) samples = 0
     if (!samples || t - sampled >= interval) {
@@ -44,13 +44,13 @@ export function createWake() {
       samples = Math.min(capacity, samples + 1)
     }
     const tip = history[head]
-    const offset = boat ? 1.1 : 0.42
+    const offset = (boat ? 1.1 : 0.42) * (p.speed < 0 ? -1 : 1)
     tip.dx = Math.cos(p.yaw)
     tip.dz = -Math.sin(p.yaw)
     tip.x = p.x + offset * tip.dz
     tip.z = p.z - offset * tip.dx
     tip.t = t
-    tip.power = height > 0.12 ? 0 : Math.min(1, Math.max(0, p.speed - 0.6) / (boat ? 12 : 7))
+    tip.power = height > 0.12 ? 0 : Math.min(1, Math.max(0, Math.abs(p.speed) - 0.6) / (boat ? 12 : 7))
 
     mesh.rotation.y = -p.yaw
     let active = false
@@ -83,10 +83,15 @@ export function createWake() {
     positions.needsUpdate = colors.needsUpdate = true
   }
 
+  function clear() {
+    mesh.visible = false
+    samples = 0
+  }
+
   function dispose() {
     mesh.removeFromParent()
     geometry.dispose()
     material.dispose()
   }
-  return { mesh, update, dispose }
+  return { mesh, update, clear, dispose }
 }
