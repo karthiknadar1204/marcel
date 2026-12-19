@@ -80,6 +80,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
   const [online, setOnline] = useState(false);
   const [failed, setFailed] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const hoverLabel = useRef<HTMLSpanElement>(null);
   const game = useRef<Game | null>(null);
   const live = useRef<ReturnType<typeof connectWorld> | null>(null);
   const audio = useRef<ReturnType<typeof createAudio> | null>(null);
@@ -238,7 +239,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
     });
   });
   const start = useEffectEvent(() => {
-    if (!canvas.current) return;
+    if (!canvas.current || !hoverLabel.current) return;
     const sound = createAudio();
     audio.current = sound;
     const lost = () => {
@@ -249,7 +250,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
       pose.room === "private-draft" ? { ...pose, room: "draft-" + visitor } : pose;
     let runtime: Game | null = null;
     try {
-      runtime = createGame(canvas.current, progress, studios, {
+      runtime = createGame(canvas.current, hoverLabel.current, progress, studios, {
         move: (pose, now) => live.current?.move(publicPose(pose), now),
         hud: syncRadio,
         pick: onPick,
@@ -387,6 +388,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
   }
   return {
     canvas,
+    hoverLabel,
     mapStart,
     openMap,
     plot,

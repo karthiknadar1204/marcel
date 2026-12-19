@@ -13,7 +13,8 @@ import { ViewTransition } from "./transition";
 import { createCity } from "./city";
 import { markers } from "./collectibles";
 import { Controls } from "./controls";
-import { arrival, buildings, distance, inDistrict, lots, spawn } from "./layout";
+import { studioHover } from "./hover";
+import { arrival, buildings, distance, inDistrict, landmarks, lots, spawn } from "./layout";
 import { isPreview } from "./directory";
 import { studioRoom } from "./room";
 import { Motion } from "./motion";
@@ -51,7 +52,13 @@ type Events = {
 };
 export type Game = ReturnType<typeof createGame>;
 
-export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios: Studio[], events: Events) {
+export function createGame(
+  canvas: HTMLCanvasElement,
+  label: HTMLSpanElement,
+  initial: Progress,
+  studios: Studio[],
+  events: Events,
+) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -128,14 +135,19 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     else if (slot >= 0) events.pick(slot);
   }
   const controls = new Controls(canvas, motion, pick, abort.signal);
-  canvas.addEventListener(
-    "pointermove",
-    (event) => {
-      if (event.pointerType !== "mouse" || event.buttons || controls.paused) return;
-      canvas.toggleAttribute("data-interactive", slotAt(event.clientX, event.clientY) !== -1);
-    },
-    { signal: abort.signal },
-  );
+  function nameAt(x: number, y: number) {
+    const slot = slotAt(x, y);
+    if (slot === "hall") return "Hall of Fame";
+    if (slot === "board") return "Weekly leaderboard";
+    if (slot === "leader") return "Weekly leader";
+    if (slot === -1) return "";
+    if (slot >= lots.length) return landmarks.find((place) => place.slot === slot)?.label ?? "";
+    const index = slot + motion.pose.district * lots.length;
+    const studio = studios.find((s) => s.slot === index);
+    if (!studio) return "Add a project";
+    return studio.name + " · " + new URL(studio.url).hostname.replace(/^www\./, "");
+  }
+  const hover = studioHover(canvas, label, nameAt, abort.signal);
 
   sky.setNight(initial.night);
   let collected = initial.collected;
@@ -206,8 +218,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(pixelRatio, Math.sqrt(3200000 / (w * h))));
-    renderer.setSize(w, h, false);
+    renderer.setDrawingBufferSize(w, h, Math.min(pixelRatio, Math.sqrt(3200000 / (w * h))));
     camera.lens.aspect = w / h;
     camera.lens.updateProjectionMatrix();
   };
@@ -246,16 +257,21 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
       events.land(landing.name, landing.score);
       motion.stunts.landed = null;
     }
-    actor.update(p, p.mode === "surf" || p.mode === "boat" ? motion.time : elapsed, dt);
-    players.update(elapsed, dt, p);
-    const position = motion.room ? room.lens.position : actor.root.position;
-    awards.update(elapsed, dt, position);
-    airshow.update(elapsed, dt, position);
+    const editing = room.stage !== scene;
+    if (!editing) {
+      actor.update(p, p.mode === "surf" || p.mode === "boat" ? motion.time : elapsed, dt);
+      players.update(elapsed, dt, p);
+      const position = motion.room ? room.lens.position : actor.root.position;
+      awards.update(elapsed, dt, position);
+      airshow.update(elapsed, dt, position);
+      pins.update(p, elapsed);
+    }
     if (motion.room) {
       room.update(elapsed, dt, p, canvas.clientWidth, canvas.clientHeight, controls.zoom);
-      pins.update(p, elapsed);
-      sky.update(room.lens.position, elapsed);
-      city.update(elapsed, dt, room.lens.position);
+      if (!editing) {
+        sky.update(room.lens.position, elapsed);
+        city.update(elapsed, dt, room.lens.position);
+      }
       view = transition.update(room.lens, actor.root, dt);
       renderer.render(room.stage, view);
     } else {
@@ -270,11 +286,11 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
       sky.update(camera.lens.position, elapsed);
       if (!controls.paused) crowd.update(elapsed, dt, p);
       city.update(elapsed, dt, actor.root.position);
-      pins.update(p, elapsed);
       activities.update(motion.time, p.x, p.z);
       items.update(elapsed, collected, race);
       renderer.render(scene, view);
     }
+    hover(now, controls.paused || editing);
     events.move(p, now);
     if (!lastMeasure) lastMeasure = now;
     frames++;
@@ -449,7 +465,11 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     zoom(factor: number) {
       if (camera.first) return;
       const max = motion.room ? 1.5 : camera.mode === "isometric" ? 2.4 : 3.8;
-      controls.zoom = T.MathUtils.clamp(Math.min(max, controls.zoom) * factor, motion.room ? 0.62 : 0.52, max);
+      controls.zoom = T.MathUtils.clamp(
+        Math.min(max, controls.zoom) * factor,
+        motion.room ? 0.62 : 0.52,
+        max,
+      );
     },
     camera(mode?: CameraMode) {
       if (motion.room) return;

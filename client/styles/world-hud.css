@@ -139,3 +139,20 @@
 @media(prefers-reduced-motion:reduce) {
   .mw button { transition:none; }
 }
+.mw-hover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: min(310px, 45vw);
+  padding: 7px 11px;
+  border-radius: 10px;
+  color: #fffffa;
+  background: #143b38f5;
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  font-weight: 540;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

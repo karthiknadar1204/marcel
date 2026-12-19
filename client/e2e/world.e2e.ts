@@ -225,17 +225,17 @@ test("a city pin and the display inside its studio both open the project", async
   const pin = { x: 450, y: 226 };
   await canvas.hover({ position: pin });
   await expect(canvas).toHaveCSS("cursor", "pointer");
+  await expect(page.locator(".mw-hover")).toContainText("threejs.org");
   await canvas.click({ position: pin });
+  await expect(page.locator(".mw-hover")).toBeHidden();
   const project = await page.locator(".mw-sign").innerText();
   await button(page, "Go to studio").click();
   await expect(button(page, "Enter studio")).toBeVisible();
   await page.keyboard.press("e");
   await expect(button(page, "Leave studio")).toBeVisible();
   const display = { x: 695, y: 216 };
-  await expect(async () => {
-    await canvas.hover({ position: display });
-    await expect(canvas).toHaveCSS("cursor", "pointer", {timeout: 150});
-  }).toPass({timeout: 4000});
+  await canvas.hover({ position: display });
+  await expect(canvas).toHaveCSS("cursor", "pointer");
   await canvas.click({ position: display });
   await expect(page.locator(".mw-sign")).toHaveText(project);
 });

@@ -308,7 +308,7 @@ export default function Experience({
 }) {
   const w = useWorld(world, target, origin);
   useShortcuts(w);
-  const { canvas } = w;
+  const { canvas, hoverLabel } = w;
   const { pose } = w.hud;
   const inside = w.studios.find((s) => s.slug === pose.room);
   const ride = rides.find((r) => r.mode === pose.mode);
@@ -322,6 +322,7 @@ export default function Experience({
         tabIndex={0}
         aria-label="Port Marcel. Move with WASD or arrows, drag to look around. M opens map, Escape opens menu."
       />
+      <span ref={hoverLabel} className="mw-hover" hidden aria-hidden="true" />
       {w.panel === "furnish" && inside?.mine ? (
         <Decorator key={inside.slug} w={w} studio={inside} />
       ) : (
