@@ -35,6 +35,7 @@ export class Motion {
   private flight = new Flight();
   time = 0;
   private direction: number;
+  private steering = 0;
   traffic?: (x: number, z: number, r: number) => boolean;
 
   constructor(
@@ -77,7 +78,8 @@ export class Motion {
       input.brake || p.y < 17 + 30 * skyline(p) ? 0 : Math.max(0, input.forward) * (input.boost ? 28 : 16);
     p.speed += (throttle - p.speed) * ease(input.brake || input.forward < 0 ? 5.5 : 2.8, dt);
     if (Math.abs(p.speed - throttle) < 0.01) p.speed = throttle;
-    p.yaw = wrap(p.yaw - input.right * 1.72 * dt);
+    this.steering += (input.right - this.steering) * ease(8, dt);
+    p.yaw = wrap(p.yaw - this.steering * 1.72 * dt);
     p.x = clamp(p.x + Math.sin(p.yaw) * p.speed * dt, -516, 516);
     p.z = clamp(p.z + Math.cos(p.yaw) * p.speed * dt, -516, 516);
     if (!orbiting) this.heading = wrap(this.heading + wrap(p.yaw - this.heading) * ease(first ? 22 : 6, dt));
@@ -105,6 +107,7 @@ export class Motion {
     });
     this.heading = this.room ? Math.PI : target.yaw;
     this.direction = target.yaw;
+    this.steering = 0;
     if (target.mode !== "car") delete this.pose.carColor;
     delete this.pose.pitch;
     delete this.pose.roll;
@@ -146,56 +149,85 @@ export class Motion {
     this.pose.speed = 0;
   }
 
+  private walk(input: Input, dt: number) {
+    const p = this.pose;
+    const skate = p.mode === "skate";
+    const amount = Math.min(1, Math.hypot(input.forward, input.right));
+    if (amount || input.jump) p.emote = "";
+    const target = amount ? this.heading + Math.atan2(-input.right, input.forward) : this.direction;
+    const speed = this.room ? 3.1 : skate ? (input.boost ? 13 : 8.8) : input.boost ? 8 : 4.3;
+    const braking = skate && input.brake;
+    const desired = braking ? 0 : amount * speed;
+    const control = this.stunts.flying ? (skate ? 0.85 : 5) : skate ? (braking ? 17 : amount ? 7 : 2) : 20;
+    const blend = ease(control, dt);
+    const retained = p.speed * (1 - blend);
+    const x = Math.sin(this.direction) * retained + Math.sin(target) * desired * blend;
+    const z = Math.cos(this.direction) * retained + Math.cos(target) * desired * blend;
+    p.speed = Math.hypot(x, z);
+    if (p.speed < 0.01) p.speed = 0;
+    else this.direction = Math.atan2(x, z);
+    if (amount && !braking) {
+      const facing = skate && this.stunts.flying ? this.direction : target;
+      p.yaw = wrap(p.yaw + wrap(facing - p.yaw) * ease(skate ? 10 : 21, dt));
+    }
+  }
+
+  private drive(input: Input, dt: number) {
+    const p = this.pose;
+    const { forward, right, boost, brake } = input;
+    const boat = p.mode === "boat";
+    const surf = p.mode === "surf";
+    const highway = p.x < -98 || p.x > 236 || Math.abs(p.z) > 98;
+    const top = surf ? 13 + 3 * swell(p.x, p.z, this.time) : boat ? 22 : highway ? 35 : 25;
+    const throttle = brake ? 0 : forward * (forward < 0 ? Math.min(9, top * 0.28) : top * (boost ? 1 : 0.72));
+    const force = brake ? 28 : forward * p.speed < 0 ? 20 : forward ? 11 : 6;
+    const grip = this.stunts.flying ? 0.15 : 1;
+    p.speed += clamp(throttle - p.speed, -force * dt * grip, force * dt * grip);
+    this.steering += (right - this.steering) * ease(boat ? 6 : surf ? 10 : 15, dt);
+    const steering = surf ? 1 : clamp(p.speed / 3, -1, 1);
+    const turn = this.steering * steering * (2.35 - Math.abs(p.speed) * 0.041);
+    p.yaw = wrap(p.yaw - turn * grip * dt);
+    this.direction = p.yaw;
+  }
+
+  private advance(dt: number) {
+    const p = this.pose;
+    if (!p.speed) return;
+    const dx = Math.sin(this.direction) * p.speed * dt;
+    const dz = Math.cos(this.direction) * p.speed * dt;
+    const blockedX = Math.abs(dx) > 1e-8 && !this.free(p.x + dx, p.z, p.mode);
+    if (!blockedX) p.x += dx;
+    const blockedZ = Math.abs(dz) > 1e-8 && !this.free(p.x, p.z + dz, p.mode);
+    if (!blockedZ) p.z += dz;
+    if (!blockedX && !blockedZ) return;
+    if (isVehicle(p.mode)) {
+      if (Math.abs(dx) > Math.abs(dz) ? blockedX : blockedZ) p.speed *= 0.35;
+      return;
+    }
+    const x = blockedX ? 0 : dx;
+    const z = blockedZ ? 0 : dz;
+    p.speed = Math.hypot(x, z) / dt;
+    if (p.speed < 0.01) p.speed = 0;
+    else this.direction = Math.atan2(x, z);
+  }
+
   step(input: Input, dt: number, orbiting: boolean, firstPerson: boolean) {
     this.time += dt;
     const p = this.pose;
-    if (isAircraft(p.mode)) {
-      this.flight.step(p, input, dt);
-      if (!orbiting)
-        this.heading = wrap(this.heading + wrap(p.yaw - this.heading) * ease(firstPerson ? 24 : 6, dt));
+    if (p.mode === "glide") return this.fly(input, dt, orbiting, firstPerson);
+    const aircraft = isAircraft(p.mode);
+    if (aircraft) this.flight.step(p, input, dt);
+    else if (isVehicle(p.mode)) this.drive(input, dt);
+    else this.walk(input, dt);
+    if (isVehicle(p.mode) && !orbiting)
+      this.heading = wrap(this.heading + wrap(p.yaw - this.heading) * ease(firstPerson ? 24 : 6, dt));
+    if (aircraft) return;
+    this.advance(dt);
+    if (p.mode === "boat") {
+      p.y = -0.18 + swell(p.x, p.z, this.time);
       return;
     }
-    const { forward, right, boost, jump } = input;
-    if (p.mode === "glide") return this.fly(input, dt, orbiting, firstPerson);
-    if (isVehicle(p.mode)) {
-      const boat = p.mode === "boat";
-      const surf = p.mode === "surf";
-      const highway = p.x < -98 || p.x > 236 || Math.abs(p.z) > 98;
-      const top = surf ? 13 + 3 * swell(p.x, p.z, this.time) : boat ? 22 : highway ? 35 : 25;
-      const throttle = input.brake
-        ? 0
-        : forward * (forward < 0 ? Math.min(9, top * 0.28) : top * (boost ? 1 : 0.72));
-      const force = input.brake ? 28 : forward * p.speed < 0 ? 20 : forward ? 11 : 6;
-      p.speed += clamp(throttle - p.speed, -force * dt, force * dt);
-      const steer = surf ? 1 : clamp(Math.abs(p.speed) / 3, 0, 1) * Math.sign(p.speed);
-      p.yaw = wrap(p.yaw - right * steer * (2.35 - Math.abs(p.speed) * 0.041) * dt);
-      this.direction = p.yaw;
-      if (!orbiting)
-        this.heading = wrap(this.heading + wrap(p.yaw - this.heading) * ease(firstPerson ? 24 : 6, dt));
-    } else {
-      const skate = p.mode === "skate";
-      const amount = Math.min(1, Math.hypot(forward, right));
-      if (amount || jump) p.emote = "";
-      if (amount) {
-        this.direction = this.heading + Math.atan2(-right, forward);
-        p.yaw = wrap(p.yaw + wrap(this.direction - p.yaw) * ease(skate ? 10 : 21, dt));
-      }
-      const speed = this.room ? 3.1 : skate ? (boost ? 13 : 8.8) : boost ? 8 : 4.3;
-      p.speed += (amount * speed - p.speed) * ease(skate ? 7 : 20, dt);
-      if (p.speed < 0.01) p.speed = 0;
-    }
-    const dx = Math.sin(this.direction) * p.speed * dt;
-    const dz = Math.cos(this.direction) * p.speed * dt;
-    const movedX = this.free(p.x + dx, p.z, p.mode);
-    if (movedX) p.x += dx;
-    const movedZ = this.free(p.x, p.z + dz, p.mode);
-    if (movedZ) p.z += dz;
-    if (p.mode === "boat") p.y = -0.18 + swell(p.x, p.z, this.time);
-    else {
-      const ground =
-        p.mode === "surf" ? swell(p.x, p.z, this.time) : rampHeight(p.x, p.z) + regionalHeight(p.x, p.z);
-      this.stunts.step(p, ground, input, dt);
-    }
-    if ((!movedX && Math.abs(dx) > Math.abs(dz)) || (!movedZ && Math.abs(dz) >= Math.abs(dx))) p.speed *= 0.35;
+    const ground = p.mode === "surf" ? swell(p.x, p.z, this.time) : rampHeight(p.x, p.z) + regionalHeight(p.x, p.z);
+    this.stunts.step(p, ground, input, dt);
   }
 }

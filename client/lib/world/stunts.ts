@@ -74,7 +74,7 @@ export class Stunts {
       );
       this.trick = {
         axis,
-        direction: axis === "roll" ? Math.sign(input.right) : 1,
+        direction: axis === "roll" ? Math.sign(input.right) : input.forward < -0.5 ? -1 : 1,
         start: this.airborne,
         duration,
       };
@@ -89,17 +89,19 @@ export class Stunts {
     if (trick) {
       const progress = clamp((this.airborne - trick.start) / trick.duration, 0, 1);
       complete = progress >= 1;
-      if (!complete) p[trick.axis] = trick.direction * Math.PI * 2 * progress * progress * (3 - 2 * progress);
+      if (!complete) {
+        const turn = trick.direction * Math.PI * 2 * progress * progress * (3 - 2 * progress);
+        if (trick.axis === "pitch") p.pitch += turn;
+        else p.roll = turn;
+      }
     }
     if (p.y > ground && this.velocity > -20) return;
     if (this.fromRamp || trick) {
-      const name = trick
-        ? complete
-          ? trick.axis === "roll"
-            ? "Barrel roll"
-            : "Front flip"
-          : "Missed landing"
-        : "Ramp jump";
+      let name = "Ramp jump";
+      if (trick) {
+        name = trick.axis === "roll" ? "Barrel roll" : trick.direction > 0 ? "Front flip" : "Backflip";
+        if (!complete) name = "Missed landing";
+      }
       const score =
         trick && !complete
           ? 0

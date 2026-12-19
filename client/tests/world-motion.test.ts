@@ -92,3 +92,52 @@ test("gliders take off before accelerating, clear roofs and land safely from the
   assert.equal(motion.pose.y, regionalHeight(motion.pose.x, motion.pose.z));
   assert.ok(onLand(motion.pose.x, motion.pose.z, 0.34));
 });
+
+test("turns preserve momentum and stopping on a wall lets the player slide sideways", () => {
+  const motion = new Motion(spawn, [{ x: 0, z: 0, w: 20, d: 6 }]);
+  move(motion, walk, 1);
+  const { x, z } = motion.pose;
+  move(motion, { ...idle, right: 1 }, 1 / 120);
+  assert.ok(motion.pose.z < z);
+  assert.ok(motion.pose.x > x && motion.pose.x < x + 0.02);
+  move(motion, walk, 2);
+  assert.equal(motion.pose.speed, 0);
+  const stopped = motion.pose.z;
+  move(motion, { ...walk, right: 1 }, 1);
+  assert.ok(motion.pose.x > 2.7);
+  assert.ok(Math.abs(motion.pose.z - stopped) < 0.01);
+});
+
+test("a skateboard coasts when released, brakes on demand and holds speed through a backflip", () => {
+  const motion = new Motion({ ...spawn, x: 55, mode: "skate" }, []);
+  move(motion, walk, 1);
+  move(motion, idle, 0.12);
+  assert.ok(motion.pose.speed > 6);
+  move(motion, { ...idle, brake: true }, 0.5);
+  assert.equal(motion.pose.speed, 0);
+  move(motion, walk, 1);
+  move(motion, { ...walk, jump: true }, 1 / 120);
+  move(motion, { ...walk, jump: true, forward: -1 }, 1 / 120);
+  move(motion, idle, 0.35);
+  assert.ok((motion.pose.pitch ?? 0) < -2);
+  assert.ok(motion.pose.speed > 5);
+  move(motion, idle, 0.65);
+  assert.equal(motion.stunts.landed?.name, "Backflip");
+  assert.equal(motion.pose.y, 0);
+});
+
+test("the steering wheel eases into a turn and centres after a ride change", () => {
+  const motion = new Motion({ ...spawn, x: 55, mode: "car" }, []);
+  move(motion, walk, 0.7);
+  const initial = motion.pose.yaw;
+  move(motion, { ...walk, right: 1 }, 1 / 120);
+  const first = initial - motion.pose.yaw;
+  assert.ok(first > 0 && first < 0.005);
+  move(motion, { ...walk, right: 1 }, 0.18);
+  assert.ok(initial - motion.pose.yaw > 0.18);
+  motion.change("walk");
+  motion.change("car");
+  const exitHeading = motion.pose.yaw;
+  move(motion, walk, 0.5);
+  assert.ok(Math.abs(exitHeading - motion.pose.yaw) < 1e-6);
+});
