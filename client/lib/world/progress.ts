@@ -20,6 +20,8 @@ export const progressSchema = z.object({
   collected: z.array(z.number()),
   best: z.number(),
   flightBest: z.number().optional(),
+  boatBest: z.number().optional(),
+  wpm: z.number().optional(),
   stuntBest: z.number().optional(),
   fish: z.number(),
   night: z.boolean(),
@@ -80,6 +82,8 @@ export function restore(
     best: saved?.best ?? 0,
     stuntBest: saved?.stuntBest ?? 0,
     flightBest: saved?.flightBest ?? 0,
+    boatBest: saved?.boatBest ?? 0,
+    wpm: saved?.wpm ?? 0,
     fish: saved?.fish ?? 0,
     night: saved?.night ?? false,
     muted: saved?.muted ?? true,
@@ -95,13 +99,27 @@ export function saveRemote(userId: string, initial: Progress) {
   let synced = 0;
   let sending = 0;
   return async (next: Progress, cloud: boolean, final: boolean) => {
-    const { profile, pose, saved, collected, best, stuntBest, flightBest, fish, night, muted, tutorial } = next;
+    const {
+      profile,
+      pose,
+      saved,
+      collected,
+      best,
+      stuntBest,
+      flightBest,
+      boatBest,
+      wpm,
+      fish,
+      night,
+      muted,
+      tutorial,
+    } = next;
     const update = {
       userId,
       profile,
       pose,
       saved,
-      progress: { collected, best, stuntBest, flightBest, fish, night, muted, tutorial },
+      progress: { collected, best, stuntBest, flightBest, boatBest, wpm, fish, night, muted, tutorial },
     };
     const encoded = JSON.stringify(update);
     if (encoded !== last) {
