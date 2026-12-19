@@ -83,3 +83,15 @@ test("each district keeps its gates, lighting, trees and sculpture in one static
     shapes.dispose();
   }
 });
+
+test("all 100 studio arrivals can be reached on foot from their neighbourhood without a map jump", () => {
+  const square = [{ x: 0, z: 0, w: 5.93, d: 3.37 }, { x: 0, z: 0, w: 3.37, d: 5.93 }];
+  for (const { slot } of lots) {
+    const m = new Motion({ ...spawn, ...areaForSlot(slot) }, [...square, ...obstacles]);
+    const goal = arrival(slot);
+    assert.ok(m.walkTo(goal), "No route to slot " + slot);
+    for (let i = 0; i < 60 * 30 && m.destination; i++) m.step(idle, 1 / 60, false, false);
+    assert.equal(m.destination, null);
+    assert.ok(Math.hypot(m.pose.x - goal.x, m.pose.z - goal.z) < 0.17, "Missed slot " + slot);
+  }
+});

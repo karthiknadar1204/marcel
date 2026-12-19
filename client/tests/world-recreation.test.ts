@@ -139,3 +139,24 @@ test("a surfer follows the wave, carves, flips and returns to land", () => {
   assert.ok(onLand(m.pose.x, m.pose.z, 0.34));
   assert.equal(m.pose.speed, 0);
 });
+
+test("a boosted aerial turn combines a roll and flip with a controlled landing on roads and waves", () => {
+  for (const mode of ["skate", "car", "surf"] as const) {
+    for (const right of [-1, 1]) {
+      const m = new Motion(mode === "surf" ? surfStart : { ...spawn, mode, x: 52 }, []);
+      advance(m, forward, 0.35);
+      advance(m, { ...forward, jump: true }, step);
+      advance(m, { ...forward, right, boost: true, jump: true }, step);
+      advance(m, forward, 0.33);
+      assert.ok((m.pose.pitch ?? 0) > 2);
+      assert.ok((m.pose.roll ?? 0) * right > 2);
+      for (let i = 0; i < 180 && m.stunts.flying; i++) {
+        advance(m, forward, step);
+        poseSchema.parse(m.pose);
+      }
+      assert.equal(m.stunts.landed?.name, "Corkscrew");
+      assert.equal(m.pose.pitch, 0);
+      assert.equal(m.pose.roll, 0);
+    }
+  }
+});

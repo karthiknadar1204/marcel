@@ -29,7 +29,7 @@ export class Stunts {
   private velocity = 0;
   private airborne = 0;
   private fromRamp = false;
-  private trick: { axis: "pitch" | "roll"; direction: number; start: number; duration: number } | null = null;
+  private trick: { pitch: number; roll: number; start: number; duration: number } | null = null;
   landed: Landing | null = null;
   get flying() {
     return this.airborne > 0;
@@ -65,7 +65,8 @@ export class Stunts {
       p.roll = (p.roll ?? 0) + ((surfing ? 0.34 * input.right : 0) - (p.roll ?? 0)) * ease(8, dt);
       return;
     } else if (input.jump && !this.trick && this.velocity > -3.6) {
-      const axis = Math.abs(input.right) > 0.18 ? "roll" : "pitch";
+      const roll = Math.abs(input.right) > 0.18 ? Math.sign(input.right) : 0;
+      const pitch = roll && !input.boost ? 0 : input.forward < -0.5 ? -1 : 1;
       const landingHeight = surfing ? 1.32 : ground;
       const duration = clamp(
         ((this.velocity + Math.sqrt(this.velocity ** 2 + 34 * Math.max(0, p.y - landingHeight))) / 17) * 0.88,
@@ -73,8 +74,8 @@ export class Stunts {
         0.67,
       );
       this.trick = {
-        axis,
-        direction: axis === "roll" ? Math.sign(input.right) : input.forward < -0.5 ? -1 : 1,
+        pitch,
+        roll,
         start: this.airborne,
         duration,
       };
@@ -90,17 +91,19 @@ export class Stunts {
       const progress = clamp((this.airborne - trick.start) / trick.duration, 0, 1);
       complete = progress >= 1;
       if (!complete) {
-        const turn = trick.direction * Math.PI * 2 * progress * progress * (3 - 2 * progress);
-        if (trick.axis === "pitch") p.pitch += turn;
-        else p.roll = turn;
+        const turn = Math.PI * 2 * progress * progress * (3 - 2 * progress);
+        p.pitch += trick.pitch * turn;
+        p.roll = trick.roll * turn;
       }
     }
     if (p.y > ground && this.velocity > -20) return;
     if (this.fromRamp || trick) {
       let name = "Ramp jump";
       if (trick) {
-        name = trick.axis === "roll" ? "Barrel roll" : trick.direction > 0 ? "Front flip" : "Backflip";
         if (!complete) name = "Missed landing";
+        else if (trick.pitch && trick.roll) name = "Corkscrew";
+        else if (trick.roll) name = "Barrel roll";
+        else name = trick.pitch > 0 ? "Front flip" : "Backflip";
       }
       const score =
         trick && !complete
