@@ -265,7 +265,7 @@ export const objects = {
   pedestal,
 }
 
-export function furnishing(group: Group, color: string, projectScreen?: Mesh) {
+export function furnishing(group: Group, color: string, screens?: Mesh[]) {
   const models = new Group()
   group.add(models)
   let shapes = new Shapes()
@@ -273,6 +273,7 @@ export function furnishing(group: Group, color: string, projectScreen?: Mesh) {
   let signature = ""
 
   function clear() {
+    screens?.forEach(screen => screen.removeFromParent())
     for (const frame of art.values()) frame.dispose()
     art.clear()
     shapes.dispose()
@@ -296,19 +297,20 @@ export function furnishing(group: Group, color: string, projectScreen?: Mesh) {
             objects[item.kind](b, item.color ?? color)
             b.finish(shapes, object)
           }
-          if (projectScreen && item.kind === "screen") object.add(projectScreen.clone())
           models.add(object)
         }
         signature = key
       }
+      let slot = 0
       items.forEach((item, i) => {
         const object = models.children[i] as Group
         object.userData.piece = i
         object.position.set(item.x, 0.02, item.z)
         object.rotation.y = (-item.turn * Math.PI) / 2
         object.scale.setScalar(item.scale ?? 1)
-        if (projectScreen && item.kind === "screen") {
-          object.getObjectByName(projectScreen.name)!.visible = !item.image
+        if (screens && item.kind === "screen" && !item.image) {
+          const screen = screens[slot++]
+          if (screen && screen.parent !== object) object.add(screen)
         }
         const current = art.get(object)
         if (current?.image === item.image) return
@@ -317,6 +319,7 @@ export function furnishing(group: Group, color: string, projectScreen?: Mesh) {
         const dispose = mountArtwork(object, item)
         if (dispose && item.image) art.set(object, { image: item.image, dispose })
       })
+      if (screens) for (; slot < screens.length; slot++) screens[slot].removeFromParent()
     },
     dispose: clear,
   }

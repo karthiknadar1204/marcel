@@ -5,6 +5,7 @@ import { pickDisplay } from "../lib/world/interior/exhibits";
 import { onDisplay } from "../lib/world/interior/furniture";
 import { furnishing } from "../lib/world/interior/objects";
 import { showcase } from "../lib/world/directory";
+import { screenSlides, studioStory } from "../lib/world/interior/story";
 import { layoutSchema } from "../lib/world/types";
 
 test("each showcase studio has distinct exhibits linking to its own project", () => {
@@ -50,4 +51,43 @@ test("a click picks the nearest exhibit ahead of the back wall, including exhibi
   stage.dispose();
   wall.geometry.dispose();
   wall.material.dispose();
+});
+
+test("the studio story presents the actual profile and prioritizes exhibit content over guide slides", () => {
+  const studio = {
+    ...showcase[0],
+    guide: {
+      maker: "Robin",
+      tags: ["3D", "Graphics"],
+      update: "Released a lighting editor",
+      lookingFor: "Beta testers",
+      canHelp: "Shader design",
+    },
+  };
+  const story = studioStory(studio);
+  assert.equal(story.maker, "Robin");
+  assert.equal(story.pitch, studio.description);
+  assert.match(story.tags!, /3D.*Graphics/);
+  assert.match(story.footer, /lighting editor/);
+  const displays = layoutSchema.parse([
+    { kind: "screen", x: -5, z: 0, turn: 3, image: "/api/world/studios/demo/art/1?v=1234" },
+    { kind: "screen", x: 0, z: -4, turn: 0, note: "Explore", url: "https://demos.example.org/demo" },
+    { kind: "screen", x: 0, z: 4, turn: 2 },
+    { kind: "screen", x: 5, z: 0, turn: 1 },
+  ]);
+  assert.deepEqual(screenSlides(story, displays), [
+    { title: "demos.example.org", text: "Explore" },
+    { title: "Latest update", text: studio.guide.update },
+    { title: "Looking for", text: studio.guide.lookingFor },
+  ]);
+});
+
+test("a bare studio with three screens has useful content without inventing a builder", () => {
+  const story = studioStory({ ...showcase[0], description: "", guide: null });
+  assert.equal(story.maker, undefined);
+  assert.equal(story.pitch, "threejs.org");
+  const screens = [-3.5, 0, 3.5].map((x) => ({ kind: "screen" as const, x, z: -4, turn: 0 }));
+  const slides = screenSlides(story, screens);
+  assert.equal(new Set(slides.map((slide) => slide.title)).size, screens.length);
+  assert.ok(slides.every((slide) => slide.text));
 });

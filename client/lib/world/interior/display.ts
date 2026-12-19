@@ -2,20 +2,19 @@ import {
   BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh,
   MeshBasicMaterial, PlaneGeometry, SRGBColorSpace,
 } from "three"
-import { paintLogo, paintTile } from "../city/signs"
 import { studioLogo } from "../identity"
-import type { Studio } from "../types"
+import type { Furniture, Studio } from "../types"
 import { frameFor } from "./artwork"
+import { address, atlas, hero, paintLogo, paintSlide, paintWall, screenTile, title } from "./placards"
+import { screenLimit, screenSlides, studioStory } from "./story"
 
-const width = 512
-const height = 224
-const branding = [2, 76, 260, 146] as const
+const { width, height } = atlas
 
-function screenFace(material: MeshBasicMaterial) {
+function screenFace(material: MeshBasicMaterial, index: number) {
   const frame = frameFor("screen")!
   const geometry = new PlaneGeometry(frame.w, frame.h)
   const uv = geometry.getAttribute("uv")
-  const [x, y, w, h] = branding
+  const [x, y, w, h] = screenTile(index)
   for (let i = 0; i < uv.count; i++) {
     uv.setXY(i, (x + uv.getX(i) * w) / width, 1 - (y + (1 - uv.getY(i)) * h) / height)
   }
@@ -42,9 +41,9 @@ function placards() {
     uvs.push(left, bottom, right, bottom, right, top, left, top)
     indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
   }
-  add(0, 4.11, 9.54, 1.31, 3, 3, 506, 62)
-  add(0, 1.87, 5.6, 2.92, ...branding)
-  add(4.57, 1.83, 1.25, 2.22, 429, 80, 78, 138)
+  add(0, 4.11, 9.54, 1.31, ...title)
+  add(0, 1.87, 5.6, 2.92, ...hero)
+  add(4.57, 1.83, 1.25, 2.22, ...address)
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3))
   geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2))
   geometry.setIndex(indices)
@@ -58,12 +57,14 @@ export function display(root: Group, studio: Studio) {
   const ctx = canvas.getContext("2d", { alpha: false })
   if (!ctx) throw new Error("Unable to draw the project display")
   ctx.scale(2, 2)
-  paintTile(ctx, studio.slot, studio)
+  const story = studioStory(studio)
+  paintWall(ctx, studio, story)
   const map = new CanvasTexture(canvas)
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 4
   const panel = new Mesh(placards(), new MeshBasicMaterial({ map }))
-  const screen = screenFace(panel.material)
+  const screens = Array.from({ length: screenLimit }, (_, i) => screenFace(panel.material, i))
+  let signature = ""
   panel.name = "Project display"
   root.add(panel)
   const source = studioLogo(studio)
@@ -78,10 +79,18 @@ export function display(root: Group, studio: Studio) {
   }
   return {
     panel,
-    screen,
+    screens,
+    arrange(items: Furniture[]) {
+      const slides = screenSlides(story, items)
+      const next = JSON.stringify(slides)
+      if (next === signature) return
+      signature = next
+      slides.forEach((slide, index) => paintSlide(ctx, index, slide, studio.color))
+      map.needsUpdate = true
+    },
     dispose() {
       image.onload = null
-      screen.geometry.dispose()
+      for (const screen of screens) screen.geometry.dispose()
       panel.geometry.dispose()
       panel.material.dispose()
       map.dispose()

@@ -3,11 +3,11 @@ import { defaultFurniture } from "./furniture";
 
 const arcade: Furniture[] = [
   { kind: "arcade", x: -4.75, z: -4, turn: 0 },
-  { kind: "arcade", x: -3.25, z: -4, turn: 0 },
-  { kind: "arcade", x: 3.25, z: -4, turn: 0 },
+  { kind: "arcade", x: -3.5, z: -4, turn: 0 },
+  { kind: "arcade", x: 3.5, z: -4, turn: 0 },
   { kind: "arcade", x: 4.75, z: -4, turn: 0 },
-  { kind: "speaker", x: -2, z: -4.25, turn: 0 },
-  { kind: "speaker", x: 2, z: -4.25, turn: 0 },
+  { kind: "speaker", x: -5, z: -2.5, turn: 0 },
+  { kind: "speaker", x: 5, z: -2.5, turn: 0 },
   { kind: "rug", x: -3.5, z: 1.25, turn: 0 },
   { kind: "sofa", x: -4.75, z: 1.25, turn: 3 },
   { kind: "table", x: -2.75, z: 1.25, turn: 1 },

@@ -27,13 +27,13 @@ export const exhibits = {
   Bun: [
     { kind: "shelf", x: -4, z: -4.25, turn: 0 },
     {
-      kind: "counter", x: -3.75, z: -2.5, turn: 0, color: "#dd8668", scale: 1.3,
+      kind: "counter", x: -4, z: -2.5, turn: 0, color: "#dd8668", scale: 1.1,
       note: "Run your first TypeScript program with Bun.",
       url: "https://bun.sh/docs/quickstart",
     },
-    { kind: "plant", x: 4.75, z: -3.75, turn: 0, scale: 1.5 },
+    { kind: "plant", x: 5.25, z: -4, turn: 0, scale: 1.05 },
     {
-      kind: "poster", x: 2.75, z: -4.25, turn: 0, color: "#efb79f",
+      kind: "poster", x: 3.75, z: -4.25, turn: 0, color: "#efb79f",
       note: "Find a guide for your app or framework.",
       url: "https://bun.sh/guides",
     },
@@ -71,11 +71,11 @@ export const exhibits = {
   ],
   "Next.js": [
     {
-      kind: "desk", x: -3.75, z: -2.5, turn: 0, scale: 1.2,
+      kind: "desk", x: -4, z: -2.5, turn: 0, scale: 1.1,
       note: "Build a dashboard in the Next.js course.",
       url: "https://nextjs.org/learn",
     },
-    { kind: "desk", x: 3.75, z: -2.5, turn: 0, scale: 1.2 },
+    { kind: "desk", x: 4, z: -2.5, turn: 0, scale: 1.1 },
     { kind: "chair", x: -3.75, z: -1, turn: 2 },
     { kind: "chair", x: 3.75, z: -1, turn: 2 },
     { kind: "plant", x: -4.75, z: -4, turn: 0 },
@@ -95,8 +95,8 @@ export const exhibits = {
       note: "Explore layouts made from reusable components.",
       url: "https://ui.shadcn.com/blocks",
     },
-    { kind: "poster", x: -2.75, z: -4, turn: 0, color: "#66729c" },
-    { kind: "poster", x: 2.75, z: -4, turn: 0, color: "#e99b7f" },
+    { kind: "poster", x: -5.25, z: -2, turn: 3, color: "#66729c" },
+    { kind: "poster", x: 5.25, z: -2, turn: 1, color: "#e99b7f" },
     {
       kind: "poster", x: 4.75, z: -4, turn: 0, color: "#5ca396",
       note: "Choose a theme for your next interface.",
@@ -112,14 +112,14 @@ export const exhibits = {
   ],
   Hono: [
     {
-      kind: "arcade", x: -4.5, z: -3.5, turn: 0, scale: 1.3,
+      kind: "arcade", x: -5, z: -3.5, turn: 0, scale: 1.1,
       note: "Create a route and run a local server.",
       url: "https://hono.dev/docs/getting-started/basic",
     },
-    { kind: "arcade", x: -2.5, z: -3.5, turn: 0, scale: 1.3, color: "#f2b853" },
-    { kind: "arcade", x: 2.5, z: -3.5, turn: 0, scale: 1.3, color: "#75ada0" },
+    { kind: "arcade", x: -3.5, z: -3.5, turn: 0, scale: 1.1, color: "#f2b853" },
+    { kind: "arcade", x: 3.5, z: -3.5, turn: 0, scale: 1.1, color: "#75ada0" },
     {
-      kind: "arcade", x: 4.5, z: -3.5, turn: 0, scale: 1.3,
+      kind: "arcade", x: 5, z: -3.5, turn: 0, scale: 1.1,
       note: "Explore Hono example applications.",
       url: "https://hono.dev/examples",
     },

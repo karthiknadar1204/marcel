@@ -15,10 +15,11 @@ export function createInterior(scene: Scene | Group, studio: Studio) {
   const shell = room(root, studio.slot, studio.color)
   const boards = floor(root, studio.color)
   const project = display(root, studio)
-  const models = furnishing(root, studio.color, project.screen)
+  const models = furnishing(root, studio.color, project.screens)
   const pins = exhibits(root, models.models, project.panel)
   const obstacles: Obstacle[] = []
   function layout(items: Furniture[]) {
+    project.arrange(items)
     models.arrange(items)
     pins.arrange(items)
     boards.draw(items)
