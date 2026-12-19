@@ -48,3 +48,22 @@ test("graphics quality and volume preferences survive refresh", async ({page}) =
   await expect(button(page,"Battery saver")).toHaveAttribute("aria-pressed","true");
   await expect(page.getByRole("slider")).toHaveValue("64");
 });
+
+test("the city tour responds before a slow directory request completes", async ({ page, baseURL }) => {
+  const network = await page.context().newCDPSession(page);
+  const url = new URL("/api/world", baseURL).href;
+  await network.send("Network.emulateNetworkConditionsByRule", {
+    offline: false,
+    matchedNetworkConditions: [{ urlPattern: url, latency: 3000, downloadThroughput: -1, uploadThroughput: -1 }],
+  });
+  const directory = page.waitForRequest(url);
+  await page.goto("/world/tv");
+  const request = await directory;
+  await button(page, "Next scene").click();
+  await expect(page.getByText("Explore project")).toBeVisible();
+  expect(request.timing().responseEnd).toBe(-1);
+  const response = await request.response();
+  expect(response?.ok()).toBe(true);
+  await response?.finished();
+  await expect(button(page, "Next scene")).toBeEnabled();
+});

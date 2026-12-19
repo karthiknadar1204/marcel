@@ -21,10 +21,10 @@ export type BroadcastInfo = {
   scenes: { label: string; key: string }[];
 };
 
-export function broadcast(canvas: HTMLCanvasElement, origin: string, initial: World | null,
+export function broadcast(canvas: HTMLCanvasElement, origin: string,
   report: (info: BroadcastInfo) => void, fail: () => void) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  let studios = directory(initial?.studios ?? [], null);
+  let studios = directory([], null);
   const outside = createOutdoors(studios);
   const { scene, city, crowd, sky, awards, airshow, activities } = outside;
   const director = createDirector();
@@ -67,7 +67,7 @@ export function broadcast(canvas: HTMLCanvasElement, origin: string, initial: Wo
     awards.refresh(ranked, winners);
     airshow.refresh(ranked, winners);
   }
-  update(initial);
+  update(null);
   function step(by: number) {
     index = (index + by + shots.length) % shots.length;
     seconds = 0;
@@ -85,6 +85,7 @@ export function broadcast(canvas: HTMLCanvasElement, origin: string, initial: Wo
       update(world);
       rebuild();
     } catch {
+      if (disposed) return;
       live = false;
       notify();
     } finally {
@@ -145,6 +146,7 @@ export function broadcast(canvas: HTMLCanvasElement, origin: string, initial: Wo
   document.addEventListener("visibilitychange", visibility);
   canvas.addEventListener("webglcontextlost", fail);
   notify();
+  void refresh();
   frame = requestAnimationFrame(draw);
   return {
     step,

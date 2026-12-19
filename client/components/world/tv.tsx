@@ -7,7 +7,6 @@ import {
   IconList, IconX, IconPlayerPause, IconPlayerPlay, IconSun, IconVolume, IconVolumeOff,
 } from "@tabler/icons-react";
 import type { broadcast, BroadcastInfo } from "@/lib/world/broadcast";
-import { directoryData } from "@/lib/world/directory";
 import { StudioIcon } from "./studio-icon";
 import "@/styles/world-tv.css";
 
@@ -25,9 +24,9 @@ export function WorldTV({ origin }: { origin: string }) {
     if (!el) return;
     let disposed = false;
     function fail() { if (!disposed) setFailed(true); }
-    void Promise.all([import("@/lib/world/broadcast"), directoryData().catch(() => null)])
-      .then(([module, initial]) => {
-        if (!disposed) stream.current = module.broadcast(el, origin, initial, setInfo, fail);
+    void import("@/lib/world/broadcast")
+      .then(module => {
+        if (!disposed) stream.current = module.broadcast(el, origin, setInfo, fail);
       }).catch(fail);
     function shortcut(e: KeyboardEvent) {
       if (scenes.current?.open || e.repeat || e.altKey || e.metaKey || e.ctrlKey) return;
