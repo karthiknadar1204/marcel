@@ -69,3 +69,8 @@
   .mw-studio-intro p {-webkit-line-clamp:2;}
 }
 @media (max-height:540px) {.mw .mw-studio-intro {display:none;}}
+.mw-map-card-link {display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.mw-map-card-link button+button {padding:6px 9px;border-radius:25px;background:#e1f2ed;font-size:12px;color:#11584e;}
+.mw-results .mw-row[data-highlighted=true] {background:#edf7f4;border-radius:10px;}
+.mw-results .mw-row small {white-space:nowrap;}
+.mw-results .mw-scroll button:focus-visible {outline-offset:-3px;}

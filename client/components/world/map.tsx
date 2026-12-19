@@ -1,6 +1,7 @@
 import { StudioIcon } from "./studio-icon";
 export { StudioIcon } from "./studio-icon";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type KeyboardEvent } from "react";
+import { explore, matchProjects } from "@/lib/world/discovery";
 import { IconArrowUpRight, IconBookmarkFilled, IconSearch } from "@tabler/icons-react";
 import type { WorldState } from "@/hooks/use-world";
 import { boatCircuit, circuit, skyCircuit, places, souvenirs } from "@/lib/world/activities";
@@ -74,16 +75,21 @@ export function MapArt({
   full,
   overview,
   area,
+  highlight,
+  results,
 }: {
   w: WorldState;
   full: boolean;
   overview?: boolean;
   area?: Neighbourhood;
+  highlight?: string;
+  results?: Studio[];
 }) {
   const { pose: current, heading, race } = w.hud;
   const room = current.room && w.studios.find((s) => s.slug === current.room);
   const pose = room ? arrival(room.slot) : current;
-  const local = useMemo(() => inDistrict(w.studios, pose.district), [w.studios, pose.district]);
+  const studios = results ?? w.studios;
+  const local = useMemo(() => inDistrict(studios, pose.district), [studios, pose.district]);
   const size = overview ? mapWidth : full ? 172 : radarSpan(pose);
   const center = area && area.id !== "creative" && !overview ? area : { x: 0, z: 0 };
   const left = (full ? center.x : pose.x) - size / 2;
@@ -129,6 +135,7 @@ export function MapArt({
               }
               className={full ? "mw-pin" : ""}
             >
+              {highlight === s.slug && <circle r="6.4" stroke="#143947" strokeWidth="1.2" fill="white" />}
               <circle r="5" stroke="white" strokeWidth=".9" fill={s.color} />
               <text y="1.65" fill="white" fontSize="4.9" fontWeight="bold" textAnchor="middle">
                 {s.name[0].toUpperCase()}
@@ -193,8 +200,13 @@ function studioArea(studio: Studio) {
 }
 
 export function Directory({ w }: { w: WorldState }) {
-  const [query, setQuery] = useState("");
-  const [tab, setTab] = useState<string>(w.mapStart);
+  const search = w.discovery;
+  const [tab, setTab] = useState<string>(w.mapStart === "Projects" && search.filter === "Saved" ? "Saved" : w.mapStart);
+  const [privateQuery, setPrivateQuery] = useState("");
+  const browsing = tab === "Projects" || tab === "Saved";
+  const query = browsing ? search.query : privateQuery;
+  const setQuery = browsing ? search.setQuery : setPrivateQuery;
+  const areaFilter = browsing ? search.area : "";
   const [focus, setFocus] = useState("");
   const travel = (p: Place) =>
     w.go({
@@ -205,27 +217,40 @@ export function Directory({ w }: { w: WorldState }) {
       district: w.hud.pose.district,
     });
   const filter = query.toLowerCase().trim();
-  const [areaFilter, setAreaFilter] = useState("");
   const visiblePlaces = destinations.filter((p) => p.name.toLowerCase().includes(filter));
   const highlighted =
     visiblePlaces.find((p) => p.name === focus) ?? (visiblePlaces.length === 1 ? visiblePlaces[0] : null);
   const current = w.hud.pose;
   const inside = current.room && w.studios.find((studio) => studio.slug === current.room);
   const origin = inside ? arrival(inside.slot) : current;
-  const includeMine = tab === "Mine" ? (w.inactive ?? []) : [];
-  const list = [...includeMine, ...w.studios].filter((s) => {
-    if (tab === "Saved" && !w.progress.saved.includes(s.slug)) return false;
-    if (tab === "Mine" && !s.mine) return false;
-    const area = studioArea(s);
-    if (areaFilter && area?.id !== areaFilter) return false;
-    return (
-      !filter ||
-      [s.name, s.url, categoryName(s.category), s.description, area?.name ?? ""].some((x) =>
-        x.toLowerCase().includes(filter),
-      )
-    );
-  });
-  const activeFocus = list.find((s) => s.slug === focus) ?? (filter && list.length ? list[0] : null);
+  const list = useMemo(() => {
+    if (tab === "Places") return [];
+    if (tab === "Mine") {
+      const matches = matchProjects(query, "");
+      return [...(w.inactive ?? []), ...w.studios].filter(studio => studio.mine && matches(studio));
+    }
+    return explore(w.studios, query, search.filter, areaFilter, w.progress.saved);
+  }, [tab, w.inactive, w.studios, query, search.filter, areaFilter, w.progress.saved]);
+  const mapped = useMemo(() => tab === "Mine" ? list.filter(s => s.status !== "queued" && s.status !== "past") : list, [list, tab]);
+  const activeFocus = list.find(s => s.slug === focus) ?? (filter || list.length === 1 ? list[0] : null);
+  function navigate(event: KeyboardEvent) {
+    if (event.altKey || event.metaKey || event.ctrlKey || event.nativeEvent.isComposing) return;
+    const rows = event.currentTarget.querySelectorAll<HTMLButtonElement>(".mw-scroll .mw-row");
+    if (!rows.length) return;
+    const input = event.target instanceof HTMLInputElement;
+    const index = Array.from(rows).findIndex(row => row === event.target);
+    if (!input && index < 0) return;
+    if (input && event.key === "Enter") {
+      event.preventDefault();
+      rows[0].click();
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const next = event.key === "ArrowDown" ? index + 1 : index < 0 ? rows.length - 1 : index - 1;
+    if (next < 0) event.currentTarget.querySelector("input")?.focus();
+    else rows[next % rows.length].focus();
+  }
   const area =
     neighbourhoods.find((n) => n.id === areaFilter) ??
     (activeFocus ? studioArea(activeFocus) : neighbourhoodAt(origin.x, origin.z)) ??
@@ -233,7 +258,8 @@ export function Directory({ w }: { w: WorldState }) {
   return (
     <div className="mw-directory">
       <div className="mw-chart">
-        <MapArt w={w} full overview={tab === "Places"} area={area} />
+        <MapArt w={w} full overview={tab === "Places"} area={area}
+          highlight={activeFocus?.slug} results={mapped} />
         {tab === "Places" ? (
           <>
             <TravelPins travel={travel} focus={highlighted?.name ?? ""} />
@@ -261,14 +287,15 @@ export function Directory({ w }: { w: WorldState }) {
           </button>
         )}
       </div>
-      <div className="mw-results">
+      <div className="mw-results" onKeyDown={navigate}>
         <label className="mw-search">
           <IconSearch size={18} />
           <input
             aria-label="Search the map"
-            placeholder={tab === "Places" ? "Search places" : "Search projects"}
+            type="search"
+            placeholder={tab === "Places" ? "Search places" : "Project, maker, tag or #plot"}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setFocus(""); setQuery(e.target.value); }}
           />
         </label>
         <div className="mw-tabs">
@@ -278,8 +305,9 @@ export function Directory({ w }: { w: WorldState }) {
               aria-pressed={tab === label}
               onClick={() => {
                 setTab(label);
-                setAreaFilter("");
-                setQuery("");
+                if (label === "Saved") search.setFilter("Saved");
+                if (label === "Projects" && search.filter === "Saved") search.setFilter("All");
+                setPrivateQuery("");
                 setFocus("");
               }}
             >
@@ -287,13 +315,13 @@ export function Directory({ w }: { w: WorldState }) {
             </button>
           ))}
         </div>
-        {tab === "Projects" && (
+        {browsing && (
           <select
             className="mw-filter"
             aria-label="Filter by neighbourhood"
             value={areaFilter}
             onChange={(e) => {
-              setAreaFilter(e.target.value);
+              search.setArea(e.target.value);
               setFocus("");
             }}
           >
@@ -305,12 +333,19 @@ export function Directory({ w }: { w: WorldState }) {
             ))}
           </select>
         )}
-        {tab === "Projects" && (
-          <button className="mw-discovery-link" onClick={() => w.setPanel("discover")}>
-            Browse project cards <IconArrowUpRight size={16}/>
-          </button>
+        {browsing && (
+          <div className="mw-map-card-link">
+            <button className="mw-discovery-link" onClick={() => w.setPanel("discover")}>
+              Browse project cards <IconArrowUpRight size={16}/>
+            </button>
+            {search.filter !== "All" && search.filter !== "Saved" ?
+              <button aria-label={"Clear filter " + search.filter} onClick={() => search.setFilter("All")}>
+                {search.filter} ×
+              </button>
+              : <small>{list.length} {list.length === 1 ? "studio" : "studios"}</small>}
+          </div>
         )}
-        <div className="mw-scroll" key={tab + areaFilter}>
+        <div className="mw-scroll" key={tab + areaFilter + query}>
           {tab === "Places"
             ? visiblePlaces.map((p) => (
                 <button
@@ -333,6 +368,7 @@ export function Directory({ w }: { w: WorldState }) {
                 <button
                   className="mw-row"
                   key={s.slug}
+                  data-highlighted={activeFocus?.slug === s.slug}
                   onClick={() => w.openStudio(s)}
                   onPointerEnter={() => setFocus(s.slug)}
                   onFocus={() => setFocus(s.slug)}
@@ -345,10 +381,7 @@ export function Directory({ w }: { w: WorldState }) {
                         ? "Queued · #" + s.queuePosition
                         : s.status === "past"
                           ? "Past studio · Resubmit"
-                          : (s.rank && s.votes ? "#" + s.rank + " · " : "") +
-                            categoryName(s.category) +
-                            " · " +
-                            areaForSlot(s.slot)?.name}
+                          : `#${s.slot + 1} · ${areaForSlot(s.slot)?.name} · ${s.guide?.maker || categoryName(s.category)}`}
                     </small>
                   </span>
                   {w.progress.saved.includes(s.slug) ? <IconBookmarkFilled /> : <IconArrowUpRight />}
@@ -357,9 +390,14 @@ export function Directory({ w }: { w: WorldState }) {
           {tab === "Places" && !visiblePlaces.length && <p>No places found.</p>}
           {!list.length && tab !== "Places" && (
             <p>
-              {tab === "Saved"
+              {browsing && (query || areaFilter || (search.filter !== "All" && search.filter !== "Saved"))
+                ? <>No matching studios. <button className="mw-discovery-link" onClick={() => {
+                    search.reset();
+                    setTab("Projects");
+                  }}>Reset filters</button></>
+                : tab === "Saved"
                 ? "Save a project to find it here."
-                : tab === "Mine"
+                : tab === "Mine" && !query
                   ? "Add a project to open your first studio."
                   : "No projects found."}
             </p>

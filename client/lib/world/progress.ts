@@ -30,11 +30,11 @@ export const progressSchema = z.object({
 });
 
 export type Progress = z.infer<typeof progressSchema>;
-const key = (id: string) => "marcel:world:2:" + id;
+export const progressKey = (id: string) => "marcel:world:2:" + id;
 
 export function localProgress(id: string) {
   try {
-    const data = progressSchema.safeParse(JSON.parse(localStorage.getItem(key(id)) ?? "null"));
+    const data = progressSchema.safeParse(JSON.parse(localStorage.getItem(progressKey(id)) ?? "null"));
     return data.success ? data.data : null;
   } catch {
     return null;
@@ -43,7 +43,7 @@ export function localProgress(id: string) {
 
 export function persist(id: string, data: Progress) {
   try {
-    localStorage.setItem(key(id), JSON.stringify(data));
+    localStorage.setItem(progressKey(id), JSON.stringify(data));
     return true;
   } catch {
     return false;
@@ -53,9 +53,9 @@ export function persist(id: string, data: Progress) {
 export function visitorId() {
   const id = crypto.randomUUID();
   try {
-    const old = localStorage.getItem(key("visitor"));
+    const old = localStorage.getItem(progressKey("visitor"));
     if (old && z.uuid().safeParse(old).success) return old;
-    localStorage.setItem(key("visitor"), id);
+    localStorage.setItem(progressKey("visitor"), id);
   } catch {
     return id;
   }
