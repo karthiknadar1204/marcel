@@ -283,3 +283,16 @@ test("following a click route turns toward the destination without changing the 
     assert.ok(Math.abs(m.heading - (follow ? Math.PI / 2 : spawn.yaw)) < 0.01);
   }
 });
+
+test("an about-face caps body rotation while the player can immediately reverse course", () => {
+  const m = new Motion(spawn, []);
+  move(m, walk, 0.5);
+  const initial = m.pose.z;
+  for (let frame = 0; frame < 40; frame++) {
+    const from = m.pose.yaw;
+    m.step({ ...walk, forward: -1 }, 1 / 120, false, false);
+    assert.ok(Math.abs(wrap(m.pose.yaw - from)) <= 15 / 120 + 1e-6);
+    if (frame === 12) assert.ok(m.pose.z > initial);
+  }
+  assert.ok(Math.abs(m.pose.yaw) < 0.02);
+});

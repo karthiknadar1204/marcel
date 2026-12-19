@@ -68,17 +68,20 @@ function headwear(head: Part, { style, hair, color }: Profile) {
 function face(head: Part, { skin, hair }: Profile) {
   const blush = shade(skin, 0.855)
   const eyes = head.joint(0, -0.021, 0.211)
+  const brows = head.joint(0, 0.048, 0.22)
+  const smile = head.joint(0, -0.128, 0.221)
   head.rounded(skin, [0, 0, 0], [0.5, 0.426, 0.435])
   head.oval(blush, [0, -0.07, 0.218], [0.048, 0.033, 0.031])
   for (const side of sides) {
     head.oval(skin, [0.245 * side, -0.059, 0], [0.119, 0.131, 0.097])
     head.oval(blush, [0.161 * side, -0.073, 0.216], [0.061, 0.024, 0.014])
-    head.rounded(hair, [0.108 * side, 0.048, 0.22], [0.076, 0.021, 0.019], [0, 0, -side * 0.079])
+    brows.rounded(hair, [0.108 * side, 0, 0], [0.076, 0.021, 0.019], [0, 0, -side * 0.079])
     eyes.oval('#231e27', [0.11 * side, 0, 0.009], [0.048, 0.071, 0.031])
     eyes.oval('#fffdf1', [0.11 * side + 0.006, 0.013, 0.022], [0.014, 0.018, 0.009])
-    head.box('#693939', [0.024 * side, -0.126, 0.221], [0.052, 0.012, 0.014], [0, 0, side * 0.19])
+    smile.box('#643139', [0.036 * side, 0.004, 0], [0.029, 0.013, 0.014], [0, 0, side * 0.42])
   }
-  return eyes
+  smile.rounded('#643139', [0, -0.002, 0], [0.059, 0.014, 0.014])
+  return { eyes, brows, smile }
 }
 
 function portrait(head: Part, photo: string) {
@@ -109,7 +112,10 @@ function portrait(head: Part, photo: string) {
 
 function jacket(chest: Part, color: string) {
   const cuff = shade(color, 0.65)
-  chest.rounded(color, [0, 0.256, 0], [0.472, 0.477, 0.329])
+  chest.hull(color, [
+    [0.017, 0.395, 0.257, 0], [0.083, 0.472, 0.33, 0],
+    [0.39, 0.49, 0.33, 0], [0.475, 0.397, 0.302, 0],
+  ])
   chest.rounded(cuff, [0, 0.045, 0], [0.432, 0.087, 0.306])
   chest.box(cuff, [0, 0.242, 0.166], [0.02, 0.393, 0.011])
   chest.rounded(canvas, [0.107, 0.323, 0.166], [0.093, 0.061, 0.015])
@@ -122,11 +128,16 @@ function jacket(chest: Part, color: string) {
   chest.rounded(cuff, [0, 0.449, -0.13], [0.391, 0.173, 0.17], [0.33, 0, 0])
   chest.oval(shade(color, 1.12), [0, 0.478, -0.115], [0.431, 0.17, 0.226])
 
-  chest.tube(canvas, [0, 0.23, -0.169], [0.19, 0.012, 0.19], [Math.PI / 2, 0, 0])
-  chest.tube(sunshine, [0, 0.23, -0.177], [0.146, 0.009, 0.146], [Math.PI / 2, 0, 0])
-  chest.box(cuff, [0, 0.2, -0.185], [0.24, 0.03, 0.009])
-  chest.box(canvas, [0, 0.201, -0.192], [0.215, 0.011, 0.008])
-  chest.box(cuff, [0, 0.16, -0.185], [0.17, 0.021, 0.009])
+  const patch = chest.joint(0, 0.229, -0.169)
+  patch.tube(canvas, [0, 0, 0], [0.228, 0.012, 0.228], [Math.PI / 2, 0, 0])
+  patch.tube(navy, [0, 0, -0.006], [0.202, 0.012, 0.202], [Math.PI / 2, 0, 0])
+  patch.tube(sunshine, [-0.012, 0.027, -0.013], [0.1, 0.009, 0.1], [Math.PI / 2, 0, 0])
+  patch.box(navy, [0, -0.015, -0.02], [0.15, 0.034, 0.01])
+  for (const edge of sides) {
+    patch.box(canvas, [edge * 0.04, -0.014, -0.027], [0.092, 0.019, 0.008], [0, 0, edge * 0.19])
+    patch.box('#78d3c5', [edge * 0.03, -0.048, -0.027], [0.065, 0.015, 0.008], [0, 0, edge * 0.22])
+    chest.box(cuff, [0.14 * edge, 0.245, -0.165], [0.012, 0.301, 0.007], [0, 0, edge * -0.11])
+  }
 }
 
 function limb(hips: Part, chest: Part, side: number, { skin, color }: Profile) {
@@ -164,13 +175,13 @@ export function avatar(profile: Profile) {
   hips.rounded(navy, [0, 0.006, 0], [0.428, 0.198, 0.266])
   chest.tube(profile.skin, [0, 0.495, 0], [0.196, 0.15, 0.195])
   jacket(chest, profile.color)
-  const eyes = face(head, profile)
+  const expression = face(head, profile)
   headwear(head, profile)
   const legs = sides.map(side => limb(hips, chest, side, profile))
   const { mesh, dispose } = model.build(2.35)
   const removePhoto = profile.photo ? portrait(head, profile.photo) : null
   return {
-    mesh, hips, chest, head, eyes, legs,
+    mesh, hips, chest, head, legs, ...expression,
     dispose() {
       removePhoto?.()
       dispose()

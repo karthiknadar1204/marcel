@@ -268,7 +268,8 @@ export class Motion {
     else this.direction = Math.atan2(x, z);
     if (amount && !braking) {
       const facing = skate && this.stunts.flying ? this.direction : target;
-      p.yaw = wrap(p.yaw + wrap(facing - p.yaw) * ease(skate ? 10 : 21, dt));
+      const turn = wrap(facing - p.yaw) * ease(skate ? 10 : 21, dt);
+      p.yaw = wrap(p.yaw + clamp(turn, -15 * dt, 15 * dt));
     }
   }
 
