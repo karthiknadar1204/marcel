@@ -122,3 +122,28 @@ test("the shared street atlas adds only the furnished art panels, then hides the
   assert.ok(Array.from(outside.attributes.position.array).every(Number.isFinite));
   for (const geometry of [base, outside, inside]) geometry.dispose();
 });
+
+test("the sky follows flights to the map edges and night mode changes the sun and cloud cover", () => {
+  const scene = new Scene();
+  const sky = atmosphere(scene);
+  sky.setNight(false);
+  const clouds = scene.getObjectByName("Cloud banks");
+  const disc = scene.getObjectByName("Sun and moon");
+  assert.ok(clouds instanceof InstancedMesh);
+  assert.ok(disc);
+  const size = disc.scale.x;
+  for (const sign of [-1, 1]) {
+    const position = new Vector3(510 * sign, 65, -510 * sign);
+    sky.update(position, 7);
+    assert.ok(clouds.position.distanceTo(position) < 110);
+    assert.ok(Math.abs(disc.getWorldPosition(new Vector3()).distanceTo(position) - 225) < 0.01);
+  }
+  sky.setNight(true);
+  assert.ok(disc.scale.x < size);
+  assert.equal(clouds.visible, false);
+  sky.setNight(false);
+  assert.equal(clouds.visible, true);
+  assert.equal(disc.scale.x, size);
+  sky.dispose();
+  assert.equal(scene.children.length, 0);
+});

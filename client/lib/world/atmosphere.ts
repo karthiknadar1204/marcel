@@ -1,7 +1,7 @@
 import * as T from "three";
 
 export function atmosphere(scene: T.Scene) {
-  const sky = new T.SphereGeometry(350, 32, 24);
+  const sky = new T.SphereGeometry(350, 64, 40);
   const color = new T.Color();
   const pos = sky.attributes.position;
   const colors = new T.BufferAttribute(new Float32Array(pos.count * 3), 3);
@@ -14,6 +14,12 @@ export function atmosphere(scene: T.Scene) {
   });
   const dome = new T.Mesh(sky, material);
   dome.renderOrder = -10;
+  const axis = new T.Vector3(-0.68, 0.4, 0.69).normalize();
+  const disc = new T.Mesh(new T.CircleGeometry(10, 36), new T.MeshBasicMaterial({ fog: false }));
+  disc.position.copy(axis).multiplyScalar(225);
+  disc.lookAt(0, 0, 0);
+  disc.name = "Sun and moon";
+  dome.add(disc);
   const sun = new T.DirectionalLight();
   sun.position.set(-27, 60, 27);
   const fill = new T.HemisphereLight();
@@ -36,9 +42,18 @@ export function atmosphere(scene: T.Scene) {
 
   const clouds = new T.InstancedMesh(
     new T.DodecahedronGeometry(1, 0),
-    new T.MeshBasicMaterial({ color: 0xfff9ef, fog: false }),
+    new T.MeshBasicMaterial({ vertexColors: true, fog: false }),
     48,
   );
+  const banks = clouds.geometry.attributes.position;
+  const tints = new T.BufferAttribute(new Float32Array(banks.count * 3), 3);
+  const top = new T.Color(0xfffcf1);
+  for (let i = 0; i < banks.count; i++) {
+    color.set(0xcadbe5).lerp(top, T.MathUtils.smoothstep(banks.getY(i), -1, 0.25));
+    tints.setXYZ(i, color.r, color.g, color.b);
+  }
+  clouds.geometry.setAttribute("color", tints);
+  clouds.name = "Cloud banks";
   const matrix = new T.Matrix4();
   for (let i = 0; i < 12; i++) {
     const a = i * 2.4;
@@ -55,10 +70,18 @@ export function atmosphere(scene: T.Scene) {
     field.visible = night;
     clouds.visible = !night;
     haze.color.set(night ? 0x494969 : 0xe6f0ed);
-    const zenith = new T.Color(night ? 0x101534 : 0x88c8d9);
+    const zenith = new T.Color(night ? 0x101431 : 0x6fbde1);
+    const glow = new T.Color(night ? 0xb1c5ff : 0xffdfa4);
+    disc.material.color.set(night ? 0xe1edff : 0xfff8cf);
+    disc.scale.setScalar(night ? 0.72 : 1);
+    const direction = new T.Vector3();
     for (let i = 0; i < pos.count; i++) {
       const height = Math.max(0, pos.getY(i) / 350);
       color.copy(haze.color).lerp(zenith, Math.min(1, Math.sqrt(height * 1.8)));
+      direction.fromBufferAttribute(pos, i).normalize();
+      const light = Math.max(0, direction.dot(axis));
+      const halo = 0.49 * light ** 64 + 0.27 * light ** 7;
+      color.lerp(glow, halo * (night ? 0.54 : 1) * T.MathUtils.smoothstep(height, 0, 0.23));
       colors.setXYZ(i, color.r, color.g, color.b);
     }
     colors.needsUpdate = true;
@@ -76,6 +99,7 @@ export function atmosphere(scene: T.Scene) {
       haze.near = 72 + aerial * 35;
       haze.far = 158 + aerial * 117;
       dome.position.copy(position);
+      clouds.position.set(position.x * 0.88, position.y * 0.64, position.z * 0.88);
       clouds.rotation.y = time * 0.002;
     },
     dispose() {
@@ -83,6 +107,8 @@ export function atmosphere(scene: T.Scene) {
       if (scene.fog === haze) scene.fog = null;
       sky.dispose();
       material.dispose();
+      disc.geometry.dispose();
+      disc.material.dispose();
       stars.dispose();
       twinkle.dispose();
       clouds.dispose();
