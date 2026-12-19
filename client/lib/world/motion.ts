@@ -1,9 +1,10 @@
-import { buildings, spawn } from "./layout";
+import { buildings, distance, spawn } from "./layout";
 import { poseSchema, type Obstacle, type Point, type Pose } from "./types";
 
 import { clamp, ease, wrap, type Input } from "./dynamics";
 import { regionalHeight } from "./region";
 import { Flight } from "./flight";
+import { walkingRoute } from "./walk-route";
 import {
   helicopterStart,
   isAircraft,
@@ -36,6 +37,10 @@ export class Motion {
   time = 0;
   private direction: number;
   private steering = 0;
+  private route: Point[] = [];
+  private legDistance = Infinity;
+  private lastProgress = 0;
+  private retries = 0;
   traffic?: (x: number, z: number, r: number) => boolean;
 
   constructor(
@@ -54,6 +59,58 @@ export class Motion {
     const r = radius[mode];
     if ((mode === "walk" || mode === "skate") && this.traffic?.(x, z, r)) return false;
     return onLand(x, z, r) && !blocked(x, z, r, buildings) && !blocked(x, z, r, this.obstacles);
+  }
+
+  get destination() {
+    return this.route.at(-1) ?? null;
+  }
+
+  cancelWalk() {
+    this.route = [];
+    this.legDistance = Infinity;
+    this.retries = 0;
+  }
+
+  walkTo(point: Point) {
+    this.cancelWalk();
+    if (this.room || this.pose.mode !== "walk") return false;
+    const goal = { x: point.x, z: point.z };
+    const r = radius.walk + 0.14;
+    const nearby = [...buildings, ...this.obstacles].filter((box) =>
+      Math.abs(box.x - this.pose.x) < 110 + box.w / 2 && Math.abs(box.z - this.pose.z) < 110 + box.d / 2,
+    );
+    this.route = walkingRoute(this.pose, goal, (x, z) =>
+      onLand(x, z, r) && !blocked(x, z, r, nearby) && !this.traffic?.(x, z, r),
+    );
+    this.lastProgress = this.time;
+    return !!this.route.length;
+  }
+
+  private followRoute(input: Input): Input {
+    if (input.forward || input.right || input.brake || input.jump) {
+      this.cancelWalk();
+      return input;
+    }
+    const p = this.pose;
+    const target = this.route[0];
+    const gap = distance(p, target);
+    if (gap <= 0.12) {
+      this.route.shift();
+      this.legDistance = Infinity;
+      return input;
+    }
+    if (gap < this.legDistance - 0.025) {
+      this.legDistance = gap;
+      this.lastProgress = this.time;
+    } else if (this.time - this.lastProgress > 0.35) {
+      const retries = this.retries;
+      if (retries < 2 && this.destination && this.walkTo(this.destination)) this.retries = retries + 1;
+      else this.cancelWalk();
+      return input;
+    }
+    const delta = this.heading - Math.atan2(target.x - p.x, target.z - p.z);
+    const speed = Math.min(1, gap / (input.boost ? 1.15 : 0.62));
+    return { ...input, forward: Math.cos(delta) * speed, right: Math.sin(delta) * speed };
   }
 
   private nearest(point: Point, mode: Pose["mode"]): Point {
@@ -86,6 +143,7 @@ export class Motion {
   }
 
   teleport(target: Pose) {
+    this.cancelWalk();
     const { x, z } = this.nearest(target, target.mode);
     this.pose = poseSchema.parse({
       ...target,
@@ -144,6 +202,7 @@ export class Motion {
   }
 
   act(emote: Pose["emote"]) {
+    this.cancelWalk();
     this.change("walk");
     this.pose.emote = this.pose.emote === emote ? "" : emote;
     this.pose.speed = 0;
@@ -218,7 +277,7 @@ export class Motion {
     const aircraft = isAircraft(p.mode);
     if (aircraft) this.flight.step(p, input, dt);
     else if (isVehicle(p.mode)) this.drive(input, dt);
-    else this.walk(input, dt);
+    else this.walk(this.route.length ? this.followRoute(input) : input, dt);
     if (isVehicle(p.mode) && !orbiting)
       this.heading = wrap(this.heading + wrap(p.yaw - this.heading) * ease(firstPerson ? 24 : 6, dt));
     if (aircraft) return;

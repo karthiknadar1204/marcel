@@ -17,7 +17,7 @@ export class Controls {
 
   constructor(
     canvas: HTMLCanvasElement,
-    motion: Motion,
+    private readonly motion: Motion,
     select: (x: number, y: number) => void,
     signal: AbortSignal,
   ) {
@@ -119,6 +119,7 @@ export class Controls {
   }
 
   clear() {
+    this.motion.cancelWalk();
     this.keys.clear();
     this.axis = { x: 0, y: 0 };
     this.lift = 0;

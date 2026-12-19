@@ -141,3 +141,42 @@ test("the steering wheel eases into a turn and centres after a ride change", () 
   move(motion, walk, 0.5);
   assert.ok(Math.abs(exitHeading - motion.pose.yaw) < 1e-6);
 });
+
+test("a ground click walks around the fountain while the camera can still orbit", () => {
+  const fountain = [{ x: 0, z: 0, w: 5.93, d: 3.37 }, { x: 0, z: 0, w: 3.37, d: 5.93 }];
+  const m = new Motion(spawn, fountain);
+  const target = { x: 0, z: -11 };
+  assert.ok(m.walkTo(target));
+  assert.deepEqual(m.destination, target);
+  let side = 0;
+  for (let i = 0; i < 960; i++) {
+    m.heading += 0.01;
+    m.step(idle, 1 / 120, true, false);
+    side = Math.max(side, Math.abs(m.pose.x));
+    for (const b of fountain) assert.ok(Math.abs(m.pose.x) > b.w / 2 || Math.abs(m.pose.z) > b.d / 2);
+  }
+  assert.ok(side > 3.3);
+  assert.ok(Math.hypot(m.pose.x - target.x, m.pose.z - target.z) < 0.17);
+  assert.equal(m.destination, null);
+  assert.equal(m.pose.speed, 0);
+});
+
+test("a ground click avoids studios and parked vehicles, rejects sea and yields to the player", () => {
+  const m = new Motion(spawn, []);
+  m.traffic = (x, z, radius) => Math.abs(x) < 0.91 + radius && Math.abs(z) < 1.82 + radius;
+  assert.equal(m.walkTo({ x: 0, z: 0 }), false);
+  assert.equal(m.walkTo({ x: 10, z: -21 }), false);
+  assert.equal(m.walkTo({ x: 0, z: 76 }), false);
+  assert.equal(m.walkTo({ x: 0, z: NaN }), false);
+  assert.ok(m.walkTo({ x: 0, z: -6 }));
+  move(m, idle, 5);
+  assert.ok(Math.hypot(m.pose.x, m.pose.z + 6) < 0.17);
+  assert.ok(m.walkTo(spawn));
+  move(m, walk, 0.15);
+  assert.equal(m.destination, null);
+  assert.ok(m.walkTo(spawn));
+  m.teleport(spawn);
+  assert.equal(m.destination, null);
+  m.change("car");
+  assert.equal(m.walkTo(spawn), false);
+});
