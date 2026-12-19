@@ -238,3 +238,15 @@ test("recovery rewinds a collision, clears the jump and never moves an on-foot p
   m.recover();
   assert.deepEqual(m.pose, foot);
 });
+
+test("a shore exit considers both islands and recovery avoids checkpoints on the far side of a channel", () => {
+  const offshore = new Motion({ ...spawn, mode: "car", x: 90, z: 140 }, []);
+  offshore.dismount();
+  assert.ok(offshore.pose.x > 114 && offshore.pose.z < 91);
+
+  const crossing = new Motion({ ...spawn, mode: "car", x: 62, z: 0, yaw: Math.PI / 2 }, []);
+  for (let i = 0; i < 600 && crossing.pose.x < 118; i++) crossing.step(walk, 1 / 120, false, false);
+  assert.ok(crossing.pose.x >= 118);
+  crossing.recover();
+  assert.ok(crossing.pose.x > 114 && !atSea(crossing.pose));
+});

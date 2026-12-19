@@ -37,13 +37,10 @@ export function openWater(x: number, z: number) {
 
 export function landingSite(point: Point) {
   if (onLand(point.x, point.z, 2)) return { x: point.x, z: point.z };
-  const east = point.x > 92;
-  const core = {
-    x: Math.min(east ? 218 : 65, Math.max(east ? 118 : -65, point.x)),
-    z: Math.min(east ? 86 : 65, Math.max(east ? -86 : -65, point.z)),
-  };
+  const core = { x: Math.min(65, Math.max(-65, point.x)), z: Math.min(65, Math.max(-65, point.z)) };
+  const airfield = { x: Math.min(218, Math.max(118, point.x)), z: Math.min(86, Math.max(-86, point.z)) };
   const distance = (p: Point) => Math.hypot(p.x - point.x, p.z - point.z);
-  let closest = core;
+  let closest = distance(core) <= distance(airfield) ? core : airfield;
   for (const r of regions) {
     const candidate = {
       x: r.x + Math.max(-r.w / 2 + 4, Math.min(r.w / 2 - 4, point.x - r.x)),

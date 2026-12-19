@@ -209,10 +209,12 @@ export class Motion {
   recover() {
     const p = this.pose;
     if (p.mode !== "car" || this.room) return;
-    const backup = this.previousCheckpoint ?? this.checkpoint;
     const offshore = atSea(p);
-    if (backup && !offshore && distance(backup, p) > 1.5 && !this.traffic?.(backup.x, backup.z, radius.car))
-      return this.teleport(backup);
+    for (const backup of [this.previousCheckpoint, this.checkpoint]) {
+      if (!backup || offshore) continue;
+      const gap = distance(backup, p);
+      if (gap > 1.5 && gap <= 10 && !this.traffic?.(backup.x, backup.z, radius.car)) return this.teleport(backup);
+    }
     const origin = this.nearest(landingSite(p), "walk");
     const heading = offshore ? Math.atan2(origin.x - p.x, origin.z - p.z) : p.yaw + Math.PI;
     for (let r = 1; r <= 12; r++) {
