@@ -303,7 +303,7 @@ export function furnishing(group: Group, color: string) {
       items.forEach((item, i) => {
         const object = models.children[i] as Group
         object.userData.piece = i
-        object.position.set(item.x, 0, item.z)
+        object.position.set(item.x, 0.02, item.z)
         object.rotation.y = (-item.turn * Math.PI) / 2
         object.scale.setScalar(item.scale ?? 1)
         const current = art.get(object)

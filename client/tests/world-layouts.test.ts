@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { layouts } from "../lib/world/interior/layouts";
 import { emptySpot, placementIssue } from "../lib/world/interior/placement";
-import { Group } from "three";
+import { Box3, Group } from "three";
+import { frame } from "../lib/world/city/pavilion";
+import { Batch, Shapes } from "../lib/world/city/shapes";
+import { room } from "../lib/world/interior/room";
+import { lots, neighbourhoods, plotsPerNeighbourhood } from "../lib/world/layout";
 import { furnishing } from "../lib/world/interior/objects";
 import { layoutSchema } from "../lib/world/types";
 import { footprint, furnitureOptions } from "../lib/world/interior/furniture";
@@ -42,4 +46,22 @@ test("resized pieces use the same dimensions for placement, collision, picking a
   parts.arrange([]);
   assert.equal(parts.models.children.length, 0);
   parts.dispose();
+});
+
+test("the studio interior fits the street pavilion in each district and in the draft editor", () => {
+  const slots = neighbourhoods.map((_, i) => i * plotsPerNeighbourhood);
+  for (const slot of [...slots, lots.length + 3]) {
+    const root = new Group();
+    const shell = room(root, slot, "#236f89");
+    shell.update(1, 1 / 60);
+    const outside = new Group();
+    const shapes = new Shapes();
+    const batch = new Batch();
+    frame(batch, slot % lots.length, "#236f89", true);
+    batch.finish(shapes, outside);
+    const exterior = new Box3().setFromObject(outside);
+    assert.ok(new Box3().setFromObject(root).equals(exterior), "Unexpected geometry in district slot " + slot);
+    shapes.dispose();
+    shell.dispose();
+  }
 });

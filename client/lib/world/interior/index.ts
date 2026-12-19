@@ -11,7 +11,7 @@ export { defaultFurniture, furnitureOptions, footprint } from "./furniture"
 export function createInterior(scene: Scene | Group, studio: Studio) {
   const root = new Group()
   root.name = studio.name
-  const shell = room(root, studio.color)
+  const shell = room(root, studio.slot, studio.color)
   const boards = floor(root, studio.color)
   const models = furnishing(root, studio.color)
   const project = display(root, studio)

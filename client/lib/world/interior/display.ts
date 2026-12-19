@@ -1,68 +1,63 @@
-import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from "three"
+import {
+  BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh,
+  MeshBasicMaterial, SRGBColorSpace,
+} from "three"
+import { paintLogo, paintTile } from "../city/signs"
+import { studioLogo } from "../identity"
 import type { Studio } from "../types"
-import { blend, ink } from "./materials"
 
-function presentation(ctx: CanvasRenderingContext2D, studio: Studio, image: HTMLImageElement | null) {
-  const gradient = ctx.createLinearGradient(0, 0, 925, 510)
-  gradient.addColorStop(0, blend(studio.color, "#08090b", 0.76))
-  gradient.addColorStop(1, studio.color)
-  ctx.fillStyle = gradient
-  ctx.fillRect(0, 0, 960, 540)
-  if (image) {
-    const scale = Math.max(960 / image.width, 540 / image.height)
-    const w = image.width * scale, h = image.height * scale
-    ctx.drawImage(image, (960 - w) / 2, (540 - h) / 2, w, h)
-  } else {
-    ctx.fillStyle = "#fff0bf"
-    ctx.beginPath()
-    ctx.arc(743, 141, 81, 0, Math.PI * 2)
-    ctx.fill()
-    for (let i = 0; i < 4; i++) {
-      ctx.fillStyle = ["#fff2db56", "#ffd8ab75", "#ffc3ae8c", "#0928355c"][i]
-      ctx.beginPath()
-      for (let x = 0; x <= 960; x += 8) {
-        ctx.lineTo(x, 197 + i * 57 + Math.sin(x / 149 - i * 1.6) * 53)
-      }
-      ctx.lineTo(960, 540)
-      ctx.lineTo(0, 540)
-      ctx.fill()
-    }
+const width = 512
+const height = 224
+
+function placards() {
+  const geometry = new BufferGeometry()
+  const positions: number[] = []
+  const uvs: number[] = []
+  const indices: number[] = []
+  function add(x: number, y: number, w: number, h: number, sx: number, sy: number, sw: number, sh: number) {
+    const i = positions.length / 3
+    const z = -4.745
+    positions.push(
+      x - w / 2, y - h / 2, z, x + w / 2, y - h / 2, z,
+      x + w / 2, y + h / 2, z, x - w / 2, y + h / 2, z,
+    )
+    const left = sx / width, right = (sx + sw) / width
+    const top = 1 - sy / height, bottom = 1 - (sy + sh) / height
+    uvs.push(left, bottom, right, bottom, right, top, left, top)
+    indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
   }
-  const shade = ctx.createLinearGradient(0, 179, 0, 540)
-  shade.addColorStop(0, "#08182600")
-  shade.addColorStop(0.59, "#071823c8")
-  shade.addColorStop(1, ink)
-  ctx.fillStyle = shade
-  ctx.fillRect(0, 179, 960, 361)
-  ctx.fillStyle = "white"
-  ctx.font = "bold 105px Arial, sans-serif"
-  const title = Array.from(studio.name)
-  ctx.fillText(title.length > 26 ? title.slice(0, 25).join("") + "…" : studio.name, 57, 397, 850)
-  ctx.font = "500 43px Arial, sans-serif"
-  ctx.fillStyle = "#fff9ec"
-  ctx.fillText(new URL(studio.url).hostname, 60, 469, 835)
+  add(0, 4.11, 9.54, 1.31, 3, 3, 506, 62)
+  add(0, 1.87, 5.6, 2.92, 2, 76, 260, 146)
+  add(4.57, 1.83, 1.25, 2.22, 429, 80, 78, 138)
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3))
+  geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2))
+  geometry.setIndex(indices)
+  return geometry
 }
 
 export function display(root: Group, studio: Studio) {
   const canvas = document.createElement("canvas")
-  canvas.width = 960
-  canvas.height = 540
+  canvas.width = width * 2
+  canvas.height = height * 2
   const ctx = canvas.getContext("2d", { alpha: false })
   if (!ctx) throw new Error("Unable to draw the project display")
-  presentation(ctx, studio, null)
+  ctx.scale(2, 2)
+  paintTile(ctx, studio.slot, studio)
   const map = new CanvasTexture(canvas)
   map.colorSpace = SRGBColorSpace
-  const panel = new Mesh(new PlaneGeometry(5.48, 3.08), new MeshBasicMaterial({ map }))
-  panel.position.set(0, 2.48, -4.672)
+  map.anisotropy = 4
+  const panel = new Mesh(placards(), new MeshBasicMaterial({ map }))
   panel.name = "Project display"
   root.add(panel)
+  const source = studioLogo(studio)
   const image = new Image()
-  if (studio.banner?.startsWith("data:image/jpeg;base64,") || studio.banner?.startsWith("/api/world/studios/")) {
+  if (source) {
+    image.decoding = "async"
     image.onload = () => {
-      presentation(ctx, studio, image)
+      paintLogo(ctx, image)
       map.needsUpdate = true
     }
-    image.src = studio.banner
+    image.src = source
   }
   return {
     panel,

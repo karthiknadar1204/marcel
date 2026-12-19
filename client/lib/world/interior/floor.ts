@@ -6,19 +6,17 @@ import { blend, ink, linen } from "./materials"
 
 function boards(ctx: CanvasRenderingContext2D) {
   const random = randomSequence(511)
-  ctx.fillStyle = "#b57a57"
+  ctx.fillStyle = "#c4976e"
   ctx.fillRect(-6, -5, 12, 10)
-  for (let i = 0; i < 25; i++) {
-    for (let j = -4; j <= 4; j++) {
-      const x = j * 2.13 + i % 3 * 0.71, z = i * 0.4 - 5
-      ctx.fillStyle = ["#dbad82", "#d7a980", "#e3b990", "#e7bd93"][Math.floor(random() * 4)]
-      ctx.fillRect(x, z, 2.114, 0.387)
-      ctx.fillStyle = "#ffdfb78a"
-      ctx.fillRect(x, z, 2.114, 0.017)
-      for (let k = 0; k < 6; k++) {
-        ctx.fillStyle = k % 2 ? "#61290710" : "#fffcd61c"
-        ctx.fillRect(x + random(), z + 0.352 * random(), random(), 0.016)
-      }
+  for (let i = 0; i < 16; i++) {
+    const x = i * 0.78 - 6.24
+    ctx.fillStyle = i % 2 ? "#ebcfac" : "#e7c79e"
+    ctx.fillRect(x, -5, 0.771, 10)
+    ctx.fillStyle = "#fff3cc71"
+    ctx.fillRect(x, -5, 0.016, 10)
+    for (let k = 0; k < 24; k++) {
+      ctx.fillStyle = k % 2 ? "#6129070b" : "#fffcd61c"
+      ctx.fillRect(x + 0.74 * random(), random() * 10 - 5, 0.015, 0.94 * random())
     }
   }
   for (const edge of [-1, 1]) {
@@ -33,7 +31,7 @@ function boards(ctx: CanvasRenderingContext2D) {
   tint.addColorStop(1, "#67340e00")
   ctx.fillStyle = tint
   ctx.fillRect(-6, -5, 12, 1.4)
-  ctx.fillStyle = "#fff0af5f"
+  ctx.fillStyle = "#fff7c92e"
   for (let i = 0; i < 4; i++) {
     ctx.save()
     ctx.translate(-5.13, -2.55 + i * 1.66)
@@ -90,6 +88,7 @@ export function floor(root: Group, accent: string) {
   const mesh = new Mesh(new PlaneGeometry(12, 10), new MeshLambertMaterial({ map }))
   mesh.name = "Studio floor"
   mesh.rotation.x = -Math.PI / 2
+  mesh.position.y = 0.018
   root.add(mesh)
   return {
     draw(items: Furniture[]) {
