@@ -1,4 +1,7 @@
-import type { StudioGuide } from "@/lib/world/types";
+import { useState } from "react";
+import { IconChevronDown } from "@tabler/icons-react";
+import { guideAnswers } from "@/lib/world/discovery";
+import type { Studio, StudioGuide } from "@/lib/world/types";
 
 const fields = [
   ["maker", "Made by", "Your public name or team", 48],
@@ -47,5 +50,28 @@ export function Guide({ value }: { value?: StudioGuide | null }) {
       <div key={key}><dt>{label}</dt><dd>{value[key]}</dd></div>
     ))}</dl>
     {value.tags?.length ? <div className="mw-tags">{value.tags.map(tag => <span key={tag}>{tag}</span>)}</div> : null}
+  </div>;
+}
+
+export function ProjectGuide({ studio }: { studio: Studio }) {
+  const { guide } = studio;
+  const [active, setActive] = useState(0);
+  const answers = guideAnswers(studio).filter(item => item.answer !== guide?.maker && item.answer !== studio.description);
+  const showProfile = guide?.maker || guide?.tags?.length;
+  if (!showProfile && !answers.length) return null;
+
+  return <div className="mw-guide mw-project-guide">
+    {showProfile && <div className="mw-project-maker">
+      {guide?.maker && <><small>Made by</small><strong>{guide.maker}</strong></>}
+      {guide?.tags?.length ? <div className="mw-tags">{guide.tags.map(tag => <span key={tag}>{tag}</span>)}</div> : null}
+    </div>}
+    {!!answers.length && <div className="mw-project-answers">
+      {answers.map(({ question, answer }, i) => <div key={question}>
+        <button aria-expanded={i === active} onClick={() => setActive(i === active ? -1 : i)}>
+          {question} <IconChevronDown size={15}/>
+        </button>
+        {i === active && <p>{answer}</p>}
+      </div>)}
+    </div>}
   </div>;
 }

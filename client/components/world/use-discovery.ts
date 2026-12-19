@@ -2,18 +2,20 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { localProgress, progressKey } from "@/lib/world/progress";
 import type { Filter } from "@/lib/world/discovery";
 
-export function useDiscovery() {
+export function useDiscovery(target = "") {
+  const [card, setCard] = useState(target);
   const [query, setQuery] = useState("");
   const [area, setArea] = useState("");
   const [filter, setFilter] = useState<Filter>("All");
 
   function reset() {
+    setCard("");
     setQuery("");
     setArea("");
     setFilter("All");
   }
 
-  return { query, area, filter, setQuery, setArea, setFilter, reset };
+  return { card, setCard, query, area, filter, setQuery, setArea, setFilter, reset };
 }
 
 export type DiscoverySearch = ReturnType<typeof useDiscovery>;

@@ -207,7 +207,7 @@ export function Directory({ w }: { w: WorldState }) {
   const query = browsing ? search.query : privateQuery;
   const setQuery = browsing ? search.setQuery : setPrivateQuery;
   const areaFilter = browsing ? search.area : "";
-  const [focus, setFocus] = useState("");
+  const [focus, setFocus] = useState(browsing ? search.card : "");
   const travel = (p: Place) =>
     w.go({
       ...spawn,
@@ -335,7 +335,7 @@ export function Directory({ w }: { w: WorldState }) {
         )}
         {browsing && (
           <div className="mw-map-card-link">
-            <button className="mw-discovery-link" onClick={() => w.setPanel("discover")}>
+            <button className="mw-discovery-link" onClick={() => { search.setCard(""); w.setPanel("discover"); }}>
               Browse project cards <IconArrowUpRight size={16}/>
             </button>
             {search.filter !== "All" && search.filter !== "Saved" ?

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { PublicDirectory } from "@/components/world/discovery";
+import { PublicDirectory } from "@/components/world/public-directory";
 import "@/styles/world.css";
 
 export const metadata = { title: "Project directory · Marcel World" };

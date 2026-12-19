@@ -1,126 +1,124 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { IconArrowLeft, IconArrowRight, IconArrowUpRight, IconSearch } from "@tabler/icons-react";
-import { directory, directoryData, isPick, record } from "@/lib/world/directory";
+import { useEffect, useEffectEvent, useMemo, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { IconArrowUpRight, IconBookmarkFilled, IconMap, IconSearch } from "@tabler/icons-react";
+import { isPick } from "@/lib/world/directory";
 import { neighbourhoods } from "@/lib/world/layout";
 import { areaForSlot, domain } from "@/lib/world/weekly";
-import { explore, filters, type Filter } from "@/lib/world/discovery";
-import { visitorId } from "@/lib/world/progress";
+import { explore, filters } from "@/lib/world/discovery";
 import type { Studio } from "@/lib/world/types";
-import { Guide } from "./studio-guide";
+import type { DiscoverySearch } from "./use-discovery";
 import { StudioIcon } from "./studio-icon";
+import { ProjectDetails } from "./project-details";
 import "@/styles/world-discovery.css";
 
 type Props = {
   studios: Studio[];
   saved: string[];
-  target: string;
+  search: DiscoverySearch;
   open?: (studio: Studio) => void;
-  controls?: (studio: Studio) => ReactNode;
+  controls: (studio: Studio) => ReactNode;
+  present?: (studio: Studio) => void;
+  showMap?: () => void;
+  navigate?: (slug: string, opening: boolean) => void;
 };
 
-export function Discovery({ studios, target, saved, open, controls }: Props) {
-  const [query, setQuery] = useState("");
-  const [area, setArea] = useState("");
-  const [filter, setFilter] = useState<Filter>("All");
-  const [slug, setSlug] = useState(target);
-  const [copied, setCopied] = useState("");
+export function Discovery({ studios, saved, open, controls, search, showMap, present, navigate }: Props) {
+  const { query, area, filter, card } = search;
   const list = useMemo(() => explore(studios, query, filter, area, saved), [studios, query, filter, area, saved]);
-  const index = list.findIndex(s => s.slug === slug);
+  const index = list.findIndex(s => s.slug === card);
   const studio = list[index];
+  const grid = useRef<HTMLDivElement>(null);
+  const last = useRef("");
+  const missing = card && !studio && !explore(studios, "", "All", "", []).some(s => s.slug === card);
+  const filtered = query || area || filter !== "All";
+
   function select(next?: Studio) {
-    setSlug(next?.slug ?? "");
-    setCopied("");
-    if (!open) history.replaceState(history.state, "", next ? "/world/discover/" + next.slug : "/world/discover");
+    search.setCard(next?.slug ?? "");
+    navigate?.(next?.slug ?? "", !studio && !!next);
   }
+
+  function step(direction: number) {
+    if (list.length > 1) select(list[(index + direction + list.length) % list.length]);
+  }
+
+  const keys = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (!studio || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.defaultPrevented) return;
+    if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]")) return;
+    if (event.key === "Escape" && navigate) select();
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    step(event.key === "ArrowLeft" ? -1 : 1);
+  });
+
+  useEffect(() => {
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, []);
+
+  useEffect(() => {
+    if (studio) {
+      last.current = studio.slug;
+      return;
+    }
+    if (!last.current) return;
+    const previous = Array.from(grid.current?.querySelectorAll("button") ?? []).find(item => item.dataset.slug === last.current);
+    previous?.focus();
+    last.current = "";
+  }, [studio]);
+
+  function searchKeys(event: KeyboardEvent) {
+    if (!list.length || event.nativeEvent.isComposing) return;
+    if (event.key === "Enter") select(list[0]);
+    else if (event.key === "ArrowDown") grid.current?.querySelector("button")?.focus();
+    else return;
+    event.preventDefault();
+  }
+
   if (studio) {
-    const path = "/world/discover/" + studio.slug;
-    return <article className="mw-project-page">
-      <nav>
-        <button onClick={() => select()}><IconArrowLeft size={17} /> Projects</button>
-        <span>{index + 1} / {list.length}</span>
-        <button aria-label="Previous card" disabled={list.length < 2} onClick={() => select(list[(index - 1 + list.length) % list.length])}><IconArrowLeft size={17}/></button>
-        <button aria-label="Next card" disabled={list.length < 2} onClick={() => select(list[(index + 1) % list.length])}><IconArrowRight size={17}/></button>
-      </nav>
-      <div className="mw-project-identity" style={{ borderColor: studio.color }}>
-        <StudioIcon studio={studio}/>
-        <div>
-          <small>{areaForSlot(studio.slot)?.name} · {isPick(studio) ? "City pick" : "Studio " + (studio.slot + 1)}</small>
-          <h2>{studio.name}</h2>
-          <span>{domain(studio.url)}</span>
-        </div>
-      </div>
-      {studio.description && <p>{studio.description}</p>}
-      <Guide value={studio.guide} />
-      {!isPick(studio) && <div className="mw-project-stats">
-        <span>{studio.visits} {studio.visits === 1 ? "visitor" : "visitors"}</span>
-        <span>{studio.clicks} {studio.clicks === 1 ? "click" : "clicks"}</span>
-        <span>{studio.votes ?? 0} {studio.votes === 1 ? "vote" : "votes"}</span>
-      </div>}
-      <div className="mw-project-actions">
-        {open ? <button className="mw-primary" onClick={() => open(studio)}>Enter studio</button>
-          : <a className="mw-primary" href={"/world/" + studio.slug}>Find in world</a>}
-        <a className="mw-secondary" href={studio.url} target="_blank" rel="noopener noreferrer ugc"
-          onClick={() => void record(studio, visitorId(), "click").catch(() => {})}>
-          Visit website <IconArrowUpRight size={16}/>
-        </a>
-        {controls?.(studio)}
-      </div>
-      <button className="mw-discovery-link" onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(location.origin + path);
-          setCopied("Project link copied");
-        } catch { setCopied(location.origin + path); }
-      }}>{copied || "Copy public project link"}</button>
-    </article>;
+    return <ProjectDetails studio={studio} index={index} count={list.length} step={step} back={() => select()}
+      controls={controls(studio)} open={open} present={present} showMap={showMap} />;
   }
+
   return <section className="mw-discovery">
-    {slug && <p role="status">This project has left the directory. Browse this week’s studios.</p>}
+    {missing && <p role="status">This project has left the directory. Browse this week’s studios.</p>}
     <div className="mw-dir-filters">
       <label className="mw-search">
-        <IconSearch size={17}/>
-        <input type="search" aria-label="Search project cards" placeholder="Search projects, builders or tags" value={query}
-          onChange={e => setQuery(e.target.value)} />
+        <IconSearch size={18}/>
+        <input type="search" aria-label="Search project cards" placeholder="Project, maker, tag or #plot" value={query}
+          onKeyDown={searchKeys} onChange={e => search.setQuery(e.target.value)} />
       </label>
-      <select aria-label="District" value={area} onChange={e => setArea(e.target.value)}>
+      <select aria-label="District" value={area} onChange={e => search.setArea(e.target.value)}>
         <option value="">All districts</option>
         {neighbourhoods.map(n => <option value={n.id} key={n.id}>{n.name}</option>)}
       </select>
+      {showMap && <button className="mw-secondary" onClick={showMap}><IconMap size={17}/> Map</button>}
     </div>
     <div className="mw-dir-tabs">
-      {filters.map(f => (open || f !== "Saved") && <button key={f} aria-pressed={f === filter} onClick={() => setFilter(f)}>{f}</button>)}
+      {filters.map(f => <button key={f} aria-pressed={f === filter} onClick={() => search.setFilter(f)}>{f}</button>)}
+      <small aria-live="polite">{list.length} {list.length === 1 ? "project" : "projects"}</small>
     </div>
-    <div className="mw-project-grid">
-      {list.map(s => <button key={s.slug} className="mw-project-card" onClick={() => select(s)}>
-        <span className="mw-project-caption"><StudioIcon studio={s}/><strong>{s.name}<small>{s.guide?.maker || domain(s.url)}</small></strong></span>
-        <span>{s.description || domain(s.url)}</span>
-        <small><i style={{backgroundColor: areaForSlot(s.slot)?.color}}/>{areaForSlot(s.slot)?.name} <b>{isPick(s) ? "City pick" : "↑ " + (s.votes ?? 0)}</b></small>
+    <div className="mw-project-grid" ref={grid}>
+      {list.map(s => <button key={s.slug} data-slug={s.slug} className="mw-project-card" onClick={() => select(s)}>
+        <span className="mw-project-caption">
+          <StudioIcon studio={s}/>
+          <strong>{s.name}<small>{s.guide?.maker || domain(s.url)}</small></strong>
+          {saved.includes(s.slug) && <IconBookmarkFilled aria-label="Saved" size={17}/>}
+        </span>
+        <span>{filter === "Looking for help" ? s.guide?.lookingFor : s.description || s.guide?.update || domain(s.url)}</span>
+        <small>
+          <i style={{backgroundColor: areaForSlot(s.slot)?.color}}/>
+          #{s.slot + 1} · {areaForSlot(s.slot)?.name}
+          <b>{isPick(s) ? "City pick" : "↑ " + (s.votes ?? 0)}</b>
+        </small>
       </button>)}
     </div>
-    {!list.length && <p role="status">{filter === "Saved" ? "No saved projects here yet." : "No matching projects."}{" "}
-      <button className="mw-discovery-link" onClick={() => { setQuery(""); setArea(""); setFilter("All"); }}>Reset filters</button></p>}
+    {!list.length && <div className="mw-dir-empty">
+      <strong>{filter === "Saved" && !saved.length ? "No saved projects yet" : "No matching projects"}</strong>
+      <p>{filter === "Saved" && !saved.length ? "Open a project and use the bookmark to save it here."
+        : "Try a different project name, tag or studio number."}</p>
+      {filtered && <button className="mw-secondary" onClick={search.reset}>Reset filters</button>}
+    </div>}
     {open && <a className="mw-discovery-link" href="/world/discover" target="_blank" rel="noopener">Open directory in a new tab <IconArrowUpRight size={16}/></a>}
   </section>;
-}
-
-export function PublicDirectory({ target }: { target: string }) {
-  const [items, setItems] = useState<Studio[]>();
-  const [offline, setOffline] = useState(false);
-  useEffect(() => {
-    let active = true;
-    directoryData().then(world => {
-      if (active) setItems(directory(world.studios, null));
-    }).catch(() => { if (active) setOffline(true); });
-    return () => { active = false; };
-  }, []);
-  return <main className="mw mw-public">
-    <div>
-      <header><Link href="/world"><span className="marcel-mark"/> Marcel World</Link><Link href="/world" className="mw-primary">Explore city <IconArrowRight size={18}/></Link></header>
-      <h1>Project directory</h1>
-      {items ? <Discovery studios={items} saved={[]} target={target}/> : offline ?
-        <p>Directory unavailable. <button onClick={() => location.reload()}>Retry</button></p> : <p role="status">Loading studios…</p>}
-    </div>
-  </main>;
 }
