@@ -13,7 +13,7 @@ export function atmosphere(scene: T.Scene) {
     depthWrite: false,
   });
   const dome = new T.Mesh(sky, material);
-  dome.renderOrder = -10;
+  dome.renderOrder = 10;
   const axis = new T.Vector3(-0.68, 0.4, 0.69).normalize();
   const disc = new T.Mesh(new T.CircleGeometry(10, 36), new T.MeshBasicMaterial({ fog: false }));
   disc.position.copy(axis).multiplyScalar(225);

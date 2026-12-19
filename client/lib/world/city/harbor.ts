@@ -41,13 +41,18 @@ function waterSurface(root: Group) {
   map.wrapS = map.wrapT = RepeatWrapping
   map.repeat.set(56, 56)
 
-  const sheet = new PlaneGeometry(1568, 1568, 154, 154)
+  const sheet = new PlaneGeometry(1040, 1040, 104, 104)
   const verts = sheet.getAttribute("position")
+  const uv = sheet.getAttribute("uv")
   const colors = new Float32BufferAttribute(new Float32Array(verts.count * 3), 3)
   const deep = new Color("#39859d")
   const color = new Color()
   for (let i = 0; i < verts.count; i++) {
-    const x = verts.getX(i), z = Math.abs(verts.getY(i))
+    const x = verts.getX(i), y = verts.getY(i), z = Math.abs(y)
+    const worldX = Math.abs(x) === 520 ? Math.sign(x) * 784 : x
+    const worldY = z === 520 ? Math.sign(y) * 784 : y
+    verts.setXY(i, worldX, worldY)
+    uv.setXY(i, worldX / 1568 + 0.5, worldY / 1568 + 0.5)
     const port = Math.max(Math.abs(x), z) - 70
     const airport = Math.max(Math.abs(x - 168) - 54, z - 91)
     let distance = Math.min(port, airport)
