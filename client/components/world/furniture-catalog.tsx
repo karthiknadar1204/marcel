@@ -10,6 +10,7 @@ type Props = {
   color: string;
   add: (kind: Furniture["kind"]) => void;
   disabled: boolean;
+  drag: (kind: Furniture["kind"] | null) => void;
 };
 
 const side = Math.ceil(Math.sqrt(furnitureOptions.length));
@@ -20,7 +21,7 @@ const catalog = furnitureOptions.map(({ kind, name }, i) => ({
   position: `${((i % side) * 100) / (side - 1)}% ${(Math.floor(i / side) * 100) / (side - 1)}%`,
 }));
 
-export function FurnitureCatalog({ color, add, disabled }: Props) {
+export function FurnitureCatalog({ color, add, disabled, drag }: Props) {
   const [query, setQuery] = useState("");
   const [atlas, setAtlas] = useState<string | null>(null);
   const term = query.trim().toLowerCase();
@@ -66,6 +67,13 @@ export function FurnitureCatalog({ color, add, disabled }: Props) {
             title={"Add " + name.toLowerCase()}
             aria-label={"Add " + name.toLowerCase()}
             disabled={disabled}
+            draggable={!disabled}
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = "copy";
+              e.dataTransfer.setData("text/plain", name);
+              drag(kind);
+            }}
+            onDragEnd={() => drag(null)}
             onClick={() => add(kind)}
           >
             {atlas !== "" && (

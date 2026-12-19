@@ -13,14 +13,15 @@ export function placementIssue(item: Furniture, items: Furniture[], index: numbe
   return collision ? "That spot is occupied. Try another." : "";
 }
 
-export function emptySpot(kind: Furniture["kind"], items: Furniture[]) {
+export function emptySpot(piece: Furniture["kind"] | Furniture, items: Furniture[]) {
+  const template = typeof piece === "string" ? { kind: piece, turn: 0 } : piece;
   if (items.length >= 24) return;
   for (let r = 0; r <= 26; r++) {
     for (let i = -r; i <= r; i++) {
       for (let j = -r; j <= r; j++) {
         if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
-        for (const turn of [0, 1]) {
-          const item = { kind, x: j / 4, z: i / 4 - 1.75, turn };
+        for (const turn of [template.turn, (template.turn + 1) % 4]) {
+          const item = { ...template, x: j / 4, z: i / 4 - 1.75, turn };
           if (!placementIssue(item, items, -1)) return item;
         }
       }
