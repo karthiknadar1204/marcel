@@ -3,20 +3,27 @@ import { domain, freeSlot } from "./weekly";
 import { studioSchema, worldSchema, type Studio, type World } from "./types";
 
 const picks = [
-  [40, "Three.js", "https://threejs.org/", "Explore creative 3D projects made for the web.", "#3269cb"],
-  [41, "Bun", "https://bun.sh/", "An all-in-one toolkit for building JavaScript applications.", "#b75b55"],
-  [80, "Drizzle", "https://orm.drizzle.team/", "A lightweight TypeScript ORM for SQL databases.", "#417b48"],
-  [0, "Next.js", "https://nextjs.org/", "Build web applications with React.", "#333645"],
-  [42, "shadcn/ui", "https://ui.shadcn.com/", "An open collection of accessible components.", "#7355ad"],
-  [60, "Hono", "https://hono.dev/", "A small, fast web framework built on web standards.", "#c65a34"],
+  [40, "Three.js", "https://threejs.org/", "Build 3D scenes that run in the browser.", "#3269cb",
+    "Three.js contributors", ["3D", "WebGL", "JavaScript"]],
+  [41, "Bun", "https://bun.sh/", "Run JavaScript, install packages and test an app with one toolkit.", "#b75b55",
+    "Bun contributors", ["JavaScript", "TypeScript", "Runtime"]],
+  [80, "Drizzle", "https://orm.drizzle.team/", "Define SQL tables and write queries in TypeScript.", "#417b48",
+    "Drizzle team", ["Databases", "SQL", "TypeScript"]],
+  [0, "Next.js", "https://nextjs.org/", "Build React applications with server rendering and file-based routing.", "#333645",
+    "Vercel and contributors", ["React", "Web", "Framework"]],
+  [42, "shadcn/ui", "https://ui.shadcn.com/", "Add accessible components to a project and edit their source directly.", "#7355ad",
+    "shadcn and contributors", ["Design", "React", "Components"]],
+  [60, "Hono", "https://hono.dev/", "Write web APIs that run on multiple JavaScript runtimes.", "#c65a34",
+    "Hono contributors", ["API", "JavaScript", "Framework"]],
 ] as const;
 
-export const showcase: Studio[] = picks.map(([slot, name, url, description, color]) => ({
+export const showcase: Studio[] = picks.map(([slot, name, url, description, color, maker, tags]) => ({
   slot,
   name,
   url,
   description,
   color,
+  guide: { maker, tags: [...tags] },
   category: "City pick",
   furniture: exhibits[name],
   slug: "pick-" + new URL(url).hostname.split(".")[0],

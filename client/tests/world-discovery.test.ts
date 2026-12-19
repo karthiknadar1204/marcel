@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { showcase } from "../lib/world/directory";
-import { explore } from "../lib/world/discovery";
+import { directory, showcase } from "../lib/world/directory";
+import { explore, guideAnswers } from "../lib/world/discovery";
 import type { Studio } from "../lib/world/types";
 import { areaForSlot } from "../lib/world/weekly";
 
@@ -35,4 +35,31 @@ test("switching between newest and top voted preserves the original order", () =
   assert.deepEqual(explore(studios, "", "Newest", "", []), [first, second, showcase[2]]);
   assert.deepEqual(explore(studios, "", "Top voted", "", []), [second, first, showcase[2]]);
   assert.deepEqual(studios, [showcase[2], first, second]);
+});
+
+test("plot numbers match the current address and combine with text and filters", () => {
+  const studio = showcase[0];
+  for (const address of ["#41", "041", "Studio 41", "plot #41", "three # 41", "#41 WebGL"]) {
+    assert.deepEqual(explore(showcase, address, "All", "", []), [studio]);
+  }
+  const relocated = directory([{ ...showcase[1], slot: studio.slot }], null);
+  assert.deepEqual(explore(relocated, "#41", "All", "", []).map(s => s.name), ["Bun"]);
+  for (const address of ["0", "#101", "#41 #42", "#41 SQL"]) {
+    assert.deepEqual(explore(showcase, address, "All", "", []), []);
+  }
+  assert.deepEqual(explore(showcase, "#41", "Saved", "", []), []);
+  assert.deepEqual(explore(showcase, "#41", "All", areaForSlot(0).id, []), []);
+});
+
+test("studio answers use only published guide fields, descriptions and exhibit notes", () => {
+  for (const studio of showcase) {
+    assert.ok(guideAnswers(studio).some(answer => answer.answer === studio.guide?.maker));
+    assert.ok(studio.guide?.tags?.length);
+    assert.ok(!studio.guide?.lookingFor);
+  }
+  const studio = { ...showcase[0], description: "", guide: null, furniture: [] };
+  assert.deepEqual(guideAnswers(studio).map(item => item.answer), ["threejs.org"]);
+  const guide = { maker: "Ana", update: "New editor", canHelp: "Design", lookingFor: "Beta readers" };
+  assert.deepEqual(guideAnswers({ ...studio, guide }).map(item => item.answer),
+    ["Ana", "New editor", "Beta readers", "Design"]);
 });
