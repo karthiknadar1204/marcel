@@ -122,7 +122,9 @@ export function studioRoom(city: Scene) {
       return editing ? scene : city;
     },
     targetsDisplay(ray: Raycaster) {
-      return !editing && !!inside && ray.intersectObject(inside.panel).length > 0;
+      if (editing || !inside) return false;
+      if (ray.intersectObject(inside.panel).length) return true;
+      return inside.exhibits.length > 0 && ray.intersectObjects(inside.exhibits, true).length > 0;
     },
     attach(player: Group, peers: Group) {
       space.add(player, peers);

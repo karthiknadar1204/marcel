@@ -4,6 +4,7 @@ import {
   IconChevronRight,
   IconCopy,
   IconPhoto,
+  IconMessageCirclePlus,
   IconRotateClockwise,
   IconTrash,
   IconX,
@@ -20,6 +21,7 @@ type Props = {
   change: (item: Furniture, join: boolean) => boolean;
   select: (offset: number) => void;
   upload: (file: File) => void;
+  exhibit: () => void;
   rotate: () => void;
   remove: () => void;
   duplicate: () => void;
@@ -34,6 +36,7 @@ export function FurnitureInspector({
   change,
   select,
   upload,
+  exhibit,
   rotate,
   remove,
   duplicate,
@@ -69,6 +72,14 @@ export function FurnitureInspector({
         <strong aria-live="polite">{name}</strong>
         <button aria-label="Next piece" onClick={() => select(1)}>
           <IconChevronRight size={16} />
+        </button>
+        <button
+          title="Add or edit a public note or link"
+          aria-label="Note or link"
+          data-exhibit={!!(selected?.note || selected?.url)}
+          onClick={exhibit}
+        >
+          <IconMessageCirclePlus size={17} />
         </button>
         <button title="Rotate (R)" onClick={rotate} aria-label="Rotate">
           <IconRotateClockwise size={17} />

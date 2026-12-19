@@ -20,3 +20,12 @@
 .mw-exhibit a { color: #136b58; font-size: 13px; font-weight: 600; }
 .mw-exhibit a:hover { text-decoration: underline; }
 .mw-exhibit a svg { display: inline; vertical-align: middle; }
+.mw-exhibit small b {
+  display:inline-grid;
+  place-items:center;
+  width:17px;
+  height:17px;
+  border-radius:50%;
+  background:#165c50;
+  color:#fffef7;
+}

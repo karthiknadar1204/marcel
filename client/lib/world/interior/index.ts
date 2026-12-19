@@ -1,6 +1,7 @@
 import { Group, type Scene } from "three"
 import type { Studio, Obstacle, Furniture } from "../types"
 import { display } from "./display"
+import { exhibits } from "./exhibits"
 import { floor } from "./floor"
 import { defaultFurniture, footprint } from "./furniture"
 import { furnishing } from "./objects"
@@ -15,9 +16,11 @@ export function createInterior(scene: Scene | Group, studio: Studio) {
   const boards = floor(root, studio.color)
   const models = furnishing(root, studio.color)
   const project = display(root, studio)
+  const pins = exhibits(root, models.models)
   const obstacles: Obstacle[] = []
   function layout(items: Furniture[]) {
     models.arrange(items)
+    pins.arrange(items)
     boards.draw(items)
     obstacles.length = 0
     for (const item of items) if (item.kind !== "rug") obstacles.push(footprint(item))
@@ -28,12 +31,14 @@ export function createInterior(scene: Scene | Group, studio: Studio) {
     root,
     obstacles,
     panel: project.panel,
+    exhibits: pins.targets,
     models: models.models,
     layout,
     update: shell.update,
     dispose() {
       scene.remove(root)
       project.dispose()
+      pins.dispose()
       models.dispose()
       boards.dispose()
       shell.dispose()

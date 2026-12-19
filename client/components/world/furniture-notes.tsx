@@ -17,7 +17,9 @@ export function FurnitureNotes({ studio }: { studio: Studio }) {
             <PlanIcon {...item} />
           )}
           <div>
-            <small>{labels[item.kind]}</small>
+            <small>
+              <b>{index + 1}</b> {labels[item.kind]}
+            </small>
             {item.note && <p>{item.note}</p>}
             {item.url && (
               <a href={item.url} target="_blank" rel="noopener noreferrer ugc" title={item.url}>

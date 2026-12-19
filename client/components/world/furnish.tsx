@@ -13,11 +13,14 @@ import { FurnitureInspector } from "./furniture-inspector";
 import { useLayoutDraft } from "./layout-draft";
 import { prepareArtwork } from "@/lib/world/interior/prepare-artwork";
 import { FurnitureCatalog } from "./furniture-catalog";
-import { layouts } from "@/lib/world/interior/layouts";
+import { FurnitureDesign, type Proposal } from "./furniture-design";
+import { FurnitureInventory } from "./furniture-inventory";
+import { FurnitureExhibit } from "./furniture-exhibit";
 import { emptySpot, placementIssue } from "@/lib/world/interior/placement";
 import { PlanIcon, labels, position } from "./furniture-plan";
-import type { Furniture, Studio } from "@/lib/world/types";
+import { maxExhibits, type Furniture, type Studio } from "@/lib/world/types";
 import "@/styles/world-furnish.css";
+import "@/styles/world-furnish-design.css";
 
 type Kind = Furniture["kind"];
 type Props = {
@@ -48,7 +51,11 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
   const saving = busy !== null;
   const drag = useRef<Drag | null>(null);
   const board = useRef<HTMLDivElement>(null);
-  const selected = items[index];
+  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [editingExhibit, setEditingExhibit] = useState(false);
+  const visible = proposal?.pieces ?? items;
+  const selected = proposal ? undefined : items[index];
+  const exhibits = items.filter((item) => item.url || item.note).length;
   const [preview, setPreview] = useState<Furniture | null>(null);
   const draggingKind = useRef<Kind | null>(null);
   useEffect(() => {
@@ -67,10 +74,16 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
     onPreview(next);
   }
 
+  function previewDesign(design: Proposal | null) {
+    setProposal(design);
+    onPreview(design?.pieces ?? items);
+    warn("");
+  }
+
   function cancel() {
     if (saving) return;
     draft.discard();
-    if (edited) onPreview(source);
+    if (edited || proposal) onPreview(source);
     close();
   }
 
@@ -93,6 +106,8 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
   function add(piece: Kind | Furniture) {
     if (typeof piece !== "string" && piece.image && imageCount >= 3)
       return warn("Remove an image first. Each studio holds three.");
+    if (typeof piece !== "string" && (piece.url || piece.note) && exhibits >= maxExhibits)
+      return warn("Remove another exhibit before duplicating this piece.");
     const next = emptySpot(piece, items);
     if (!next) return warn("Move or remove a piece to make room.");
     apply([...items, next], items.length, true);
@@ -121,6 +136,8 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
       current.turn === item.turn &&
       current.color === item.color &&
       current.scale === item.scale &&
+      current.note === item.note &&
+      current.url === item.url &&
       current.image === item.image
     ) {
       warn("");
@@ -147,7 +164,8 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
   }
 
   const key = useEffectEvent((event: KeyboardEvent) => {
-    if (saving || event.altKey || (drag.current && event.key !== "Escape")) return;
+    if (saving || editingExhibit || event.altKey || (drag.current && event.key !== "Escape")) return;
+    if (proposal && event.key !== "Escape") return;
     const modifier = event.metaKey || event.ctrlKey;
     if (
       event.target instanceof HTMLInputElement &&
@@ -158,6 +176,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
     const delta = event.shiftKey ? 0.5 : 0.25;
     if (event.key === "Escape") {
       if (drag.current) cancelDrag();
+      else if (proposal) previewDesign(null);
       else if (!event.repeat) cancel();
     } else if (modifier && event.code === "KeyZ" && !event.repeat) {
       if (event.shiftKey) redo();
@@ -190,7 +209,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
   }
 
   function start(e: PointerEvent<HTMLDivElement>) {
-    if (e.button !== 0 || saving || drag.current) return;
+    if (e.button !== 0 || saving || proposal || drag.current) return;
     const { x, z } = point(e);
     const hit = e.target instanceof Element && e.target.closest<HTMLButtonElement>("[data-piece]");
     const i = hit ? Number(hit.dataset.piece) : index;
@@ -221,7 +240,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
   function grab(e: PointerEvent<HTMLDivElement>) {
     if (saving || drag.current || !game) return;
     const hit = game.editorPoint(e.clientX, e.clientY);
-    const active = hit && e.button === 0 ? hit.index : -1;
+    const active = !proposal && hit && e.button === 0 ? hit.index : -1;
     const item = items[active];
     e.currentTarget.setPointerCapture(e.pointerId);
     e.currentTarget.focus({ preventScroll: true });
@@ -241,7 +260,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
     if (!current) {
       if (e.pointerType === "mouse")
         e.currentTarget.style.cursor =
-          (game.editorPoint(e.clientX, e.clientY)?.index ?? -1) >= 0 ? "move" : "grab";
+          !proposal && (game.editorPoint(e.clientX, e.clientY)?.index ?? -1) >= 0 ? "move" : "grab";
       return;
     }
     if (current.id !== e.pointerId) return;
@@ -262,7 +281,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
 
   function placeFromCatalog(e: DragEvent<HTMLDivElement>) {
     const kind = draggingKind.current;
-    if (!kind || saving || items.length >= 24) return;
+    if (!kind || saving || proposal || items.length >= 24) return;
     e.preventDefault();
     const hit = plan ? point(e) : game?.editorPoint(e.clientX, e.clientY);
     if (!hit) return;
@@ -326,7 +345,9 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
         onPointerCancel={cancelDrag}
         onWheel={(e) => game?.zoomEditor(e.deltaY)}
       >
-        <div className="mw-glass mw-orbit-info">Drag furniture to move it · Drag empty space to rotate</div>
+        <div className="mw-glass mw-orbit-info">
+          {proposal ? "Preview · Drag to rotate" : "Drag furniture to move it · Drag empty space to rotate"}
+        </div>
       </div>
       <div className="mw-plan-stage" hidden={!plan}>
         <div className="mw-floor-frame">
@@ -352,15 +373,15 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
                 <PlanIcon {...preview} />
               </div>
             )}
-            {items.map((item, i) => {
+            {visible.map((item, i) => {
               return (
                 <button
                   key={i}
                   data-piece={i}
                   data-kind={item.kind}
-                  disabled={saving}
+                  disabled={saving || !!proposal}
                   aria-label={labels[item.kind] + " " + (i + 1)}
-                  aria-pressed={i === index}
+                  aria-pressed={!proposal && i === index}
                   onClick={() => {
                     select(i);
                     warn("");
@@ -399,14 +420,15 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
         className="mw-furnish"
         aria-label="Arrange furniture"
         aria-busy={saving}
+        data-preview={!!proposal}
         aria-keyshortcuts="Escape Control+Z Meta+Z"
       >
         <header>
           <div>
-            <h2>Arrange furniture</h2>
+            <h2>{proposal ? "Preview design" : "Arrange furniture"}</h2>
             <p>{studio.name}</p>
           </div>
-          <div className="mw-item-count">{items.length} / 24</div>
+          <div className="mw-item-count">{visible.length} / 24</div>
           <button className="mw-icon" onClick={cancel} disabled={saving} aria-label="Close without saving">
             <IconX />
           </button>
@@ -418,6 +440,7 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
               key={tab}
               aria-pressed={mode === tab}
               onClick={() => {
+                if (proposal && tab !== mode) previewDesign(null);
                 setMode(tab);
                 if (tab === "Furniture") setPlan(false);
               }}
@@ -428,39 +451,17 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
         </div>
         <div className="mw-furnish-content">
           {mode === "Layouts" && (
-            <div className="mw-layouts">
-              {layouts.map(({ name, pieces }) => (
-                <button
-                  key={name}
-                  aria-pressed={items === pieces}
-                  disabled={saving}
-                  onClick={() => {
-                    if (items !== pieces) apply(pieces, 0, true);
-                  }}
-                >
-                  <span className="mw-mini-plan" aria-hidden>
-                    {pieces.map((piece, i) => (
-                      <span key={i} data-kind={piece.kind} style={position(piece)}>
-                        <PlanIcon {...piece} />
-                      </span>
-                    ))}
-                  </span>
-                  {name}
-                </button>
-              ))}
-            </div>
+            <FurnitureDesign
+              studio={studio}
+              items={items}
+              proposal={proposal}
+              disabled={saving}
+              preview={previewDesign}
+              apply={(pieces) => apply(pieces, 0, true)}
+            />
           )}
           {mode === "In room" && (
-            <div className="mw-inventory">
-              {items.map((piece, i) => (
-                <button className="mw-row" key={i} aria-pressed={i === index} onClick={() => select(i)}>
-                  <PlanIcon {...piece} />
-                  <span>{labels[piece.kind]}</span>
-                  <small>{i + 1}</small>
-                </button>
-              ))}
-              {!items.length && <p>Add a piece from Furniture to begin.</p>}
-            </div>
+            <FurnitureInventory items={items} index={index} disabled={saving} select={select} />
           )}
           {mode === "Furniture" && (
             <FurnitureCatalog
@@ -478,55 +479,96 @@ export function Furnish({ game, owner, studio, initial, onPreview, onSave, close
             />
           )}
         </div>
-        <FurnitureInspector
-          selected={selected}
-          name={selected ? labels[selected.kind] : "Empty"}
-          color={studio.color}
-          saving={saving}
-          full={items.length >= 24}
-          change={(item, join) => replace(index, item, join)}
-          select={(offset) => {
-            select((index + items.length + offset) % items.length);
-            warn("");
-          }}
-          upload={upload}
-          rotate={rotate}
-          remove={remove}
-          duplicate={() => add(selected)}
-        />
-        {issue ? (
-          <p role="alert">{issue}</p>
+        {proposal ? (
+          <>
+            <p className="mw-edit-status" role="status">
+              Your layout is unchanged until you apply this design.
+            </p>
+            <footer>
+              <button className="mw-secondary" onClick={() => previewDesign(null)}>
+                Cancel preview
+              </button>
+              <button
+                className="mw-primary"
+                onClick={() => {
+                  setProposal(null);
+                  apply(proposal.pieces, 0, true);
+                }}
+              >
+                Apply design
+              </button>
+            </footer>
+          </>
         ) : (
-          <p className="mw-edit-status" role="status">
-            {busy === "uploading"
-              ? "Preparing image…"
-              : draft.status || "Drag a piece or use the arrows to move it."}
-          </p>
+          <>
+            <FurnitureInspector
+              selected={selected}
+              name={selected ? labels[selected.kind] : "Empty"}
+              color={studio.color}
+              saving={saving}
+              full={items.length >= 24}
+              change={(item, join) => replace(index, item, join)}
+              select={(offset) => {
+                select((index + items.length + offset) % items.length);
+                warn("");
+              }}
+              exhibit={() => setEditingExhibit(true)}
+              upload={upload}
+              rotate={rotate}
+              remove={remove}
+              duplicate={() => selected && add(selected)}
+            />
+            {issue ? (
+              <p role="alert">{issue}</p>
+            ) : (
+              <p className="mw-edit-status" role="status">
+                {busy === "uploading"
+                  ? "Preparing image…"
+                  : draft.status || "Drag a piece or use the arrows to move it."}
+              </p>
+            )}
+            <footer>
+              <button
+                className="mw-icon"
+                disabled={saving || !history.length}
+                aria-label="Undo"
+                title="Undo"
+                onClick={undo}
+              >
+                <IconArrowBackUp size={18} />
+              </button>
+              <button
+                className="mw-icon"
+                aria-label="Redo"
+                disabled={saving || !redoStack.length}
+                onClick={redo}
+              >
+                <IconArrowForwardUp size={18} />
+              </button>
+              <button
+                className="mw-secondary"
+                disabled={saving || !edited}
+                onClick={() => apply(source, 0, true)}
+              >
+                Reset
+              </button>
+              <button className="mw-primary" disabled={saving || !edited} onClick={save}>
+                {busy === "saving" ? "Saving…" : "Save layout"}
+              </button>
+            </footer>
+          </>
         )}
-        <footer>
-          <button
-            className="mw-icon"
-            disabled={saving || !history.length}
-            aria-label="Undo"
-            title="Undo"
-            onClick={undo}
-          >
-            <IconArrowBackUp size={18} />
-          </button>
-          <button className="mw-icon" aria-label="Redo" disabled={saving || !redoStack.length} onClick={redo}>
-            <IconArrowForwardUp size={18} />
-          </button>
-          <button
-            className="mw-secondary"
-            disabled={saving || !edited}
-            onClick={() => apply(source, 0, true)}
-          >
-            Reset
-          </button>
-          <button className="mw-primary" disabled={saving || !edited} onClick={save}>
-            {busy === "saving" ? "Saving…" : "Save layout"}
-          </button>
-        </footer>
+        {editingExhibit && selected && (
+          <FurnitureExhibit
+            item={selected}
+            count={exhibits}
+            close={() => setEditingExhibit(false)}
+            apply={(change) => {
+              replace(index, change);
+              setEditingExhibit(false);
+            }}
+          />
+        )}
       </aside>
     </>
   );
