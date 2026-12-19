@@ -9,6 +9,8 @@ import {
   categories,
   type Category,
 } from "@/lib/world/weekly";
+import { studioLogo, studioColor, artworkColor, siteArtwork } from "@/lib/world/identity";
+import { layouts } from "@/lib/world/interior/layouts";
 import { useState } from "react";
 import { IconArrowUpRight, IconBookmark, IconBookmarkFilled, IconCopy, IconFlag } from "@tabler/icons-react";
 import type { WorldState } from "@/hooks/use-world";
@@ -42,19 +44,13 @@ async function prepareBanner(file: File) {
   image.close();
   for (const q of [0.82, 0.65, 0.45, 0.27]) {
     const jpeg = canvas.toDataURL("image/jpeg", q);
-    if (jpeg.length < 49152) return jpeg;
+    if (jpeg.length < 49152) return { jpeg, color: artworkColor(ctx.getImageData(0, 0, 420, 230).data) };
   }
   throw new Error("Try a simpler image.");
 }
 
 function failure(error: unknown) {
   return error instanceof Error ? error.message : "Unable to save. Please try again.";
-}
-
-function previewColor(raw: string) {
-  let hash = 0;
-  for (const c of raw) hash = (hash * 31 + c.charCodeAt(0)) | 0;
-  return ["#286abc", "#22776a", "#b55441", "#9652b9", "#32688a", "#dc7c35"][Math.abs(hash) % 6];
 }
 
 function forgetGuestDraft() {
@@ -66,9 +62,12 @@ export function StudioForm({ w }: { w: WorldState }) {
   const existing = w.studios.find((s) => s.slug === w.selected && s.mine && !isPreview(s));
   const available =
     w.me?.projects.filter(
-      (project) => ![...w.studios, ...(w.inactive ?? [])].some((s) => !isPreview(s) && s.projectId === project.id),
+      (project) =>
+        ![...w.studios, ...(w.inactive ?? [])].some((s) => !isPreview(s) && s.projectId === project.id),
     ) ?? [];
-  const [projectId, setProjectId] = useState(available.find((p) => "preview:" + p.id === w.selected)?.id ?? "");
+  const [projectId, setProjectId] = useState(
+    available.find((p) => "preview:" + p.id === w.selected)?.id ?? "",
+  );
   const draft = existing ?? (projectId ? null : w.progress.draft);
   const project = available.find((p) => p.id === projectId);
   const full = w.rankings.length >= capacity;
@@ -85,7 +84,13 @@ export function StudioForm({ w }: { w: WorldState }) {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const url = project?.url ?? raw;
-  const color = accent || previewColor(url);
+  const color = accent || studioColor(url);
+  const mark = studioLogo({ url, banner });
+  const layout = layouts.find(
+    (l) =>
+      l.name === (category === "games" ? "Arcade lounge" : category === "creative" ? "Gallery" : "Workspace"),
+  )!;
+  const [useIcon, setUseIcon] = useState(!draft);
   const title =
     name.trim() ||
     project?.name ||
@@ -96,7 +101,9 @@ export function StudioForm({ w }: { w: WorldState }) {
   async function upload(file: File) {
     setBusy(true);
     try {
-      setBanner(await prepareBanner(file));
+      const art = await prepareBanner(file);
+      setBanner(art.jpeg);
+      if (!accent && art.color) setAccent(art.color);
       setStatus("");
     } catch (error) {
       setStatus(failure(error));
@@ -108,21 +115,38 @@ export function StudioForm({ w }: { w: WorldState }) {
     if (busy) return;
     setBusy(true);
     setStatus("");
-    const look = { name: title.trim(), color, category, description: description.trim().replace(/\s+/g, " ") };
+    const look = {
+      name: title.trim(),
+      color,
+      category,
+      description: description.trim().replace(/\s+/g, " "),
+    };
     try {
       if (!look.name) throw new Error("Enter a project link or select a project.");
       const address = cleanUrl(url);
       if (!existing && w.rankings.some((s) => domain(s.url) === domain(address)))
         throw new Error("This domain already has a studio this week.");
+      const art =
+        !existing && !banner && useIcon ? await siteArtwork(address).catch(() => undefined) : undefined;
+      if (!accent && art?.color) look.color = art.color;
+      const artwork = art?.banner ?? banner;
+      const furniture = draft?.furniture ?? layout.pieces;
       if (!publish) {
-        const used = new Set(w.studios.filter((s) => !isPick(s) && s.slug !== "private-draft").map((s) => s.slot));
-        const slot = freeSlot(used, category, initialCategory === category ? (w.plot ?? undefined) : undefined);
-        if (slot === undefined) throw new Error("All preview plots are occupied. You can still join the queue.");
+        const used = new Set(
+          w.studios.filter((s) => !isPick(s) && s.slug !== "private-draft").map((s) => s.slot),
+        );
+        const slot = freeSlot(
+          used,
+          category,
+          initialCategory === category ? (w.plot ?? undefined) : undefined,
+        );
+        if (slot === undefined)
+          throw new Error("All preview plots are occupied. You can still join the queue.");
         const preview: Studio = {
           ...look,
           url: address,
           slot,
-          furniture: draft?.furniture,
+          furniture,
           slug: "private-draft",
           visits: 0,
           clicks: 0,
@@ -130,7 +154,7 @@ export function StudioForm({ w }: { w: WorldState }) {
           verified: false,
           hosted: false,
           projectId: null,
-          banner,
+          banner: artwork,
         };
         const placed = directory(
           w.studios.filter((s) => s.slug !== preview.slug && !isPick(s)),
@@ -143,8 +167,8 @@ export function StudioForm({ w }: { w: WorldState }) {
       }
       const design = {
         ...look,
-        ...(!existing && draft?.furniture && { furniture: draft.furniture }),
-        ...(banner !== existing?.banner && { banner }),
+        ...(!existing && { furniture }),
+        ...(artwork !== existing?.banner && { banner: artwork }),
       };
       const studio = existing
         ? await updateStudio("/" + existing.slug, "PATCH", {
@@ -241,7 +265,14 @@ export function StudioForm({ w }: { w: WorldState }) {
         <p>{url}</p>
       )}
       <div className="mw-sign" style={{ backgroundColor: color }}>
-        {banner && <span style={{ backgroundImage: "url(" + JSON.stringify(banner) + ")" }} />}
+        {mark && (
+          <span
+            style={{
+              backgroundImage: "url(" + JSON.stringify(mark) + ")",
+              ...(!banner && { flexBasis: 52, aspectRatio: 1 }),
+            }}
+          />
+        )}
         <strong>{title || "Your project"}</strong>
       </div>
       <label>
@@ -263,6 +294,12 @@ export function StudioForm({ w }: { w: WorldState }) {
         />
       </label>
       {!existing && <NeighbourhoodPicker studios={w.rankings} category={category} choose={setCategory} />}
+      {!existing && !banner && (
+        <label className="mw-identity-option">
+          <input type="checkbox" checked={useIcon} onChange={(event) => setUseIcon(event.target.checked)} />
+          Use the website icon and colours when available
+        </label>
+      )}
       <div className="mw-line">
         <label>
           Sign colour
@@ -339,7 +376,8 @@ export function SaveProject({ w, studio: s }: { w: WorldState; studio: Studio })
 }
 
 export function StudioDetails({ w }: { w: WorldState }) {
-  const studio = w.studios.find((s) => s.slug === w.selected) ?? w.inactive?.find((s) => s.slug === w.selected);
+  const studio =
+    w.studios.find((s) => s.slug === w.selected) ?? w.inactive?.find((s) => s.slug === w.selected);
   const [status, setStatus] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -373,10 +411,18 @@ export function StudioDetails({ w }: { w: WorldState }) {
     w.close();
     w.toast("Studio removed");
   }
+  const mark = studioLogo(s);
   return (
     <div className="mw-stack">
       <div className="mw-sign" style={{ backgroundColor: s.color }}>
-        {s.banner && <span style={{ backgroundImage: "url(" + JSON.stringify(s.banner) + ")" }} />}
+        {mark && (
+          <span
+            style={{
+              backgroundImage: "url(" + JSON.stringify(mark) + ")",
+              ...(!s.banner && { flexBasis: 52, aspectRatio: 1 }),
+            }}
+          />
+        )}
         <strong>{s.name}</strong>
       </div>
       <div className="mw-line">
@@ -385,8 +431,8 @@ export function StudioDetails({ w }: { w: WorldState }) {
       {s.description && <p>{s.description}</p>}
       {s.status === "queued" && (
         <div className="mw-queue-note">
-          Queue position {s.queuePosition}. You’ll move in as soon as a plot opens. All {capacity} plots reset on
-          Monday at 00:00 UTC.
+          Queue position {s.queuePosition}. You’ll move in as soon as a plot opens. All {capacity} plots reset
+          on Monday at 00:00 UTC.
         </div>
       )}
       {s.status === "past" && (

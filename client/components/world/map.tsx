@@ -1,3 +1,4 @@
+import { studioLogo } from "@/lib/world/identity";
 import { useMemo, useState } from "react";
 import { IconArrowUpRight, IconBookmarkFilled, IconSearch } from "@tabler/icons-react";
 import type { WorldState } from "@/hooks/use-world";
@@ -184,17 +185,18 @@ export function MapArt({
   );
 }
 
-export function StudioIcon({ studio }: { studio: Pick<Studio, "name" | "color" | "banner"> }) {
+export function StudioIcon({ studio }: { studio: Pick<Studio, "name" | "color" | "banner" | "url"> }) {
+  const mark = studioLogo(studio);
   return (
     <span
       className="mw-tile"
       aria-hidden="true"
       style={{
         backgroundColor: studio.color,
-        backgroundImage: studio.banner ? "url(" + JSON.stringify(studio.banner) + ")" : undefined,
+        backgroundImage: mark ? "url(" + JSON.stringify(mark) + ")" : undefined,
       }}
     >
-      {!studio.banner && Array.from(studio.name)[0]?.toUpperCase()}
+      {!mark && Array.from(studio.name)[0]?.toUpperCase()}
     </span>
   );
 }

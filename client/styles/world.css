@@ -215,3 +215,5 @@
  .mw-touch button{height:42px;width:42px;}
  .mw-touch .mw-stick{height:92px;width:92px;}
 }
+.mw-studio-form label.mw-identity-option {display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;line-height:1.4;}
+.mw-studio-form .mw-identity-option input[type=checkbox] {width:16px;height:16px;accent-color:#25685d;margin:0;flex-shrink:0;}
