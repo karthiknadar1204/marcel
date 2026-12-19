@@ -74,7 +74,7 @@
 .mw-body {padding:19px 24px 24px;}
 .mw-panel p,.mw-panel small {color:#59686f;font-size:13px;line-height:1.5;}
 .mw-panel p {margin:10px 0;}
-.mw-panel input:not([type=color],[type=file]),.mw-panel select,.mw-panel textarea {
+.mw-panel input:not([type=color],[type=file],[type=checkbox]),.mw-panel select,.mw-panel textarea {
   width:100%;min-width:0;padding:10px 13px;border:1px solid #ced7db;border-radius:11px;min-height:44px;background:white;color:var(--ink);font:inherit;
 }
 .mw-panel :is(input,textarea,select):focus {outline:2px solid var(--sea);outline-offset:1px;}
@@ -215,5 +215,5 @@
  .mw-touch button{height:42px;width:42px;}
  .mw-touch .mw-stick{height:92px;width:92px;}
 }
-.mw-studio-form label.mw-identity-option {display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;line-height:1.4;}
-.mw-studio-form .mw-identity-option input[type=checkbox] {width:16px;height:16px;accent-color:#25685d;margin:0;flex-shrink:0;}
+.mw-panel label.mw-identity-option {display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;line-height:1.4;}
+.mw-panel .mw-identity-option input[type=checkbox] {width:16px;height:16px;accent-color:#25685d;margin:0;flex-shrink:0;}

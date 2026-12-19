@@ -14,4 +14,3 @@ export function StudioIcon({ studio }: { studio: Pick<Studio, "name" | "color" |
     </span>
   );
 }
-
