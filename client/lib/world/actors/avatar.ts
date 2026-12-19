@@ -143,6 +143,7 @@ function jacket(chest: Part, color: string) {
 function limb(hips: Part, chest: Part, side: number, { skin, color }: Profile) {
   const shoulder = chest.joint(side * 0.271, 0.391, 0)
   const elbow = shoulder.joint(0, -0.227, 0)
+  elbow.name = 'Elbow'
   shoulder.rounded(color, [0, -0.075, 0], [0.2, 0.327, 0.23])
   shoulder.rounded(canvas, [0, -0.123, 0], [0.205, 0.051, 0.235])
   elbow.rounded(color, [0, -0.087, 0], [0.183, 0.243, 0.211])

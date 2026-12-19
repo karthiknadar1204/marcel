@@ -1,7 +1,7 @@
 import {
   Bone, BoxGeometry, BufferGeometry, Color, CylinderGeometry, Euler, Float32BufferAttribute,
   Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Skeleton, SkinnedMesh,
-  Sphere, SphereGeometry, Uint8BufferAttribute, Vector3,
+  Sphere, SphereGeometry, TorusGeometry, Uint8BufferAttribute, Vector3,
 } from 'three'
 
 export type Triple = [number, number, number]
@@ -9,6 +9,7 @@ type Paint = Color | string
 type Section = [height: number, width: number, length: number, center: number]
 type Station = [z: number, width: number, height: number, y: number]
 
+const torus = new TorusGeometry(1, 0.112, 6, 18)
 const box = new BoxGeometry()
 const ball = new SphereGeometry(0.5, 9, 6)
 const cylinder = new CylinderGeometry(0.5, 0.5, 1, 14)
@@ -92,6 +93,10 @@ export class Part extends Bone {
 
     const faces = shape.getIndex()
     if (faces) for (let i = 0; i < faces.count; i++) indices.push(start + faces.getX(i))
+  }
+
+  rim(color: Paint, radius: number) {
+    this.draw(torus, color, [0, 0, 0], [radius, radius, radius])
   }
 
   box(color: Paint, at: Triple, size: Triple, rotation?: Triple) {

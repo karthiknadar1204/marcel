@@ -1,6 +1,7 @@
 import { MathUtils } from 'three'
 import type { Pose } from '../types'
 import type { Avatar } from './avatar'
+import { drive } from './steering'
 
 const { sin, cos, atan2, acos, abs, min, hypot } = Math
 const { damp, clamp, smoothstep } = MathUtils
@@ -61,7 +62,6 @@ export class Motion {
   animate(actor: Avatar, pose: Pose, t: number, dt: number, turn: number, jump: number) {
     const { speed, mode, emote } = pose
     const { hips, chest, head, legs, eyes, brows, smile } = actor
-    const drive = mode === 'car' || mode === 'boat'
     const skate = mode === 'skate'
     const free = mode === 'walk' || skate
     const idle = mode === 'walk' && abs(speed) < 0.3
@@ -96,6 +96,7 @@ export class Motion {
     brows.position.y = 0.048 + 0.017 * expression + 0.01 * this.jumping - 0.008 * this.landing
     brows.rotation.z = 0.06 * this.waving + 0.045 * turn
     smile.scale.set(1 + 0.36 * expression, 1 + 1.49 * expression + 0.45 * this.jumping, 1)
+    if (mode === 'car' || mode === 'boat') return drive(actor, t, turn, this.acceleration, this.landing)
     if (mode === 'glide') return hang(actor, t, turn)
     if (mode === 'surf' || (skate && jump > 0.045)) return balance(actor, t, turn, !skate, this.airborne + this.landing)
 
@@ -120,11 +121,10 @@ export class Motion {
       - (0.036 + 0.011 * bounce) * dancing - 0.115 * this.landing
       - sitting * 0.65 + hop * 0.075 + (skate ? 0.092 - abs(push) * 0.044 : 0)
 
-    hips.position.set(0.049 * dance + 0.024 * walk * cos(stride), drive ? 0.54 - this.landing * 0.05 : hipsY, drive ? -0.345 : 0)
+    hips.position.set(0.049 * dance + 0.024 * walk * cos(stride), hipsY, 0)
     hips.rotation.set(0, skate ? -1.31 : -0.085 * swing, 0)
     chest.rotation.set(
-      drive ? -0.035 - 0.085 * this.acceleration + 0.09 * this.landing
-        : (0.067 + 0.167 * run + 0.1 * this.acceleration) * walk - 0.09 * brake + 0.058 * dancing * bounce
+      (0.067 + 0.167 * run + 0.1 * this.acceleration) * walk - 0.09 * brake + 0.058 * dancing * bounce
           - 0.17 * sitting + 0.016 * breath + 0.086 * jumping + 0.19 * this.landing,
       skate ? 0.47 + 0.084 * push : 0.218 * swing + 0.47 * dance,
       -dance * 0.18 - 0.05 * waving - 0.048 * walk * cos(stride) - (0.12 + 0.07 * run) * turn * travelling,
@@ -147,19 +147,22 @@ export class Motion {
       const drop = hipsY - height
       const bend = acos(min(1, hypot(drop, forward) / 0.66))
       const angle = -atan2(forward, drop) - bend
-      thigh.rotation.x = drive ? -1.602 : angle
-      thigh.rotation.z = drive ? side * 0.177 : side * (0.083 * dancing + 0.33 * sitting + (skate ? 0.37 : 0))
-      knee.rotation.x = drive ? 0.812 : bend * 2
-      ankle.rotation.set(drive ? 0.56 : -angle - bend * 2 + (0.24 + 0.32 * run) * lift - 0.96 * sitting, skate ? side * 0.275 : 0, -thigh.rotation.z)
+      thigh.rotation.x = angle
+      thigh.rotation.z = side * (0.083 * dancing + 0.33 * sitting + (skate ? 0.37 : 0))
+      knee.rotation.x = bend * 2
+      ankle.rotation.set(-angle - bend * 2 + (0.24 + 0.32 * run) * lift - 0.96 * sitting, skate ? side * 0.275 : 0, -thigh.rotation.z)
 
       const wave = side < 0 ? waving : 0
       const raise = wave + cheering
       const sway = dance * side
-      shoulder.rotation.x = drive ? -1.365 : swing * side * (0.61 + 0.264 * run) + 0.112 - 0.37 * dance - 0.39 * sitting
-      shoulder.rotation.z = drive ? -side * 0.18 : side * (0.102 + breath * 0.018 + jumping * 0.79 + 0.154 * walk
-        + 2.31 * raise + 0.583 * dancing + 0.415 * sway + (skate ? 0.629 + push * side * 0.129 : 0))
-      elbow.rotation.x = drive ? -0.383 : -0.18 - walk * (0.395 + 0.529 * run) - 0.72 * jumping - 0.745 * dancing - 0.976 * sitting
-      elbow.rotation.z = drive ? -side * 0.101 : side * (raise * 0.439 + wave * 0.61 * sin(t * 12) + 0.488 * sway + hop * 0.2)
+      shoulder.rotation.set(
+        swing * side * (0.61 + 0.264 * run) + 0.112 - 0.37 * dance - 0.39 * sitting, 0,
+        side * (0.102 + breath * 0.018 + jumping * 0.79 + 0.154 * walk
+          + 2.31 * raise + 0.583 * dancing + 0.415 * sway + (skate ? 0.629 + push * side * 0.129 : 0)),
+        'XYZ',
+      )
+      elbow.rotation.x = -0.18 - walk * (0.395 + 0.529 * run) - 0.72 * jumping - 0.745 * dancing - 0.976 * sitting
+      elbow.rotation.z = side * (raise * 0.439 + wave * 0.61 * sin(t * 12) + 0.488 * sway + hop * 0.2)
     }
   }
 }

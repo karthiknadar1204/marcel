@@ -7,6 +7,7 @@ import { glide } from './glider'
 import { carDetails } from './garage'
 import { Model, Part, shade } from './model'
 import { surf } from './surf'
+import { steeringWheel } from './steering'
 
 const tire = '#1d2232'
 const chrome = '#ccdce6'
@@ -15,12 +16,6 @@ const seat = '#463c50'
 const glass = '#6bb9c8'
 const sides = [-1, 1]
 const axis: [number, number, number] = [0, 0, Math.PI * 0.5]
-
-function steeringWheel(body: Part) {
-  body.tube(tire, [0, 0.833, 0.327], [0.071, 0.324, 0.071], [-1.18, 0, 0])
-  body.tube(seat, [0, 0.903, 0.179], [0.321, 0.051, 0.321], [-1.18, 0, 0])
-  body.tube(chrome, [0, 0.915, 0.15], [0.127, 0.016, 0.127], [-1.18, 0, 0])
-}
 
 function bodywork(body: Part, color: string) {
   const { trim } = carDetails(color)
@@ -70,7 +65,7 @@ function car(model: Model, color: string) {
   body.rounded(tire, [0, 0.719, -0.601], [0.604, 0.554, 0.17], [-0.127, 0, 0])
   body.rounded(seat, [0, 0.836, -0.587], [0.537, 0.314, 0.166], [-0.127, 0, 0])
   body.rounded(tire, [0, 0.755, 0.423], [1.364, 0.112, 0.219])
-  steeringWheel(body)
+  const steer = steeringWheel(body)
   body.rounded(glass, [0, 0.892, 0.428], [1.337, 0.218, 0.041], [-0.427, 0, 0])
   body.rounded(chrome, [0, 0.995, 0.385], [1.361, 0.035, 0.04])
   body.rounded(tire, [0, 0.978, -0.786], [1.011, 0.074, 0.08])
@@ -120,6 +115,7 @@ function car(model: Model, color: string) {
   })
   let extension = 0
   return (time: number, dt: number, speed: number, turn: number, pose: Pose) => {
+    steer(turn)
     extension = MathUtils.damp(extension, atSea(pose) ? 1 : 0, 15, dt)
     for (const [i, pontoon] of floats.entries()) {
       pontoon.scale.setScalar(Math.max(0.001, extension))
@@ -169,7 +165,7 @@ function boat(model: Model, color: string) {
   body.rounded(cream, [0, 0.678, -0.605], [0.913, 0.392, 0.176])
   body.rounded(cream, [0, 0.651, 0.412], [0.907, 0.41, 0.327])
   body.rounded(glass, [0, 0.895, 0.471], [0.814, 0.28, 0.064], [-0.416, 0, 0])
-  steeringWheel(body)
+  const steer = steeringWheel(body)
   body.rounded(tire, [0, 0.236, -1.751], [0.391, 0.91, 0.458])
   body.rounded(color, [0, 0.631, -1.751], [0.403, 0.052, 0.469])
   for (const side of sides) {
@@ -186,6 +182,7 @@ function boat(model: Model, color: string) {
     }
   }
   return (time: number, _dt: number, speed: number, turn: number) => {
+    steer(turn)
     const power = MathUtils.clamp(Math.abs(speed) / 10, 0, 1)
     body.position.y = 0.03 * Math.sin(time * 2.4)
     body.rotation.x = -power * 0.046 + Math.sin(time * 2.6) * 0.022
@@ -211,5 +208,5 @@ export function vehicle(mode: Exclude<Pose['mode'], 'walk'> | 'cockpit', color: 
   const model = new Model()
   const { assemble, radius } = rides[mode]
   const animate = assemble(model, color)
-  return { ...model.build(radius), animate }
+  return { ...model.build(radius), animate, body: model.body }
 }

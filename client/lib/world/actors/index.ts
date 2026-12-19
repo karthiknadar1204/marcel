@@ -33,7 +33,7 @@ export function createActor(initial: Profile, occupied = true) {
   const contact = shadow()
   const motion = new Motion()
   let profile = initial
-  let person = avatar(profile)
+  let person = occupied ? avatar(profile) : undefined
   let mode: Pose['mode'] = 'walk'
   let carColor: string | undefined
   let ride: ReturnType<typeof vehicle> | undefined
@@ -41,7 +41,8 @@ export function createActor(initial: Profile, occupied = true) {
   let turn = 0
   let lastYaw: number | undefined
   let firstPerson = false
-  root.add(person.mesh, contact)
+  if (person) root.add(person.mesh)
+  root.add(contact)
 
   function setMode(next: Pose['mode']) {
     ride?.dispose()
@@ -51,7 +52,7 @@ export function createActor(initial: Profile, occupied = true) {
     mode = next
     turn = 0
     lastYaw = undefined
-    person.mesh.visible = occupied && !firstPerson && !enclosed(mode)
+    if (person) person.mesh.visible = !firstPerson && !enclosed(mode)
     const view = firstPerson && enclosed(mode) ? 'cockpit' : mode
     const paint = view === 'car' && carColor ? carColor : profile.color
     ride = view === 'walk' ? undefined : vehicle(view, paint)
@@ -64,10 +65,12 @@ export function createActor(initial: Profile, occupied = true) {
       profile.style === next.style && profile.photo === next.photo) return
     const repaint = profile.color !== next.color && mode !== 'walk' && !carColor
     profile = next
-    person.dispose()
-    person = avatar(profile)
-    root.add(person.mesh)
-    person.mesh.visible = occupied && !firstPerson && !enclosed(mode)
+    if (person) {
+      person.dispose()
+      person = avatar(profile)
+      root.add(person.mesh)
+      person.mesh.visible = !firstPerson && !enclosed(mode)
+    }
     if (repaint) setMode(mode)
   }
 
@@ -90,15 +93,12 @@ export function createActor(initial: Profile, occupied = true) {
     const bank = mode === 'surf' ? 0.18 : enclosed(mode) ? Math.min(1, pose.y) * 0.37 : 0
     const pitch = cockpit ? 0 : pose.pitch ?? 0
     const roll = cockpit ? 0 : pose.roll ?? -turn * bank
-    const rider = person.mesh
-    rider.rotation.set(pitch, 0, roll)
-    rider.position.set(0, -pivot, 0).applyQuaternion(rider.quaternion)
-    rider.position.y += pivot
-    if (ride) {
-      ride.mesh.quaternion.copy(rider.quaternion)
-      ride.mesh.position.copy(rider.position)
-      ride.animate(elapsed, dt, pose.speed, turn, pose)
-    }
+    const mount = ride?.mesh ?? person?.mesh
+    if (!mount) return
+    mount.rotation.set(pitch, 0, roll)
+    mount.position.set(0, -pivot, 0).applyQuaternion(mount.quaternion)
+    mount.position.y += pivot
+    ride?.animate(elapsed, dt, pose.speed, turn, pose)
     const { x, y, z } = pose
     const afloat = mode === 'car' && atSea(pose)
     if (afloat && !wake) {
@@ -108,7 +108,17 @@ export function createActor(initial: Profile, occupied = true) {
     const water = afloat || mode === 'surf' || mode === 'boat'
     const floor = water ? swell(x, z, elapsed) - (afloat ? 0.46 : 0) : y > 0 ? rampHeight(x, z) + regionalHeight(x, z) : 0
     const jump = Math.max(0, y - floor)
-    if (rider.visible) motion.animate(person, pose, elapsed, dt, turn, jump)
+    if (person?.mesh.visible) {
+      motion.animate(person, pose, elapsed, dt, turn, jump)
+      if (ride) {
+        person.mesh.quaternion.copy(mount.quaternion)
+        person.mesh.position.copy(mount.position)
+        if (mode === 'car' || mode === 'boat') {
+          person.hips.position.applyQuaternion(ride.body.quaternion).add(ride.body.position)
+          person.hips.quaternion.copy(ride.body.quaternion)
+        }
+      }
+    }
     if (water) wake?.update(pose, elapsed, jump)
     else if (wake) wake.clear()
     contact.visible = !afloat
@@ -121,13 +131,13 @@ export function createActor(initial: Profile, occupied = true) {
     if (firstPerson === enabled) return
     firstPerson = enabled
     if (enclosed(mode)) setMode(mode)
-    else person.mesh.visible = occupied && !enabled
+    else if (person) person.mesh.visible = !enabled
   }
 
   function dispose() {
     companion.dispose()
     root.removeFromParent()
-    person.dispose()
+    person?.dispose()
     ride?.dispose()
     wake?.dispose()
     contact.geometry.dispose()

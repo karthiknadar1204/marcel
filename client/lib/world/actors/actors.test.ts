@@ -289,3 +289,47 @@ test('the surfer kicks up a short splash on landing even when speed is zero', ()
   assert.equal(extent(1.3, 0), height)
   actor.dispose()
 })
+
+test('the same two hands stay on the steering wheel through left and right turns on road and water', () => {
+  const actor = createActor(profile)
+  const palm = new Vector3()
+  const rim = new Vector3()
+  for (const mode of ['car', 'boat'] as const) {
+    const pose: Pose = { ...spawn, mode, x: 55, z: mode === 'car' ? 0 : 100, speed: 9 }
+    actor.update(pose, 0, 1 / 60)
+    const driver = actor.root.children.find(part => part instanceof SkinnedMesh)
+    const wheel = actor.root.getObjectByName('Steering wheel')
+    assert.ok(driver instanceof SkinnedMesh && wheel)
+    for (const direction of [-1, 1]) {
+      for (let frame = 1; frame <= 60; frame++) {
+        pose.yaw += direction * 0.03
+        pose.speed += direction * 0.12
+        actor.update(pose, frame / 60, 1 / 60)
+        actor.root.updateMatrixWorld()
+        const elbows = driver.skeleton.bones.filter(bone => bone.name === 'Elbow')
+        assert.equal(elbows.length, 2)
+        for (const joint of elbows) {
+          assert.ok(joint.parent)
+          const side = Math.sign(joint.parent.position.x)
+          joint.localToWorld(palm.set(0, -0.28, 0))
+          wheel.localToWorld(rim.set(0.157 * side, 0, 0))
+          assert.ok(palm.distanceTo(rim) < 0.005)
+        }
+      }
+      assert.ok(wheel.rotation.z * direction > 0.62)
+    }
+  }
+  actor.dispose()
+})
+
+test('parked vehicles use only a vehicle skeleton', () => {
+  const actor = createActor(profile, false)
+  const car: Pose = { ...spawn, mode: 'car' }
+  actor.update(car, 0, 1 / 60)
+  actor.setProfile({ ...profile, style: 'bob', color: '#007369' })
+  actor.update(car, 1, 1 / 60)
+  const meshes = actor.root.children.filter(part => part instanceof SkinnedMesh)
+  assert.equal(meshes.length, 1)
+  assert.ok(meshes[0].visible && meshes[0].getObjectByName('Steering wheel'))
+  actor.dispose()
+})
