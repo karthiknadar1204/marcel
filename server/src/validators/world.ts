@@ -27,6 +27,15 @@ function rasterImage(bytesLimit: number, sideLimit: number) {
 }
 
 const image = rasterImage(48 * 1024, 1024);
+const exhibitUrl = z.string()
+  .max(512)
+  .regex(/^https:\/\/[^\s\p{Cc}\p{Cf}\\]+$/iu)
+  .pipe(z.url({ protocol: /^https$/, hostname: z.regexes.domain }))
+  .refine((value) => {
+    const url = URL.parse(value);
+    return !!url && !url.port && !url.username && !url.password && parse(url.hostname).isIcann;
+  });
+
 const furniture = z.strictObject({
   ...indoors.shape,
   kind: z.enum([
@@ -36,9 +45,13 @@ const furniture = z.strictObject({
   turn: z.int().min(0).max(3),
   color: color.optional(),
   scale: z.number().min(0.5).max(1.5).optional(),
+  note: text(160).optional(),
+  url: exhibitUrl.optional(),
   image: rasterImage(20 * 1024, 512).min(1).optional(),
 }).refine(item => !item.image || ['desk', 'rug', 'poster', 'screen'].includes(item.kind));
-const layout = z.array(furniture).max(24).refine(items => items.filter(item => item.image).length <= 3);
+const layout = z.array(furniture).max(24)
+  .refine(items => items.filter(item => item.image).length <= 3)
+  .refine(items => items.filter(item => item.note || item.url).length <= 6);
 
 const externalUrl = z.string().trim().max(1024).transform((value, ctx) => {
   const url = URL.parse(value);

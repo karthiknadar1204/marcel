@@ -32,6 +32,16 @@ export const poseSchema = z.object({
   district: z.int().min(0).max(99),
 });
 
+export const maxExhibits = 6;
+export const exhibitUrl = z.string()
+  .max(512)
+  .regex(/^https:\/\/[^\s\p{Cc}\p{Cf}\\]+$/iu)
+  .pipe(z.url({ protocol: /^https$/, hostname: z.regexes.domain }))
+  .refine((value) => {
+    const url = URL.parse(value);
+    return !!url && !url.port && !url.username && !url.password;
+  });
+
 export const furnitureSchema = z.object({
   kind: z.enum([
     "desk",
@@ -57,13 +67,16 @@ export const furnitureSchema = z.object({
   turn: z.int().min(0).max(3),
   color: color.optional(),
   scale: z.number().min(0.5).max(1.5).optional(),
+  note: z.string().trim().min(1).max(160).regex(/^[^\p{Cc}\p{Cf}]+$/u).optional(),
+  url: exhibitUrl.optional(),
   image: z.union([
     z.string().max(20 * 1024).regex(/^data:image\/(jpeg|png);base64,[a-zA-Z0-9+/]+={0,2}$/),
     z.string().max(150).regex(/^\/api\/world\/studios\/[a-z0-9-]+\/art\/(?:[0-9]|1[0-9]|2[0-3])\?v=\d+$/),
   ]).optional(),
 }).refine((item) => !item.image || ["desk", "rug", "poster", "screen"].includes(item.kind));
 export const layoutSchema = z.array(furnitureSchema).max(24)
-  .refine((items) => items.filter((item) => item.image).length <= 3);
+  .refine((items) => items.filter((item) => item.image).length <= 3)
+  .refine((items) => items.filter((item) => item.note || item.url).length <= maxExhibits);
 export type Furniture = z.infer<typeof furnitureSchema>;
 export const studioSchema = z.object({
   furniture: layoutSchema.nullish(),
