@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { IconCamera, IconCheck, IconCube, IconEye, IconMinus, IconPlus, IconUser } from "@tabler/icons-react";
+import {
+  IconCamera, IconCheck, IconCube, IconEye, IconHandMove, IconMinus, IconPlus, IconRoute, IconUser,
+} from "@tabler/icons-react";
 import type { WorldState } from "@/hooks/use-world";
 import type { CameraMode } from "@/lib/world/camera";
 
 const cameras = [
-  { id: "isometric", title: "Isometric", Icon: IconCube },
   { id: "chase", title: "Third person", Icon: IconUser },
+  { id: "isometric", title: "Isometric", Icon: IconCube },
   { id: "first", title: "First person", Icon: IconEye },
 ] as const;
 
@@ -51,7 +53,7 @@ export function CameraControls({ w }: { w: WorldState }) {
         aria-label="Switch camera"
         aria-pressed={w.hud.first}
         aria-expanded={open}
-        title="Camera and zoom"
+        title="Camera, movement and zoom"
         onClick={() => setOpen(!open)}
       >
         <IconCamera />
@@ -64,15 +66,33 @@ export function CameraControls({ w }: { w: WorldState }) {
             </button>
           ))}
           {active !== "first" && (
-            <div>
-              <button aria-label="Zoom out" onClick={() => w.runtime()?.zoom(1.2)}>
-                <IconMinus size={16} />
-              </button>
-              <button onClick={() => w.runtime()?.camera(active)}>Reset view</button>
-              <button aria-label="Zoom in" onClick={() => w.runtime()?.zoom(1 / 1.2)}>
-                <IconPlus size={16} />
-              </button>
-            </div>
+            <>
+              <div role="group" aria-label="Camera movement">
+                <button
+                  title="Turn with routes and vehicles"
+                  aria-pressed={w.hud.followCamera}
+                  onClick={() => w.runtime()?.setFollow(true)}
+                >
+                  <IconRoute size={16} /> Follow
+                </button>
+                <button
+                  title="Drag to rotate and keep your angle"
+                  aria-pressed={!w.hud.followCamera}
+                  onClick={() => w.runtime()?.setFollow(false)}
+                >
+                  <IconHandMove size={16} /> Free
+                </button>
+              </div>
+              <div>
+                <button aria-label="Zoom out" onClick={() => w.runtime()?.zoom(1.2)}>
+                  <IconMinus size={16} />
+                </button>
+                <button onClick={() => w.runtime()?.camera(active)}>Reset view</button>
+                <button aria-label="Zoom in" onClick={() => w.runtime()?.zoom(1 / 1.2)}>
+                  <IconPlus size={16} />
+                </button>
+              </div>
+            </>
           )}
         </div>
       )}
