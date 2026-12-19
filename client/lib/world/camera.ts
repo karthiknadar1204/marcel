@@ -22,28 +22,35 @@ function framing(view: CameraMode, mode: Pose["mode"]) {
   return view === "isometric" ? cruising : driving;
 }
 
-function clearance(boxes: Obstacle[], p: Pose, dx: number, dz: number, reach: number) {
-  const inverseX = 1 / (Math.abs(dx) < 1e-7 ? 1e-7 : dx);
-  const inverseZ = 1 / (Math.abs(dz) < 1e-7 ? 1e-7 : dz);
-  let slope = 0;
+function clearance(boxes: Obstacle[], p: Pose, dx: number, dz: number, reach: number, pitch: number) {
+  const absX = Math.abs(dx);
+  const absZ = Math.abs(dz);
+  const inverseX = 1 / Math.max(absX, 1e-7);
+  const inverseZ = 1 / Math.max(absZ, 1e-7);
+  const margin = 2.5;
+  let angle = 0;
   for (const b of boxes) {
     if (b.w < 3 || b.d < 3) continue;
     const x = b.x - p.x;
     const z = b.z - p.z;
     const halfW = b.w * 0.5;
     const halfD = b.d * 0.5;
-    if (Math.abs(x) > reach + halfW || Math.abs(z) > reach + halfD) continue;
+    if (Math.abs(x) > reach + halfW + margin || Math.abs(z) > reach + halfD + margin) continue;
     const top = (b.height ?? 5.6) - p.y;
     if (top <= 0) continue;
-    const nearX = x * inverseX - halfW * Math.abs(inverseX);
-    const farX = x * inverseX + halfW * Math.abs(inverseX);
-    const nearZ = z * inverseZ - halfD * Math.abs(inverseZ);
-    const farZ = z * inverseZ + halfD * Math.abs(inverseZ);
+    const offset = x * dz - z * dx;
+    const gap = Math.abs(offset) - halfW * absZ - halfD * absX;
+    if (gap >= margin || x * dx + z * dz + halfW * absX + halfD * absZ <= 0) continue;
+    const shift = Math.sign(offset) * Math.max(0, gap);
+    const nearX = ((x - dz * shift) * Math.sign(dx) - halfW) * inverseX;
+    const nearZ = ((z + dx * shift) * Math.sign(dz) - halfD) * inverseZ;
     const entry = Math.max(nearX, nearZ);
-    if (entry <= 0 || entry > Math.min(farX, farZ, reach)) continue;
-    slope = Math.max(slope, top / entry);
+    if (entry <= 0 || entry >= reach + margin) continue;
+    const fade = MathUtils.smoothstep(Math.max(gap, entry - reach), 0.75, margin);
+    const side = gap > 0 ? MathUtils.smoothstep(entry, 0, margin * Math.min(1, 2 * gap)) : 1;
+    angle = Math.max(angle, (Math.atan(top / entry) - pitch) * (1 - fade) * side);
   }
-  return Math.atan(slope);
+  return angle;
 }
 
 export class ChaseCamera {
@@ -71,7 +78,7 @@ export class ChaseCamera {
     const p = motion.pose;
     const frame = framing(this.mode, p.mode);
     const { lens } = this;
-    const zoom = Math.min(controls.zoom, frame === street ? 2.4 : 3.8);
+    const zoom = frame === street && controls.zoom > 1 ? 1 + 0.5 * (controls.zoom - 1) : controls.zoom;
     const speed = Math.abs(p.speed);
     const reach = frame.distance * zoom;
     const retreat = this.reset ? 1 : ease(10, dt);
@@ -81,13 +88,16 @@ export class ChaseCamera {
     const dz = -Math.cos(this.yaw);
     const base = frame.elevation + controls.pitch - 0.37;
     const lift = frame === flying ? 0.2 * Math.min(1, p.y / 29) : 0;
-    const angle = base + lift + 0.24 * Math.max(0, zoom - 1);
+    const angle = clamp(base + lift + 0.24 * Math.max(0, zoom - 1), 0.08, 1.53);
     const extent = reach * Math.cos(angle);
     const guard = this.first || frame === flying
       ? 0
-      : Math.max(clearance(buildings, p, dx, dz, extent), clearance(motion.obstacles, p, dx, dz, extent));
-    const target = this.first ? base : clamp(Math.max(guard, angle), 0.08, 1.53);
-    const tilt = guard > this.elevation ? 21 : 10;
+      : Math.max(
+          clearance(buildings, p, dx, dz, extent, angle),
+          clearance(motion.obstacles, p, dx, dz, extent, angle),
+        );
+    const target = this.first ? base : Math.min(angle + guard, 1.53);
+    const tilt = guard > 0 && target > this.elevation ? 21 : 10;
     this.elevation += (target - this.elevation) * (this.reset ? 1 : ease(tilt, dt));
     this.lead += (frame.lead - this.lead) * retreat;
     const height = p.y + (this.first ? 1.62 : 1);

@@ -89,3 +89,19 @@ test("at full speed the aircraft and the horizon both fit in the elevated flight
   const horizon = new Vector3(x, y, z - 220).project(camera.lens);
   assert.ok(plane.y > -0.65 && plane.y < 0 && horizon.y > 0 && horizon.y < 1);
 });
+
+test("the camera eases around a tall roof as the player crosses its edge", () => {
+  const camera = new ChaseCamera();
+  const motion = new Motion({ ...spawn, x: -10, z: 0 }, [{ x: 0, z: 7, w: 10, d: 8, height: 17 }]);
+  frame(motion, camera, 1);
+  const { position, quaternion } = camera.lens;
+  const before = quaternion.clone();
+  for (let i = 0; i < 300; i++) {
+    before.copy(quaternion);
+    motion.step({ ...idle, right: 1 }, tick, false, false);
+    camera.follow(motion, neutral, tick);
+    assert.ok(quaternion.angleTo(before) < Math.PI / 60);
+    if (Math.abs(motion.pose.x) < 5) assert.ok(1 + ((position.y - 1) * 3) / position.z > 17);
+  }
+  assert.ok(motion.pose.x > 10 && position.z > 30);
+});
