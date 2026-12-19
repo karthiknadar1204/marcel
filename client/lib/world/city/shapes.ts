@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, Color, CylinderGeometry, DodecahedronGeometry, Group, IcosahedronGeometry, MeshBasicMaterial,
+  BoxGeometry, Color, Float32BufferAttribute, CylinderGeometry, DodecahedronGeometry, Group, IcosahedronGeometry, MeshBasicMaterial,
   InstancedMesh, Matrix4, MeshLambertMaterial, Object3D, Quaternion, Vector3,
 } from "three"
 
@@ -21,8 +21,21 @@ export class Shapes {
     leaf: new IcosahedronGeometry(0.5),
   }
   private readonly glow = new MeshBasicMaterial()
-  private readonly paint = new MeshLambertMaterial({ flatShading: true })
+  private readonly paint = new MeshLambertMaterial({ flatShading: true, vertexColors: true })
   private readonly instances = new Set<InstancedMesh>()
+
+  constructor() {
+    for (const geometry of Object.values(this.forms)) {
+      if (geometry === this.forms.glow) continue
+      const positions = geometry.getAttribute("position")
+      const tint = new Float32BufferAttribute(new Float32Array(positions.count * 3), 3)
+      for (let i = 0; i < positions.count; i++) {
+        const shade = 0.5 - positions.getY(i)
+        tint.setXYZ(i, 1 - 0.21 * shade, 1 - 0.17 * shade, 1 - 0.11 * shade)
+      }
+      geometry.setAttribute("color", tint)
+    }
+  }
 
   bake(group: Group, instances: Palette) {
     for (const [form, parts] of instances) {

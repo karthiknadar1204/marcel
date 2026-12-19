@@ -27,7 +27,7 @@ function waterSurface(root: Group) {
   for (let i = 0; i < 380; i++) {
     const length = 12 + random() * 39
     const x = random() * 512, y = random() * 512
-    context.fillStyle = i % 4 === 0 ? "#76ddf344" : "#439bef22"
+    context.fillStyle = i % 4 === 0 ? "#76ddf344" : "#9bcdea25"
     for (const offset of [0, -512]) {
       context.beginPath()
       context.moveTo(x + offset, y)
@@ -44,7 +44,7 @@ function waterSurface(root: Group) {
   const sheet = new PlaneGeometry(1568, 1568, 154, 154)
   const verts = sheet.getAttribute("position")
   const colors = new Float32BufferAttribute(new Float32Array(verts.count * 3), 3)
-  const deep = new Color("#227cad")
+  const deep = new Color("#39859d")
   const color = new Color()
   for (let i = 0; i < verts.count; i++) {
     const x = verts.getX(i), z = Math.abs(verts.getY(i))
@@ -57,7 +57,7 @@ function waterSurface(root: Group) {
       distance = Math.min(distance, Math.max(dx, dz))
     }
     const t = Math.min(1, Math.max(0, distance / 34))
-    color.set("#6cdbc9").lerp(deep, t).multiplyScalar(0.95 + random() * 0.11)
+    color.set("#8bd5c9").lerp(deep, t).multiplyScalar(0.975 + random() * 0.05)
     colors.setXYZ(i, color.r, color.g, color.b)
   }
   sheet.setAttribute("color", colors)

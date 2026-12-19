@@ -30,7 +30,7 @@ export class Site {
   }
 
   block(x: number, z: number, w: number, d: number, h: number) {
-    this.obstacles.push({ x, z, w, d })
+    this.obstacles.push({ x, z, w, d, height: h })
     this.ground.cast(x, z, w, d, h)
   }
 

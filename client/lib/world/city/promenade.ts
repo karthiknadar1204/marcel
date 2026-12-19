@@ -4,39 +4,39 @@ import type { Ground } from "./ground"
 import { gardens } from "./gardens"
 import { Batch, randomSequence, type Shapes } from "./shapes"
 
-const metal = "#264653"
-const wood = "#bd6b44"
-const honey = "#e6a961"
-const olive = "#89ab58"
-const chalk = "#fff3d9"
-const teal = "#268677"
+const metal = "#3b5558"
+const wood = "#b37a59"
+const honey = "#dcb587"
+const olive = "#92b589"
+const chalk = "#fff7ea"
+const teal = "#528f87"
 const tau = Math.PI * 2
 
 export function planter(b: Batch, x: number, z: number, wide: boolean) {
   const width = wide ? 4.58 : 2.28
-  b.box(x, 0.25, z, width, 0.5, 1.78, "#c69c75")
+  b.box(x, 0.25, z, width, 0.5, 1.78, "#dabc99")
   b.box(x, 0.51, z, width + 0.12, 0.12, 1.85, chalk)
   b.box(x, 0.54, z, width - 0.23, 0.14, 1.49, "#765141")
   const n = wide ? 11 : 5
   for (let i = 0; i < n; i++) {
     const px = x + (i - (n - 1) / 2) * 0.38
     const pz = z + (i % 2 ? 0.3 : -0.3)
-    b.shape("rock", px, 0.76, pz, 0.94, 0.59, 1.01, i % 2 ? olive : "#508653", i * 2)
-    b.shape("leaf", px, 1.03, pz, 0.37, 0.38, 0.43, i % 3 ? "#f67f74" : "#ffdc87")
+    b.shape("rock", px, 0.76, pz, 0.94, 0.59, 1.01, i % 2 ? olive : "#60917a", i * 2)
+    b.shape("leaf", px, 1.03, pz, 0.37, 0.38, 0.43, i % 3 ? "#e59a93" : "#ffe5ac")
   }
 }
 
 export function palm(b: Batch, x: number, z: number, height: number) {
-  b.shape("taper", x, height * 0.5, z, 0.48, height, 0.48, "#a66e4d")
-  for (let i = 0; i < 7; i++) b.column(x, height - (i + 1) * 0.34, z, 0.37 + i * 0.012, 0.086, "#c58f63")
-  for (let i = 0; i < 11; i++) {
-    const a = i * tau / 11 + x
+  b.shape("taper", x, height * 0.5, z, 0.48, height, 0.48, "#ad7e5d")
+  for (let i = 0; i < 7; i++) b.column(x, height - (i + 1) * 0.34, z, 0.37 + i * 0.012, 0.086, "#c2986d")
+  for (let i = 0; i < 9; i++) {
+    const a = i * tau / 9 + x
     const dx = Math.sin(a)
     const dz = Math.cos(a)
     const tilt = i % 2 === 0 ? 0.29 : 0.02
-    const leaf = ["#5d9c54", "#40905c", "#84b657", "#239078"][i % 4]
-    b.shape("leaf", x + dx * 0.95, height + 0.22 + tilt, z + dz * 0.95, 1.06, 0.28, 2.54, leaf, a, 0, -0.22 - tilt)
-    b.shape("leaf", x + dx * 1.88, height - 0.06 + tilt * 2, z + dz * 1.88, 1.12, 0.19, 2.09, leaf, a, 0, 0.72)
+    const leaf = ["#7bab83", "#5c9b81", "#9acc92", "#4d9584"][i % 4]
+    b.shape("leaf", x + dx * 0.8, height + 0.22 + tilt, z + dz * 0.8, 0.86, 0.25, 2.23, leaf, a, 0, -0.22 - tilt)
+    b.shape("leaf", x + dx * 1.6, height - 0.06 + tilt * 2, z + dz * 1.6, 0.92, 0.2, 1.79, leaf, a, 0, 0.72)
   }
   for (let i = -1; i <= 1; i++) b.shape("rock", x + i * 0.24, height - 0.21, z + 0.18, 0.41, 0.51, 0.41, "#805137")
 }
@@ -46,7 +46,7 @@ function tree(b: Batch, height: number, blossom: boolean) {
   for (const side of [-1, 1]) {
     b.beam([0, height * 0.33, 0], [side * 0.96, height * 0.64, 0], 0.18, 0.21, "#734332")
   }
-  const hues = blossom ? ["#de7a8b", "#f5969c", "#ffb79f"] : ["#428e62", "#62a35b", "#90b856"]
+  const hues = blossom ? ["#dd97a9", "#efafb8", "#ffcdc0"] : ["#5a947b", "#77ab80", "#a9c882"]
   for (let i = 0; i < 5; i++) {
     const a = i * tau / 5
     b.shape("rock", Math.sin(a), height * (0.59 + 0.055 * (i % 3)), Math.cos(a), 2.64, 2.95, 2.8, hues[i % 2], a)
@@ -83,7 +83,7 @@ function festoon(b: Batch, x: number, z: number, span: number) {
     const a = x + (i * span) / steps
     const y = height(i / steps)
     b.beam([a, y, z], [a + span / steps, height((i + 1) / steps), z], 0.025, 0.025, metal)
-    const shade = [teal, "#f37e66", "#fbc65a", "#6199c7", "#fff4c9"][i % 5]
+    const shade = [teal, "#da8d78", "#f3cb86", "#85aab9", "#fff4c9"][i % 5]
     b.shape("cone", a + 0.16, y - 0.25, z, 0.37, 0.47, 0.094, shade, 0, Math.PI, 0.12)
     b.shape("glow", a + 0.5, y - 0.11, z, 0.09, 0.12, 0.08, "#fff2ad")
   }
@@ -167,7 +167,7 @@ export function promenade(parent: Group, shapes: Shapes, ground: Ground, obstacl
     palm(b, x, z, h)
     obstacles.push({ x, z, w: 0.5, d: 0.5 })
     ground.cast(x, z, 0.34, 0.32, h)
-    ground.shade(x + h * 0.55, z - h * 0.55, 2.24, 1.95)
+    ground.shade(x + h * 0.45, z - h * 0.45, 2.24, 1.95)
   }
 
   for (const s of [-1, 1]) {
@@ -178,11 +178,11 @@ export function promenade(parent: Group, shapes: Shapes, ground: Ground, obstacl
         obstacles.push({x: x * s, z: 10.36 * t, w: 2.3, d: 1.8})
         ground.cast(x * s, 10.36 * t, 2.28, 1.78, 0.58)
       }
-      const inner = t > 0 ? 5.75 : 10.5
+      const inner = t > 0 ? 11.25 : 12.3
       placePalm(s * inner, t * 4.28)
       const pole = s < 0 && t < 0 ? 30.9 : 26.5
       placePalm(s * pole, t * 10.36)
-      for (const x of [4.79, pole, 48]) {
+      for (const x of [pole, 48]) {
         placeLamp(x * s, t * 10.5)
         b.column(x * s, 5.17, t * 10.5, 0.075, 1.65, metal)
         b.shape("rock", x * s, 6.06, t * 10.5, 0.26, 0.26, 0.26, honey)
@@ -207,7 +207,6 @@ export function promenade(parent: Group, shapes: Shapes, ground: Ground, obstacl
         if (s === t && z === 30) continue
         placeTree(s * (z % 12 === 0 ? 60.66 : 65.73), z * t, random() < 0.33)
       }
-      festoon(b, 4.79 * s, 10.5 * t, (pole - 4.79) * s)
       festoon(b, pole * s, 10.5 * t, (48 - pole) * s)
     }
     for (const z of [-54, 54]) placeLamp(s * 16.6, z)

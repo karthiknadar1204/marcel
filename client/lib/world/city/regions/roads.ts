@@ -6,10 +6,10 @@ import { Ground, pavingLayer } from "../ground"
 import { Batch, randomSequence, type Shapes } from "../shapes"
 
 export type Region = (typeof regions)[number]
-const asphalt = "#586572"
-const chalk = "#fff4d9"
+const asphalt = "#808f95"
+const chalk = "#fff8e7"
 const steel = "#304652"
-const yellow = "#ffc566"
+const yellow = "#fad396"
 const colors = ["#e37050", "#367e8f", "#4a8995", "#e68753", "#55808b", "#c9794b", "#d5644c", "#419692", "#458d8a", "#df9755"]
 
 export function districtSurface(area: Region) {

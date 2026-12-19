@@ -6,13 +6,13 @@ import { palm, planter } from "./promenade"
 import { Batch, type Shapes } from "./shapes"
 
 const iron = "#23354f"
-const ivory = "#fff2db"
-const gold = "#ffc451"
+const ivory = "#fff8ec"
+const gold = "#eeba77"
 const timber = "#995c44"
-const cyan = "#5eeafe"
-const pink = "#ff65db"
+const cyan = "#83ebf4"
+const pink = "#ed8edf"
 const midnight = "#191937"
-const swatches = ["#ef6654", "#ffb938", "#1eb3a3", "#7697fa", "#b960ab"]
+const swatches = ["#e78d80", "#f1c27c", "#63b9a4", "#8faed9", "#bb82ad"]
 
 function gateway(b: Batch, area: Neighbourhood, dir: number, obstacles: Obstacle[]) {
   const { id, color } = area
@@ -87,7 +87,7 @@ function sidewalk(b: Batch, area: Neighbourhood, avenue: number, side: number) {
   const { id, z } = area
   for (const edge of [4.35, 5.76]) b.box(avenue, 0.006, z + side * edge, 60, 0.014, 0.2, ivory)
   const center = z + side * 7.98
-  b.box(avenue, 0.013, center, 60, 0.032, 4, id === "ai" ? "#393556" : id === "opensource" ? "#d9a372" : "#cfcbc0")
+  b.box(avenue, 0.013, center, 60, 0.032, 4, id === "ai" ? "#393556" : id === "opensource" ? "#dbb790" : "#e7e5dc")
   if (id === "games") {
     for (let i = 0; i < 100; i++)
       b.box(avenue + (i - 49.5) * 0.6, 0.033, z + side * 6.32, 0.6, 0.018, 0.59, i % 2 ? ivory : iron)
@@ -140,7 +140,7 @@ function streetlamp(b: Batch, area: Neighbourhood, x: number, z: number, side: n
 function crossing(b: Batch, area: Neighbourhood) {
   for (let i = 0; i < 4; i++) {
     b.place(area.x, 0, area.z, (i * Math.PI) / 2)
-    b.box(0, 0.003, 7.78, 12, 0.008, 3.5, "#586572")
+    b.box(0, 0.003, 7.78, 12, 0.008, 3.5, "#808f95")
     for (let j = -5; j <= 5; j++) b.box(j, 0.011, 7.65, 0.66, 0.011, 2.1, ivory)
     b.box(3.1, 0.011, 9.29, 5.23, 0.011, 0.22, ivory)
   }

@@ -15,9 +15,9 @@ export function atmosphere(scene: T.Scene) {
   const dome = new T.Mesh(sky, material);
   dome.renderOrder = -10;
   const sun = new T.DirectionalLight();
-  sun.position.set(-30, 55, 24);
+  sun.position.set(-27, 60, 27);
   const fill = new T.HemisphereLight();
-  const haze = new T.Fog(0xd9ebed, 48, 185);
+  const haze = new T.Fog(0xe6f0ed, 32, 146);
   scene.fog = haze;
   scene.add(sun, fill, dome);
 
@@ -54,31 +54,33 @@ export function atmosphere(scene: T.Scene) {
   function setNight(night: boolean) {
     field.visible = night;
     clouds.visible = !night;
-    haze.color.set(night ? 0x444373 : 0xd9ebed);
-    const zenith = new T.Color(night ? 0x101534 : 0x49a4ef);
+    haze.color.set(night ? 0x494969 : 0xe6f0ed);
+    const zenith = new T.Color(night ? 0x101534 : 0x88c8d9);
     for (let i = 0; i < pos.count; i++) {
       const height = Math.max(0, pos.getY(i) / 350);
       color.copy(haze.color).lerp(zenith, Math.min(1, Math.sqrt(height * 1.8)));
       colors.setXYZ(i, color.r, color.g, color.b);
     }
     colors.needsUpdate = true;
-    sun.color.set(night ? 0xafaaff : 0xfff3dc);
-    sun.intensity = night ? 0.7 : 1.65;
-    fill.color.set(night ? 0xb4caff : 0xfff9ed);
-    fill.groundColor.set(night ? 0xea95a2 : 0xc9c4d6);
-    fill.intensity = night ? 0.95 : 1.9;
+    sun.color.set(night ? 0xafaaff : 0xfff6e7);
+    sun.intensity = night ? 0.7 : 1.32;
+    fill.color.set(night ? 0xb4caff : 0xfffdf8);
+    fill.groundColor.set(night ? 0xea95a2 : 0xd4d8df);
+    fill.intensity = night ? 0.95 : 2.14;
   }
 
   return {
     setNight,
     update(position: T.Vector3, time: number) {
-      const aerial = T.MathUtils.smoothstep(position.y, 9, 34);
-      haze.near = 48 + aerial * 60;
-      haze.far = 185 + aerial * 90;
+      const aerial = T.MathUtils.smoothstep(position.y, 26, 66);
+      haze.near = 32 + aerial * 65;
+      haze.far = 146 + aerial * 129;
       dome.position.copy(position);
       clouds.rotation.y = time * 0.002;
     },
     dispose() {
+      scene.remove(sun, fill, dome, clouds);
+      if (scene.fog === haze) scene.fog = null;
       sky.dispose();
       material.dispose();
       stars.dispose();

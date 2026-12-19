@@ -1,12 +1,12 @@
 import { CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from "three"
 import { randomSequence } from "./shapes"
 
-const paving = "#dfd5c6"
-const cycleLane = "#759fa0"
-const road = "#657381"
-const curb = "#fff1d3"
-const grass = "#a8cb83"
-const dock = "#d19968"
+const paving = "#ece8df"
+const cycleLane = "#99b9b7"
+const road = "#8f9b9f"
+const curb = "#fffaf2"
+const grass = "#bed4ae"
+const dock = "#d7b58e"
 const tau = Math.PI * 2
 
 function disc(ctx: CanvasRenderingContext2D, radius: number, color: string) {
@@ -18,48 +18,48 @@ function disc(ctx: CanvasRenderingContext2D, radius: number, color: string) {
 
 function plaza(ctx: CanvasRenderingContext2D) {
   ctx.save()
-  ctx.fillStyle = "#8cbeba"
+  ctx.fillStyle = "#a7c6c1"
   for (const side of [-1, 1]) {
     ctx.fillRect(-49.5, side * 11.3, 99, 0.33)
     ctx.fillRect(-49.5, side * 11.3 + 0.5, 99, 0.1)
   }
-  disc(ctx, 11.8, "#88aba4")
-  disc(ctx, 11.5, "#fff4d7")
-  disc(ctx, 11.24, "#deab74")
-  disc(ctx, 11.05, "#eed7b9")
+  disc(ctx, 11.8, "#9dc2bb")
+  disc(ctx, 11.5, "#fffdf8")
+  disc(ctx, 11.24, "#d7bb99")
+  disc(ctx, 11.05, "#efe6d7")
   for (let i = 0; i < 24; i++) {
     ctx.rotate(tau / 24)
     ctx.beginPath()
     ctx.arc(0, 0, 10.92, -tau / 48, tau / 48)
     ctx.lineTo(6.2, 0)
-    ctx.fillStyle = i % 2 ? "#ffe9c9" : "#fce2bf"
+    ctx.fillStyle = i % 2 ? "#f8f3e9" : "#f3ecdf"
     ctx.fill()
-    ctx.fillStyle = "#c79e72"
+    ctx.fillStyle = "#ddc9b2"
     ctx.fillRect(6, -0.032, 4.29, 0.064)
-    ctx.fillStyle = "#fff1d0"
+    ctx.fillStyle = "#fffdfb"
     ctx.fillRect(6, 0.032, 4.29, 0.032)
     ctx.save()
     ctx.translate(10.5, 0)
     ctx.rotate(Math.PI / 4)
-    ctx.fillStyle = "#ac7b51"
+    ctx.fillStyle = "#b89874"
     ctx.fillRect(-0.145, -0.145, 0.29, 0.29)
-    ctx.fillStyle = "#ffedb2"
+    ctx.fillStyle = "#ffe9ba"
     ctx.fillRect(-0.084, -0.084, 0.168, 0.168)
     ctx.restore()
   }
   for (let i = 1; i < 6; i++) {
     ctx.beginPath()
     ctx.arc(0, 0, 6.1 + i * 0.81, 0, tau)
-    ctx.strokeStyle = "#a07e5440"
+    ctx.strokeStyle = "#85603f2c"
     ctx.lineWidth = 0.026
     ctx.stroke()
   }
-  disc(ctx, 6.1, "#85a9a8")
-  disc(ctx, 5.96, "#fff0d4")
-  disc(ctx, 5.7, "#a2c5be")
-  disc(ctx, 5.42, "#efe2ca")
-  disc(ctx, 3.85, "#d1b08b")
-  disc(ctx, 3.72, "#eccea8")
+  disc(ctx, 6.1, "#96bdb8")
+  disc(ctx, 5.96, "#fff9ec")
+  disc(ctx, 5.7, "#bed7cc")
+  disc(ctx, 5.42, "#f6eddf")
+  disc(ctx, 3.85, "#d5bda2")
+  disc(ctx, 3.72, "#e8d2b5")
   ctx.restore()
 }
 
@@ -70,14 +70,14 @@ export function boulevard(ctx: CanvasRenderingContext2D, from: number, length: n
   for (const side of [-1, 1]) {
     ctx.fillStyle = cycleLane
     ctx.fillRect(side * (edge - 0.45) - 0.38, from, 0.76, length)
-    ctx.fillStyle = "#f3eccc"
+    ctx.fillStyle = "#fff7e5"
     ctx.fillRect(side * (edge - 0.9) - 0.05, from, 0.1, length)
     ctx.fillStyle = curb
     for (let i = from; i < from + length; i += 2) {
       ctx.fillRect(side * edge - 0.095, i, 0.19, 1.92)
     }
   }
-  ctx.fillStyle = "#f9d686"
+  ctx.fillStyle = "#f3d8a2"
   for (let i = from + 1; i < from + length - 1; i += 4.3) ctx.fillRect(-0.08, i, 0.16, 2.25)
 }
 
@@ -102,7 +102,7 @@ function island(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = paving
   ctx.fillRect(-70, -70, 140, 140)
   for (let z = -69; z < 69; z++) {
-    ctx.fillStyle = "#c8bdae"
+    ctx.fillStyle = "#dcd9d2"
     ctx.fillRect(-70, z, 140, 0.055)
     for (let x = -70; x < 70; x += 2) {
       ctx.fillRect(x + z % 2, z, 0.05, 1)
@@ -114,7 +114,7 @@ function island(ctx: CanvasRenderingContext2D) {
     ctx.fillStyle = grass
     ctx.fillRect(59.5, -67, 8, 134)
     ctx.fillRect(-59.6, 48.7, 119.2, 18.3)
-    ctx.fillStyle = "#e4d9be"
+    ctx.fillStyle = "#e7e0cf"
     ctx.fillRect(59.5, -1.8, 8.5, 3.6)
     ctx.fillRect(62, -68, 2.7, 136)
     ctx.fillRect(-63, 49.1, 126, 2.8)
@@ -125,15 +125,15 @@ function island(ctx: CanvasRenderingContext2D) {
     ctx.fillRect(67, -67, 3, 134)
     ctx.fillRect(-5.8, 63, 11.6, 7)
     for (let i = -70; i < 70; i += 0.42) {
-      ctx.fillStyle = random() > 0.5 ? "#eaaf7a" : "#bb8359"
+      ctx.fillStyle = random() > 0.5 ? "#e7c6a2" : "#d7ab89"
       ctx.fillRect(i, 67, 0.32, 3)
       ctx.fillRect(67, i, 3, 0.32)
     }
     ctx.restore()
   }
-  ctx.fillStyle = "#f7d198"
+  ctx.fillStyle = "#f3ddb3"
   ctx.fillRect(17, 52, 47.5, 18)
-  ctx.fillStyle = "#add493"
+  ctx.fillStyle = "#c9dbb2"
   ctx.fillRect(-47.5, 52, 29, 15)
   ctx.fillStyle = "#fff0d5"
   ctx.fillRect(18, -67, 24, 14.9)
@@ -142,10 +142,10 @@ function island(ctx: CanvasRenderingContext2D) {
   for (const x of [-63, 63]) {
     ctx.beginPath()
     ctx.arc(x, 0, 4.1, 0, tau)
-    ctx.fillStyle = "#ebd7ab"
+    ctx.fillStyle = "#ecdfc6"
     ctx.fill()
     ctx.lineWidth = 0.18
-    ctx.strokeStyle = "#ccb794"
+    ctx.strokeStyle = "#d1bb95"
     ctx.stroke()
     for (const z of [-18, 18]) {
       ctx.beginPath()
@@ -231,29 +231,38 @@ export class Ground {
 
   shade(x: number, z: number, radiusX: number, radiusZ: number) {
     for (const { ctx } of this.layers) {
-      ctx.beginPath()
-      ctx.ellipse(x, z, radiusX, radiusZ, 0, 0, tau)
-      ctx.fillStyle = "#1f315834"
-      ctx.fill()
+      ctx.save()
+      ctx.translate(x, z)
+      ctx.scale(radiusX, radiusZ)
+      const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1.18)
+      shade.addColorStop(0, "#263a4a46")
+      shade.addColorStop(0.65, "#263a4a33")
+      shade.addColorStop(1, "#263a4a00")
+      ctx.fillStyle = shade
+      ctx.fillRect(-1.18, -1.18, 2.36, 2.36)
+      ctx.restore()
     }
   }
 
   cast(x: number, z: number, w: number, d: number, height: number) {
     const left = x - w / 2, right = x + w / 2
     const top = z - d / 2, bottom = z + d / 2
-    const offset = height * 0.55
+    const offset = height * 0.45
+    const edge = Math.min(0.38, height * 0.07)
     for (const { ctx } of this.layers) {
-      ctx.beginPath()
-      ctx.moveTo(left, top)
-      ctx.lineTo(left + offset, top - offset)
-      ctx.lineTo(right + offset, top - offset)
-      ctx.lineTo(right + offset, bottom - offset)
-      ctx.lineTo(right, bottom)
-      ctx.lineTo(left, bottom)
-      ctx.fillStyle = "#1d2c5838"
-      ctx.fill()
-      ctx.fillStyle = "#2627351a"
-      ctx.fillRect(left - 0.19, top - 0.19, w + 0.38, d + 0.38)
+      ctx.fillStyle = "#2b415d11"
+      for (const blur of [-edge, 0, edge]) {
+        ctx.beginPath()
+        ctx.moveTo(left, top)
+        ctx.lineTo(left + offset, top - offset - blur)
+        ctx.lineTo(right + offset + blur, top - offset - blur)
+        ctx.lineTo(right + offset + blur, bottom - offset)
+        ctx.lineTo(right, bottom)
+        ctx.lineTo(left, bottom)
+        ctx.fill()
+      }
+      ctx.fillStyle = "#1f304116"
+      ctx.fillRect(left - 0.12, top - 0.12, w + 0.24, d + 0.24)
     }
   }
 
