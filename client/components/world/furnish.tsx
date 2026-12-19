@@ -18,6 +18,7 @@ import "@/styles/world-furnish.css";
 
 type Kind = Furniture["kind"];
 type Props = {
+  owner?: string;
   game: Game | null;
   studio: Studio;
   initial: Furniture[];
@@ -33,6 +34,7 @@ const labels = {
   arcade: "Arcade",
   planter: "Planter",
   screen: "Cinema",
+  poster: "Poster",
   speaker: "Speaker",
   counter: "Coffee bar",
   bench: "Bench",
@@ -148,6 +150,11 @@ function PlanIcon({ kind }: { kind: Kind }) {
           <circle cx="45" cy="37" r="11" fill="#dd8373" />
         </svg>
       );
+    case "poster":
+      return <svg viewBox="0 0 64 18" aria-hidden>
+        <rect width="64" height="18" rx="4" fill="#c68b61" />
+        <rect x="4" y="5" width="56" height="8" rx="2" fill="#fef4da" />
+      </svg>;
     case "screen":
     case "speaker":
     case "arcade":

@@ -10,28 +10,35 @@ const text = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\p{Cc}
 export const slug = z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 export const room = z.union([z.literal(''), slug]);
 const indoors = z.object({ x: z.number().min(-6).max(6), z: z.number().min(-5).max(5) });
+function rasterImage(bytesLimit: number, sideLimit: number) {
+  return z.string().max(bytesLimit).refine(value => {
+    if (!value) return true;
+    const file = /^data:image\/(jpeg|png);base64,([a-zA-Z0-9+/]+={0,2})$/.exec(value);
+    if (!file) return false;
+    try {
+      const bytes = Buffer.from(file[2], 'base64');
+      const { width, height, type } = imageSize(bytes);
+      return (type === 'jpg' ? 'jpeg' : type) === file[1] &&
+        width > 0 && width <= sideLimit && height > 0 && height <= sideLimit;
+    } catch {
+      return false;
+    }
+  });
+}
+
+const image = rasterImage(48 * 1024, 1024);
 const furniture = z.strictObject({
   ...indoors.shape,
   kind: z.enum([
     'desk', 'sofa', 'plant', 'shelf', 'lamp', 'table', 'rug', 'chair',
-    'bed', 'arcade', 'planter', 'screen', 'speaker', 'counter', 'bench', 'pedestal',
+    'bed', 'arcade', 'planter', 'screen', 'speaker', 'counter', 'bench', 'pedestal', 'poster',
   ]),
   turn: z.int().min(0).max(3),
-});
-
-const image = z.string().max(48 * 1024).refine(value => {
-  if (!value) return true;
-  const file = /^data:image\/(jpeg|png);base64,([a-zA-Z0-9+/]+={0,2})$/.exec(value);
-  if (!file) return false;
-  try {
-    const bytes = Buffer.from(file[2], 'base64');
-    const { width, height, type } = imageSize(bytes);
-    return (type === 'jpg' ? 'jpeg' : type) === file[1] &&
-      width > 0 && width <= 1024 && height > 0 && height <= 1024;
-  } catch {
-    return false;
-  }
-});
+  color: color.optional(),
+  scale: z.number().min(0.5).max(1.5).optional(),
+  image: rasterImage(20 * 1024, 512).min(1).optional(),
+}).refine(item => !item.image || ['desk', 'rug', 'poster', 'screen'].includes(item.kind));
+const layout = z.array(furniture).max(24).refine(items => items.filter(item => item.image).length <= 3);
 
 const externalUrl = z.string().trim().max(1024).transform((value, ctx) => {
   const url = URL.parse(value);
@@ -96,7 +103,7 @@ export const playerUpdate = z.union([
 export const categories = ['saas', 'ai', 'creative', 'games', 'opensource'] as const;
 export const studioDesign = z.strictObject({
   name: text(60), description: z.union([z.literal(''), text(200)]), category: z.enum(categories), color,
-  banner: image.optional(), furniture: z.array(furniture).max(24).nullish(),
+  banner: image.optional(), furniture: layout.nullish(),
 });
 export const studioPatch = studioDesign.partial().refine(change => Object.keys(change).length > 0);
 export const studioCreate = z.union([

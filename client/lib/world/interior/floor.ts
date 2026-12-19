@@ -77,6 +77,13 @@ export function floor(root: Group, accent: string) {
   if (!ctx) throw new Error("Unable to draw studio floor")
   ctx.scale(80, 80)
   ctx.translate(6, 5)
+  const wood = document.createElement("canvas")
+  wood.width = canvas.width
+  wood.height = canvas.height
+  const plank = wood.getContext("2d", { alpha: false })
+  if (!plank) throw new Error("Unable to paint floorboards")
+  plank.setTransform(ctx.getTransform())
+  boards(plank)
   const map = new CanvasTexture(canvas)
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 4
@@ -86,13 +93,14 @@ export function floor(root: Group, accent: string) {
   root.add(mesh)
   return {
     draw(items: Furniture[]) {
-      boards(ctx)
+      ctx.drawImage(wood, -6, -5, 12, 10)
       for (const item of items) {
         if (item.kind !== "rug") continue
         ctx.save()
         ctx.translate(item.x, item.z)
         ctx.rotate(item.turn * Math.PI / 2)
-        rug(ctx, accent)
+        ctx.scale(item.scale ?? 1, item.scale ?? 1)
+        rug(ctx, item.color ?? accent)
         ctx.restore()
       }
       for (const item of items) {

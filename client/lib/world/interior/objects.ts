@@ -1,4 +1,5 @@
 import { Group } from "three"
+import { mountArtwork } from "./artwork"
 import type { Furniture } from "../types"
 import { Batch, Shapes } from "../city/shapes"
 import { blend, blue, brass, ink, linen, oak, sage, walnut } from "./materials"
@@ -43,7 +44,7 @@ function desk(b: Batch, color: string) {
       ["#ffba7a", "#ace2bc", "#ddd7ea"][i % 3],
     )
   }
-  b.box(0, 0.88, 0.23, 1.83, 0.025, 0.68, blue)
+  b.box(0, 0.88, 0.23, 1.83, 0.025, 0.68, color)
   b.box(-0.13, 0.935, 0.23, 0.93, 0.067, 0.34, ink)
   for (let i = 0; i < 3; i++) b.box(-0.13, 0.973, 0.131 + i * 0.102, 0.86, 0.022, 0.077, "#d6d3c1")
   b.shape("rock", 0.63, 0.945, 0.22, 0.17, 0.12, 0.25, linen)
@@ -78,7 +79,7 @@ function table(b: Batch, color: string) {
   legs(b, 0.71, 0.31, 0.45, 0.095)
   b.box(0, 0.16, 0, 1.44, 0.063, 0.64, walnut)
   b.box(0, 0.485, 0, 1.8, 0.13, 0.9, oak)
-  b.box(0, 0.543, 0, 1.76, 0.028, 0.86, "#efb578")
+  b.box(0, 0.543, 0, 1.76, 0.028, 0.86, blend(oak, color, 0.55))
   b.box(-0.33, 0.601, 0.06, 0.52, 0.083, 0.33, color, 0.24)
   b.box(-0.37, 0.678, 0.02, 0.4, 0.075, 0.29, linen, 0.067)
   mug(b, 0.48, 0.56, 0.13)
@@ -103,9 +104,9 @@ function chair(b: Batch, color: string) {
   }
 }
 
-function shelf(b: Batch) {
+function shelf(b: Batch, color: string) {
   b.box(0, 1.14, -0.31, 2.39, 2.24, 0.11, walnut)
-  for (const s of [-1, 1]) b.box(1.146 * s, 1.17, 0, 0.11, 2.34, 0.74, oak)
+  for (const s of [-1, 1]) b.box(1.146 * s, 1.17, 0, 0.11, 2.34, 0.74, blend(oak, color, 0.55))
   for (let i = 0; i < 5; i++) b.box(0, 0.11 + i * 0.54, 0, 2.29, 0.088, 0.73, "#d69a65")
   for (let j = 0; j < 4; j++) {
     for (let i = 0; i < 12; i++) {
@@ -128,16 +129,16 @@ function shelf(b: Batch) {
   }
 }
 
-function lamp(b: Batch) {
+function lamp(b: Batch, color: string) {
   b.column(0, 0.054, 0, 0.57, 0.11, walnut)
   b.column(0, 1.16, 0, 0.065, 2.19, brass)
-  b.shape("taper", 0, 2.01, 0, 0.68, 0.62, 0.68, "#ffd99c")
+  b.shape("taper", 0, 2.01, 0, 0.68, 0.62, 0.68, blend(color, "#ffdbac", 0.32))
   b.column(0, 2.34, 0, 0.11, 0.12, brass)
   b.shape("glow", 0, 1.7, 0, 0.32, 0.12, 0.32, "#ffefaf")
 }
 
-function plant(b: Batch) {
-  b.shape("taper", 0, 0.371, 0, 0.77, 0.71, 0.77, "#db8159", 0, Math.PI)
+function plant(b: Batch, color: string) {
+  b.shape("taper", 0, 0.371, 0, 0.77, 0.71, 0.77, color, 0, Math.PI)
   b.column(0, 0.7, 0, 0.82, 0.11, linen)
   b.column(0, 0.768, 0, 0.71, 0.046, walnut)
   for (let i = 0; i < 13; i++) {
@@ -175,8 +176,8 @@ function arcade(b: Batch, color: string) {
   b.box(0, 0.71, 0.52, 0.46, 0.24, 0.035, walnut)
   b.shape("glow", 0, 0.73, 0.55, 0.18, 0.05, 0.018, brass)
 }
-function planter(b: Batch) {
-  b.box(0, 0.34, 0, 2.79, 0.68, 0.64, oak)
+function planter(b: Batch, color: string) {
+  b.box(0, 0.34, 0, 2.79, 0.68, 0.64, blend(oak, color, 0.55))
   b.box(0, 0.67, 0, 2.71, 0.04, 0.56, walnut)
   for (let i = 0; i < 14; i++)
     b.shape(
@@ -209,8 +210,8 @@ function screen(b: Batch, color: string) {
       i % 3 === 0 ? brass : linen,
     )
 }
-function speaker(b: Batch) {
-  b.box(0, 0.7, 0, 0.64, 1.4, 0.61, ink)
+function speaker(b: Batch, color: string) {
+  b.box(0, 0.7, 0, 0.64, 1.4, 0.61, blend(color, ink, 0.35))
   for (const y of [0.42, 1.01]) {
     b.shape("post", 0, y, 0.314, 0.5, 0.03, 0.5, "#56616d", 0, 0, Math.PI / 2)
     b.shape("post", 0, y, 0.34, 0.37, 0.04, 0.37, "#191f30", 0, 0, Math.PI / 2)
@@ -225,9 +226,9 @@ function counter(b: Batch, color: string) {
   b.box(-0.76, 1.54, 0.38, 0.73, 0.42, 0.05, "#bcc6c5")
   for (let i = 0; i < 3; i++) b.column(0.3 + i * 0.34, 1.36, 0.13, 0.25, 0.26, linen)
 }
-function bench(b: Batch) {
+function bench(b: Batch, color: string) {
   for (const x of [-0.94, 0.94]) b.box(x, 0.32, 0, 0.17, 0.64, 0.69, ink)
-  for (const z of [-0.24, 0, 0.24]) b.box(0, 0.65, z, 2.4, 0.13, 0.21, oak)
+  for (const z of [-0.24, 0, 0.24]) b.box(0, 0.65, z, 2.4, 0.13, 0.21, blend(oak, color, 0.55))
 }
 function pedestal(b: Batch, color: string) {
   b.box(0, 0.56, 0, 0.9, 1.12, 0.9, linen)
@@ -235,7 +236,18 @@ function pedestal(b: Batch, color: string) {
   b.shape("rock", 0, 1.54, 0, 0.69, 0.85, 0.69, color, 0.6, 0.2)
   b.shape("rock", 0.12, 2.05, 0, 0.44, 0.5, 0.44, brass)
 }
+function poster(b: Batch, color: string) {
+  b.box(0, 0.06, 0, 1.24, 0.12, 0.45, walnut)
+  b.box(0, 0.22, 0, 0.15, 0.37, 0.1, brass)
+  b.box(0, 1.35, 0, 1.6, 2.1, 0.12, color)
+  b.box(0, 1.35, 0.064, 1.46, 1.95, 0.01, linen)
+  b.shape("post", -0.14, 1.62, 0.072, 0.75, 0.006, 0.75, color, 0, 0, Math.PI / 2)
+  b.box(0.25, 1.05, 0.074, 0.55, 0.83, 0.005, brass)
+  b.box(-0.26, 0.84, 0.074, 0.47, 0.41, 0.005, blue)
+}
+
 export const objects = {
+  poster,
   desk,
   chair,
   lamp,
@@ -257,40 +269,51 @@ export function furnishing(group: Group, color: string) {
   const models = new Group()
   group.add(models)
   let shapes = new Shapes()
+  const art = new Map<Group, { image: string; dispose: () => void }>()
   let signature = ""
+
+  function clear() {
+    for (const frame of art.values()) frame.dispose()
+    art.clear()
+    shapes.dispose()
+    models.clear()
+  }
+
   return {
     models,
     arrange(items: Furniture[]) {
-      const solids = items.filter(
-        (item): item is Furniture & { kind: keyof typeof objects } => item.kind !== "rug",
-      )
-      const key = solids.map((item) => item.kind).join(",")
+      const key = items.map(item => item.kind + (item.color ?? "")).join(",")
       if (key !== signature) {
         if (signature) {
-          shapes.dispose()
+          clear()
           shapes = new Shapes()
         }
-        models.clear()
-        for (const { kind } of solids) {
+        for (const item of items) {
           const object = new Group()
-          object.name = kind
-          const b = new Batch()
-          objects[kind](b, color)
-          b.finish(shapes, object)
+          object.name = item.kind
+          if (item.kind !== "rug") {
+            const b = new Batch()
+            objects[item.kind](b, item.color ?? color)
+            b.finish(shapes, object)
+          }
           models.add(object)
         }
         signature = key
       }
-      solids.forEach(({ x, z, turn }, i) => {
-        const object = models.children[i]
-        object.userData.piece = items.indexOf(solids[i])
-        object.position.set(x, 0, z)
-        object.rotation.y = (-turn * Math.PI) / 2
+      items.forEach((item, i) => {
+        const object = models.children[i] as Group
+        object.userData.piece = i
+        object.position.set(item.x, 0, item.z)
+        object.rotation.y = (-item.turn * Math.PI) / 2
+        object.scale.setScalar(item.scale ?? 1)
+        const current = art.get(object)
+        if (current?.image === item.image) return
+        current?.dispose()
+        art.delete(object)
+        const dispose = mountArtwork(object, item)
+        if (dispose && item.image) art.set(object, { image: item.image, dispose })
       })
     },
-    dispose() {
-      shapes.dispose()
-      models.clear()
-    },
+    dispose: clear,
   }
 }

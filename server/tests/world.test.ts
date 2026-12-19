@@ -7,7 +7,7 @@ import { auth } from '../src/config/auth';
 import { db } from '../src/config/db';
 import { deployments, domains, productionRoutes, projects, worldEvents } from '../src/models';
 import { worldSocket } from '../src/services/world-live';
-import { pose, profile, studioCreate, studioPatch } from '../src/validators/world';
+import { pose, profile, studioCreate, studioPatch, type Furniture } from '../src/validators/world';
 import { openPlayer } from './support/world-socket';
 
 const path = '/api/world';
@@ -105,6 +105,25 @@ test('studio placement is automatic and requires one of five supported neighbour
     expect(studioPatch.safeParse({ slot }).success).toBeFalse();
   }
   expect(studioCreate.safeParse({ ...studio, category: 'unknown' }).success).toBeFalse();
+});
+
+const poster: Furniture = { kind: 'poster', x: 1.5, z: -2, turn: 3, color: '#aba45f', scale: 0.7, image: png };
+
+test('custom art is bounded, restricted to display surfaces and validated for both saves and new studios', () => {
+  const furniture: Furniture[] = [poster, { ...poster, kind: 'rug' }, { ...poster, kind: 'desk' }];
+  const design = { ...style, url: 'https://example.com/gallery', furniture };
+  expect(studioPatch.parse({ furniture }).furniture).toEqual(furniture);
+  expect(studioCreate.parse(design)).toEqual(design);
+  expect(studioPatch.safeParse({ furniture: [...furniture, poster] }).success).toBeFalse();
+  for (const change of [
+    { scale: 1.6 }, { scale: 0.49 }, { color: 'url(foo)' }, { image: '' }, { image: 'https://example.com' },
+    { image: png.replace('png', 'jpeg') }, { image: 'data:image/jpeg;base64,AAAA' },
+    { image: png + 'A'.repeat(21_000) }, { kind: 'lamp' },
+  ]) {
+    const bad = { furniture: [{ ...poster, ...change }] };
+    expect(studioPatch.safeParse(bad).success).toBeFalse();
+    expect(studioCreate.safeParse({ ...design, ...bad }).success).toBeFalse();
+  }
 });
 
 test('studio interiors enforce allowed furniture, floor bounds and room slugs', () => {
@@ -338,7 +357,7 @@ test.skipIf(!process.env.TEST_BRANCH)('studio layout and indoor player position 
     expect((await visitor.send('PATCH', base, { furniture: [] })).status).toBe(404);
     expect((await visitor.send('PUT', '/me', { userId: visitor.id, pose: inside })).status).toBe(200);
     expect((await owner.send('PATCH', base, { furniture: [{ ...layout[0], turn: 5 }] })).status).toBe(400);
-    const furniture = layout.slice(1);
+    const furniture = [...layout.slice(1), poster];
     const rearranged = await owner.send('PATCH', base, { furniture });
     expect(rearranged.status).toBe(200);
     expect((await rearranged.json()).studio).toMatchObject({ name: style.name, furniture });

@@ -50,14 +50,20 @@ export const furnitureSchema = z.object({
     "counter",
     "bench",
     "pedestal",
+    "poster",
   ]),
   x: z.number().min(-6).max(6),
   z: z.number().min(-5).max(5),
   turn: z.int().min(0).max(3),
-});
+  color: color.optional(),
+  scale: z.number().min(0.5).max(1.5).optional(),
+  image: z.string().max(20 * 1024).regex(/^data:image\/(jpeg|png);base64,[a-zA-Z0-9+/]+={0,2}$/).optional(),
+}).refine((item) => !item.image || ["desk", "rug", "poster", "screen"].includes(item.kind));
+export const layoutSchema = z.array(furnitureSchema).max(24)
+  .refine((items) => items.filter((item) => item.image).length <= 3);
 export type Furniture = z.infer<typeof furnitureSchema>;
 export const studioSchema = z.object({
-  furniture: z.array(furnitureSchema).max(24).nullish(),
+  furniture: layoutSchema.nullish(),
   slug: z.string(),
   slot: z.int().nonnegative(),
   name: z.string(),
@@ -130,5 +136,5 @@ export type Pose = z.infer<typeof poseSchema>;
 export type Studio = z.infer<typeof studioSchema>;
 export type World = z.infer<typeof worldSchema>;
 export type Point = Pick<Pose, "x" | "z">;
-export type Obstacle = Point & { w: number; d: number };
+export type Obstacle = Point & { w: number; d: number; height?: number };
 export type Player = { id: string; pose: Pose; profile: Profile };
