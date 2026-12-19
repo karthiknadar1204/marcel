@@ -14,8 +14,8 @@ export function createInterior(scene: Scene | Group, studio: Studio) {
   root.name = studio.name
   const shell = room(root, studio.slot, studio.color)
   const boards = floor(root, studio.color)
-  const models = furnishing(root, studio.color)
   const project = display(root, studio)
+  const models = furnishing(root, studio.color, project.screen)
   const pins = exhibits(root, models.models)
   const obstacles: Obstacle[] = []
   function layout(items: Furniture[]) {

@@ -1,13 +1,29 @@
 import {
   BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh,
-  MeshBasicMaterial, SRGBColorSpace,
+  MeshBasicMaterial, PlaneGeometry, SRGBColorSpace,
 } from "three"
 import { paintLogo, paintTile } from "../city/signs"
 import { studioLogo } from "../identity"
 import type { Studio } from "../types"
+import { frameFor } from "./artwork"
 
 const width = 512
 const height = 224
+const branding = [2, 76, 260, 146] as const
+
+function screenFace(material: MeshBasicMaterial) {
+  const frame = frameFor("screen")!
+  const geometry = new PlaneGeometry(frame.w, frame.h)
+  const uv = geometry.getAttribute("uv")
+  const [x, y, w, h] = branding
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, (x + uv.getX(i) * w) / width, 1 - (y + (1 - uv.getY(i)) * h) / height)
+  }
+  const mesh = new Mesh(geometry, material)
+  mesh.position.set(0, frame.y, frame.z)
+  mesh.name = "Project screen"
+  return mesh
+}
 
 function placards() {
   const geometry = new BufferGeometry()
@@ -27,7 +43,7 @@ function placards() {
     indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
   }
   add(0, 4.11, 9.54, 1.31, 3, 3, 506, 62)
-  add(0, 1.87, 5.6, 2.92, 2, 76, 260, 146)
+  add(0, 1.87, 5.6, 2.92, ...branding)
   add(4.57, 1.83, 1.25, 2.22, 429, 80, 78, 138)
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3))
   geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2))
@@ -47,6 +63,7 @@ export function display(root: Group, studio: Studio) {
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 4
   const panel = new Mesh(placards(), new MeshBasicMaterial({ map }))
+  const screen = screenFace(panel.material)
   panel.name = "Project display"
   root.add(panel)
   const source = studioLogo(studio)
@@ -61,8 +78,10 @@ export function display(root: Group, studio: Studio) {
   }
   return {
     panel,
+    screen,
     dispose() {
       image.onload = null
+      screen.geometry.dispose()
       panel.geometry.dispose()
       panel.material.dispose()
       map.dispose()

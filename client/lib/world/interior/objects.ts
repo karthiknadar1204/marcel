@@ -1,4 +1,4 @@
-import { Group } from "three"
+import { Group, type Mesh } from "three"
 import { mountArtwork } from "./artwork"
 import type { Furniture } from "../types"
 import { Batch, Shapes } from "../city/shapes"
@@ -265,7 +265,7 @@ export const objects = {
   pedestal,
 }
 
-export function furnishing(group: Group, color: string) {
+export function furnishing(group: Group, color: string, projectScreen?: Mesh) {
   const models = new Group()
   group.add(models)
   let shapes = new Shapes()
@@ -296,6 +296,7 @@ export function furnishing(group: Group, color: string) {
             objects[item.kind](b, item.color ?? color)
             b.finish(shapes, object)
           }
+          if (projectScreen && item.kind === "screen") object.add(projectScreen.clone())
           models.add(object)
         }
         signature = key
@@ -306,6 +307,9 @@ export function furnishing(group: Group, color: string) {
         object.position.set(item.x, 0.02, item.z)
         object.rotation.y = (-item.turn * Math.PI) / 2
         object.scale.setScalar(item.scale ?? 1)
+        if (projectScreen && item.kind === "screen") {
+          object.getObjectByName(projectScreen.name)!.visible = !item.image
+        }
         const current = art.get(object)
         if (current?.image === item.image) return
         current?.dispose()
