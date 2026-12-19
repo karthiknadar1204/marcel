@@ -218,6 +218,7 @@ test("dismount and recovery return to the nearest coast even far from the main i
   assert.ok(onLand(restored.pose.x, restored.pose.z, 1.5));
   assert.equal(restored.pose.district, 6);
   assert.equal(restored.pose.carColor, car.carColor);
+  assert.ok(Math.sin(restored.pose.yaw) < -0.9);
   assert.equal(restored.pose.mode, "car");
 });
 

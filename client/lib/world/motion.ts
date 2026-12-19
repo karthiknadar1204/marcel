@@ -210,15 +210,17 @@ export class Motion {
     const p = this.pose;
     if (p.mode !== "car" || this.room) return;
     const backup = this.previousCheckpoint ?? this.checkpoint;
-    if (backup && !atSea(p) && distance(backup, p) > 1.5) return this.teleport(backup);
-    const shore = landingSite(p);
-    const origin = this.nearest(shore, "walk");
+    const offshore = atSea(p);
+    if (backup && !offshore && distance(backup, p) > 1.5 && !this.traffic?.(backup.x, backup.z, radius.car))
+      return this.teleport(backup);
+    const origin = this.nearest(landingSite(p), "walk");
+    const heading = offshore ? Math.atan2(origin.x - p.x, origin.z - p.z) : p.yaw + Math.PI;
     for (let r = 1; r <= 12; r++) {
       for (let i = 0; i < 16; i++) {
-        const yaw = p.yaw + Math.PI + (i * Math.PI) / 8;
+        const yaw = heading + (i * Math.PI) / 8;
         const x = origin.x + r * Math.sin(yaw);
         const z = origin.z + r * Math.cos(yaw);
-        if (onLand(x, z, 2) && this.free(x, z, "car") && !this.traffic?.(x, z, 1.5)) {
+        if (onLand(x, z, 2) && this.free(x, z, "car") && !this.traffic?.(x, z, radius.car)) {
           return this.teleport({ ...p, x, z, yaw: wrap(yaw) });
         }
       }
