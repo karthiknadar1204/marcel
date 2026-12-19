@@ -222,7 +222,7 @@ test("a city pin and the display inside its studio both open the project", async
   await page.goto("/world");
   await ready(page);
   const canvas = page.locator(".mw-scene");
-  const pin = { x: 422, y: 237 };
+  const pin = { x: 450, y: 226 };
   await canvas.hover({ position: pin });
   await expect(canvas).toHaveCSS("cursor", "pointer");
   await canvas.click({ position: pin });
@@ -231,7 +231,12 @@ test("a city pin and the display inside its studio both open the project", async
   await expect(button(page, "Enter studio")).toBeVisible();
   await page.keyboard.press("e");
   await expect(button(page, "Leave studio")).toBeVisible();
-  await canvas.click({ position: { x: 695, y: 216 } });
+  const display = { x: 695, y: 216 };
+  await expect(async () => {
+    await canvas.hover({ position: display });
+    await expect(canvas).toHaveCSS("cursor", "pointer", {timeout: 150});
+  }).toPass({timeout: 4000});
+  await canvas.click({ position: display });
   await expect(page.locator(".mw-sign")).toHaveText(project);
 });
 

@@ -166,7 +166,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     if (old !== motion.pose.district || oldRoom !== motion.pose.room || studio) {
       const local = inDistrict(studios, motion.pose.district);
       city.setStudios(local, studio ? studio.slot % lots.length : undefined);
-      pins.assign(studio ? [] : local);
+      pins.assign(local);
     }
     race = null;
     const award = nearAward(target);
@@ -377,7 +377,7 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
       const local = inDistrict(next, motion.pose.district);
       const studio = motion.pose.room ? studios.find((s) => s.slug === motion.pose.room) : undefined;
       city.setStudios(local, studio ? studio.slot % lots.length : undefined);
-      pins.assign(studio ? [] : local);
+      pins.assign(local);
       if (!motion.room) return;
       if (studio && Math.floor(studio.slot / lots.length) !== motion.pose.district) {
         travel({ ...motion.pose, district: Math.floor(studio.slot / lots.length) });
@@ -446,8 +446,14 @@ export function createGame(canvas: HTMLCanvasElement, initial: Progress, studios
     stopRace() {
       race = null;
     },
+    zoom(factor: number) {
+      if (camera.first) return;
+      const max = motion.room ? 1.5 : camera.mode === "isometric" ? 2.4 : 3.8;
+      controls.zoom = T.MathUtils.clamp(Math.min(max, controls.zoom) * factor, motion.room ? 0.62 : 0.52, max);
+    },
     camera(mode?: CameraMode) {
       if (motion.room) return;
+      if (mode === camera.mode) motion.heading = motion.pose.yaw;
       if (mode) camera.setMode(mode);
       else camera.first = !camera.first;
       controls.pitch = 0.37;

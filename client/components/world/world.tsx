@@ -1,10 +1,10 @@
+import "@/styles/world-hud.css";
 import { nearAward } from "@/lib/world/awards";
 import { Upvote } from "./competition";
 import { useEffect, useRef, useState } from "react";
 import {
   IconArrowUpRight,
   IconArrowRight,
-  IconCamera,
   IconCar,
   IconCheck,
   IconChevronRight,
@@ -18,7 +18,6 @@ import {
   IconStarFilled,
   IconTrophy,
   IconUser,
-  IconUsers,
   IconX,
 } from "@tabler/icons-react";
 import Link from "next/link";
@@ -35,6 +34,7 @@ import type { Studio, World } from "@/lib/world/types";
 import { boardingPoint, isAircraft } from "@/lib/world/geography";
 import { board, Touch, useShortcuts, rides, exits, ride as switchRide, interact } from "./controls";
 import { MapArt, StudioIcon } from "./map";
+import { CameraControls } from "./camera-controls";
 import { Panels } from "./panels";
 
 function Decorator({ w, studio }: { w: WorldState; studio: Studio }) {
@@ -266,13 +266,13 @@ function Proximity({ w }: { w: WorldState }) {
       </section>
     );
   }
-  if (!w.progress.tutorial || pose.mode !== "walk") return null;
+  if (!w.progress.tutorial || pose.mode !== "walk" || w.failed) return null;
   return (
     <div className="mw-tutorial mw-glass">
       <span className="mw-desktop">
-        <kbd>W A S D</kbd> Move · Walk into a studio · <kbd>E</kbd> Take a car
+        <kbd>WASD</kbd> Walk <span>Drag to look around</span> <span>Click a studio to explore</span>
       </span>
-      <span className="mw-mobile">Walk in or tap a project pin</span>
+      <span className="mw-mobile">Tap a studio to explore</span>
       <button className="mw-icon" aria-label="Dismiss controls" onClick={() => w.patch({ tutorial: false })}>
         <IconX />
       </button>
@@ -343,6 +343,7 @@ export default function Experience({
                 <strong>Marcel World</strong>
                 <button
                   onClick={() => w.setPanel("people")}
+                  aria-label="Online players"
                   title={inside ? "Players in this studio" : "Players in this district"}
                 >
                   <i className={w.online ? "is-online" : ""} />
@@ -369,7 +370,7 @@ export default function Experience({
                 onClick={() => w.setPanel("leaderboard")}
               >
                 <IconTrophy size={19} />
-                <span>Leaderboard</span>
+
               </button>
               <button
                 className="mw-explore mw-glass"
@@ -449,28 +450,7 @@ export default function Experience({
                 </button>
               </div>
             )}
-            {!inside && (
-              <button
-                className="mw-icon mw-glass"
-                aria-label="Switch camera"
-                aria-pressed={w.hud.first}
-                title="Switch camera (F)"
-                onClick={() => {
-                  w.runtime()?.camera();
-                  w.focus();
-                }}
-              >
-                <IconCamera />
-              </button>
-            )}
-            <button
-              className="mw-icon mw-glass"
-              aria-label="Online players"
-              title="Online players"
-              onClick={() => w.setPanel("people")}
-            >
-              <IconUsers />
-            </button>
+            {!inside && <CameraControls w={w} />}
           </div>
           {chat && chat.id !== "self" && !w.panel && (
             <button className="mw-bubble mw-glass" key={w.messages.length} onClick={() => w.setPanel("chat")}>

@@ -148,6 +148,13 @@ export function useShortcuts(w: WorldState) {
             : "Projects",
         );
         break;
+      case "KeyZ":
+        w.runtime()?.camera(w.hud.cameraMode === "isometric" ? "chase" : "isometric");
+        break;
+      case "Equal":
+      case "Minus":
+        w.runtime()?.zoom(e.code === "Equal" ? 1 / 1.2 : 1.2);
+        break;
       case "KeyF":
         w.runtime()?.camera();
         break;
