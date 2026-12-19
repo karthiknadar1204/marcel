@@ -36,7 +36,6 @@ function artwork(studio: Studio | undefined) {
   ).slice(0, artTiles.length) ?? []
 }
 
-
 function contrast(color: string) {
   const channel = (i: number) => Math.pow(parseInt(color.slice(i, i + 2), 16) / 255, 2.2)
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5) > 0.28 ? night : paper
@@ -50,7 +49,7 @@ function shortText(value: string, limit: number) {
         .join("") + "…"
 }
 
-function paintTile(ctx: CanvasRenderingContext2D, slot: number, studio: Studio | undefined) {
+export function paintTile(ctx: CanvasRenderingContext2D, slot: number, studio: Studio | undefined) {
   const name = studio?.name ?? signs[slot]
   const vacant = !studio && slot < lots.length
   const color = studio?.color ?? (vacant ? blend(accent(slot), paper, 0.75) : accent(slot))
@@ -61,11 +60,7 @@ function paintTile(ctx: CanvasRenderingContext2D, slot: number, studio: Studio |
     : slot < lots.length
       ? "Add project"
       : "Port Marcel"
-  const x = (slot % columns) * tileSize
-  const y = Math.floor(slot / columns) * tileHeight
 
-  ctx.save()
-  ctx.translate(x, y)
   ctx.fillStyle = studio ? paper : color
   ctx.fillRect(0, 0, tileSize, tileHeight)
   ctx.textAlign = "center"
@@ -99,7 +94,11 @@ function paintTile(ctx: CanvasRenderingContext2D, slot: number, studio: Studio |
   ctx.font = "bold 18px Arial, sans-serif"
   ctx.fillStyle = night
   ctx.fillText(String(slot + 1).padStart(2, "0"), 468, 195)
-  ctx.restore()
+}
+
+export function paintLogo(ctx: CanvasRenderingContext2D, image: HTMLImageElement) {
+  if (image.width > image.height * 1.3) ctx.drawImage(image, 6, 80, 252, 137)
+  else ctx.drawImage(image, 84, 85, 96, 96)
 }
 
 export function atlasGeometry(occupied: Map<number, Studio>, visiting: number | undefined) {
@@ -220,19 +219,10 @@ export class Signs {
       const previous = this.marks.get(slot)
       if (previous?.length === marks.length && marks.every((mark, i) => mark === previous[i])) continue
       this.marks.set(slot, marks)
-      paintTile(this.ctx, slot, studio)
-      this.texture.needsUpdate = true
+      this.draw(slot, () => paintTile(this.ctx, slot, studio))
       if (!studio) continue
       const logo = studioLogo(studio)
-      if (logo) {
-        this.image(slot, marks, logo, image => {
-          if (image.width > image.height * 1.3) {
-            this.ctx.drawImage(image, 6, 80, 252, 137)
-          } else {
-            this.ctx.drawImage(image, 84, 85, 96, 96)
-          }
-        })
-      }
+      if (logo) this.image(slot, marks, logo, image => paintLogo(this.ctx, image))
       for (const [i, item] of pieces.entries()) {
         this.image(slot, marks, item.image, image => {
           const [x, y] = artTiles[i]
@@ -242,16 +232,20 @@ export class Signs {
     }
   }
 
+  private draw(slot: number, render: () => void) {
+    this.ctx.save()
+    this.ctx.translate((slot % columns) * tileSize, Math.floor(slot / columns) * tileHeight)
+    render()
+    this.ctx.restore()
+    this.texture.needsUpdate = true
+  }
+
   private image(slot: number, marks: (string | undefined)[], source: string, draw: (image: HTMLImageElement) => void) {
     const image = new Image()
     image.decoding = "async"
     image.onload = () => {
       if (this.marks.get(slot) !== marks) return
-      this.ctx.save()
-      this.ctx.translate((slot % columns) * tileSize, Math.floor(slot / columns) * tileHeight)
-      draw(image)
-      this.ctx.restore()
-      this.texture.needsUpdate = true
+      this.draw(slot, () => draw(image))
     }
     image.src = source
   }
