@@ -1,12 +1,18 @@
 import type { Context, Handler } from 'hono';
 import type { WorldEnv } from '../middleware/world';
-import { getArtwork, getBanner, getDesignBanner, getWinnerBanner } from '../repositories/world';
+import { activityRecords, getArtwork, getBanner, getDesignBanner, getWinnerBanner } from '../repositories/world';
 import * as world from '../services/world';
-import { playerUpdate, studioCreate, studioEvent, studioPatch, studioVote } from '../validators/world';
+import { recordMetric, playerUpdate, studioCreate, studioEvent, studioPatch, studioVote } from '../validators/world';
 
 type StudioHandler = Handler<WorldEnv, '/studios/:slug'>;
 
 export const getWorld: Handler<WorldEnv> = async c => c.json(await world.world(c.get('member'), c.get('identity'), c.get('voter')));
+
+export const getRecords: Handler<WorldEnv> = async c => {
+  const metric = recordMetric.safeParse(c.req.query('metric'));
+  if (!metric.success) return c.json({ error: 'Choose a supported activity.' }, 400);
+  return c.json({ records: await activityRecords(metric.data) });
+};
 
 export const updatePlayer: Handler<WorldEnv> = async c => {
   const data = playerUpdate.safeParse(await c.req.json().catch(() => null));

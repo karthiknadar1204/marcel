@@ -1,8 +1,8 @@
-import { and, asc, eq, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import { previewDb, type Transaction } from '../config/db';
 import { ServiceError } from '../errors/service-error';
 import { domains, productionRoutes, projects, worldEvents, worldPlayers, worldStudios, worldDesigns, worldWeeks } from '../models';
-import type { PlayerState, StudioCreate, StudioDesign } from '../validators/world';
+import type { RecordMetric, PlayerState, StudioCreate, StudioDesign } from '../validators/world';
 import { activePrimary } from './production';
 import { categoryFor, place, weekStart } from '../services/world-competition';
 import { owns, reservedDomain, siteUrl, type Identity } from './world-directory';
@@ -20,6 +20,17 @@ export async function ownedProjects(userId: string) {
     .innerJoin(productionRoutes, eq(productionRoutes.projectId, projects.id))
     .leftJoin(domains, activePrimary(productionRoutes.projectId))
     .where(live(userId)).orderBy(asc(projects.name));
+}
+
+export function activityRecords(metric: RecordMetric) {
+  const timed = ['best', 'flightBest', 'boatBest'].includes(metric);
+  const value = sql<number>`(${worldPlayers.progress} ->> ${metric}::text)::float8`;
+  return previewDb.select({
+    name: sql<string>`${worldPlayers.profile} ->> 'name'`, value,
+  }).from(worldPlayers).where(and(
+    sql`${worldPlayers.profile} @> '{"shareRecords":true}'::jsonb`,
+    sql`${value} > 0`,
+  )).orderBy(timed ? asc(value) : desc(value), asc(worldPlayers.updatedAt)).limit(10);
 }
 
 export async function getPlayer(userId: string) {
@@ -84,10 +95,10 @@ export function resubmitStudio(identity: Identity, slug: string) {
   return changeWeek(async tx => {
     const [previous] = await tx.delete(worldDesigns).where(saved(identity, slug)).returning();
     if (!previous) throw missingStudio();
-    const { name, description, category, color, url, furniture } = previous.design;
+    const { name, description, category, color, url, guide, furniture } = previous.design;
     const source = previous.projectId ? { projectId: previous.projectId } : { url };
     await publish(tx, identity, slug, {
-      ...source, name, description, category: categoryFor(category), color, furniture, banner: previous.banner ?? '',
+      ...source, name, description, category: categoryFor(category), color, guide, furniture, banner: previous.banner ?? '',
     });
   });
 }

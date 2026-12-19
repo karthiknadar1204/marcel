@@ -12,10 +12,10 @@ import { openPlayer } from './support/world-socket';
 
 const path = '/api/world';
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/X2sAAAAASUVORK5CYII=';
-const style = { name: 'Night market', description: 'Demo', category: 'saas' as const, color: '#4284bb', banner: png };
-const avatar = { name: 'Eli', hair: '#6c3210', skin: '#8e6958', style: 'cap', color: '#ffa500', photo: png };
+const style = { guide: { maker: 'Night market team', lookingFor: 'Testers', tags: ['maps'] }, name: 'Night market', description: 'Demo', category: 'saas' as const, color: '#4284bb', banner: png };
+const avatar = { companion: 'mint' as const, shareRecords: false, name: 'Eli', hair: '#6c3210', skin: '#8e6958', style: 'cap', color: '#ffa500', photo: png };
 const position = { x: -12, y: 2, z: 5, yaw: 1.5, speed: 1, district: 0, mode: 'walk', emote: 'wave' } as const;
-const progress = { collected: [1, 5], best: 34.8, fish: 2, night: true, muted: false, tutorial: false };
+const progress = { boatBest: 88, wpm: 73, collected: [1, 5], best: 34.8, fish: 2, night: true, muted: false, tutorial: false };
 const kinds = [
   'desk', 'sofa', 'plant', 'shelf', 'lamp', 'table', 'rug', 'chair',
   'bed', 'arcade', 'planter', 'screen', 'speaker', 'counter', 'bench', 'pedestal',
@@ -27,6 +27,13 @@ const layout = kinds.map((kind, index) => ({
 function request(headers: Headers, method: string, suffix: string, body: unknown) {
   return app.request(path + suffix, { method, headers, body: JSON.stringify(body) });
 }
+
+test('records accept only known metrics and studio guides reject private fields', async () => {
+  expect((await app.request(path + '/records?metric=profile')).status).toBe(400);
+  expect(studioPatch.safeParse({ guide: { email: 'unexpected' } }).success).toBeFalse();
+  expect(studioPatch.safeParse({ guide: { tags: Array(6).fill('art') } }).success).toBeFalse();
+  expect(studioPatch.safeParse({ guide: { maker: 'x'.repeat(49) } }).success).toBeFalse();
+});
 
 test('mutations require player identity, JSON and a trusted origin', async () => {
   const headers = new Headers({ 'content-type': 'application/json' });
@@ -174,7 +181,7 @@ test.skipIf(!process.env.TEST_BRANCH)('sign-in persists player state and studio 
     const result = await owner.send('POST', '/studios', studio);
     expect(result.status).toBe(201);
     const { studio: saved } = await result.json();
-    expect(saved).toMatchObject({ name: studio.name, url: studio.url, verified: false, mine: true, hosted: false, furniture: null });
+    expect(saved).toMatchObject({ guide: style.guide, name: studio.name, url: studio.url, verified: false, mine: true, hosted: false, furniture: null });
     expect(saved.ownership).toBeNull();
     const banner = await app.request(saved.banner);
     expect(banner.headers.get('Content-Type')).toBe('image/png');
@@ -338,6 +345,14 @@ test.skipIf(!process.env.TEST_BRANCH)('existing saves can add flight and stunt r
     const restored = (await player.get()).me;
     expect(restored.pose).toEqual(flight);
     expect(restored.progress).toEqual(records);
+    const board = async () => (await (await app.request(path + '/records?metric=boatBest')).json()).records;
+    const entry = { name: player.workspaceSlug.slice(0, 23), value: progress.boatBest };
+    expect(await board()).not.toContainEqual(entry);
+    const optIn = { ...avatar, name: entry.name, shareRecords: true };
+    expect((await player.send('PUT', '/me', { userId: player.id, profile: optIn })).status).toBe(200);
+    expect(await board()).toContainEqual(entry);
+    expect((await player.send('PUT', '/me', { userId: player.id, profile: avatar })).status).toBe(200);
+    expect(await board()).not.toContainEqual(entry);
   } finally {
     await cleanup();
   }

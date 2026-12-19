@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import type { Furniture, PlayerPose, PlayerProfile, WorldProgress } from '../validators/world';
+import type { StudioGuide, Furniture, PlayerPose, PlayerProfile, WorldProgress } from '../validators/world';
 import { user } from './auth';
 import { createdAt, updatedAt } from './columns';
 import { projects } from './project';
@@ -29,6 +29,7 @@ export const worldStudios = pgTable('world_studios', {
   category: text('category').notNull(),
   color: text('color').notNull(),
   banner: text('banner'),
+  guide: jsonb('guide').$type<StudioGuide>(),
   furniture: jsonb('furniture').$type<Furniture[]>(),
   votes: integer('votes').notNull().default(0),
   lastVoteAt: timestamp('last_vote_at', { withTimezone: true }),
@@ -89,7 +90,7 @@ export const worldDesigns = pgTable('world_designs', {
   ownerId: text('owner_id').references(() => user.id, { onDelete: 'cascade' }),
   guestKey: text('guest_key'),
   projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
-  design: jsonb('design').$type<Omit<Standing, 'rank'> & { rank: number | null; description: string; furniture: Furniture[] | null }>().notNull(),
+  design: jsonb('design').$type<Omit<Standing, 'rank'> & { rank: number | null; description: string; guide?: StudioGuide | null; furniture: Furniture[] | null }>().notNull(),
   banner: text('banner'),
   savedAt: timestamp('saved_at', { withTimezone: true }).defaultNow().notNull(),
 }, table => [

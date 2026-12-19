@@ -39,7 +39,7 @@ export function withdrawn(tx: Transaction) {
     ownerId: studios.ownerId, guestKey: studios.guestKey, projectId: studios.projectId,
     externalUrl: studios.url, submittedUrl: studios.submittedUrl, host: productionRoutes.host,
     visits: studios.visits, votes: studios.votes, clicks: studios.clicks, description: studios.description,
-    furniture: studios.furniture,
+    guide: studios.guide, furniture: studios.furniture,
   }).from(studios).leftJoin(productionRoutes, eq(studios.projectId, productionRoutes.projectId))
     .where(unavailable);
 }
@@ -73,6 +73,7 @@ export function listings(connection: Transaction | typeof previewDb, identity: I
     where ${worldVotes.slug} = ${studios.slug} and ${worldVotes.voter} = ${voter})` : sql<boolean>`false`;
   return connection.select({
     slug: studios.slug, slot: studios.slot, name: studios.name, description: studios.description,
+    guide: studios.guide, createdAt: studios.createdAt,
     category: studios.category, color: studios.color, externalUrl: studios.url, furniture: visibleLayout(identity),
     host: productionRoutes.host, custom: domains.hostname, projectId: studios.projectId, ownerId: studios.ownerId,
     guestKey: studios.guestKey, votes: studios.votes, voted,

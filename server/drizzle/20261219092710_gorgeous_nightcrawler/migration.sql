@@ -1,0 +1,1 @@
+ALTER TABLE "world_studios" ADD COLUMN "guide" jsonb;

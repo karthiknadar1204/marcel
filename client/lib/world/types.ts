@@ -15,6 +15,8 @@ export const profileSchema = z.object({
   skin: color,
   style: z.string().max(32),
   photo: photoSchema,
+  companion: z.enum(["none", "sky", "mint", "coral"]).optional(),
+  shareRecords: z.boolean().optional(),
 });
 
 export const poseSchema = z.object({
@@ -78,7 +80,17 @@ export const layoutSchema = z.array(furnitureSchema).max(24)
   .refine((items) => items.filter((item) => item.image).length <= 3)
   .refine((items) => items.filter((item) => item.note || item.url).length <= maxExhibits);
 export type Furniture = z.infer<typeof furnitureSchema>;
+export const guideSchema = z.object({
+  maker: z.string().max(48).optional(),
+  update: z.string().max(160).optional(),
+  lookingFor: z.string().max(120).optional(),
+  canHelp: z.string().max(120).optional(),
+  tags: z.array(z.string().max(24)).max(5).optional(),
+});
+export type StudioGuide = z.infer<typeof guideSchema>;
 export const studioSchema = z.object({
+  guide: guideSchema.nullish(),
+  publishedAt: z.iso.datetime().optional(),
   furniture: layoutSchema.nullish(),
   slug: z.string(),
   slot: z.int().nonnegative(),
@@ -134,6 +146,8 @@ export const worldSchema = z.object({
         .object({
           collected: z.array(z.number()),
           best: z.number(),
+          boatBest: z.number().optional(),
+          wpm: z.number().optional(),
           flightBest: z.number().optional(),
           stuntBest: z.number().optional(),
           fish: z.number(),

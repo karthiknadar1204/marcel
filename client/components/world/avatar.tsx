@@ -183,6 +183,18 @@ export function AvatarEditor({ w }: { w: WorldState }) {
         </label>
       </div>)}
     </div>
+    <div className="mw-avatar-looks" role="group" aria-label="Flying companion">
+      {(["none", "sky", "mint", "coral"] as const).map((finish) => (
+        <button type="button" key={finish} aria-pressed={(profile.companion ?? "none") === finish}
+          onClick={() => change({ companion: finish })}>
+          {finish === "none" ? "No drone" : finish[0].toUpperCase() + finish.slice(1)}
+        </button>
+      ))}
+    </div>
+    {w.me && <label className="mw-identity-option">
+      <input type="checkbox" checked={!!profile.shareRecords} onChange={event => change({ shareRecords: event.target.checked })}/>
+      Show my display name and personal bests on the public activity boards
+    </label>}
     {error && <p role="alert">{error}</p>}
     <button type="submit" className="mw-primary" disabled={busy}>Save avatar</button>
   </form>;

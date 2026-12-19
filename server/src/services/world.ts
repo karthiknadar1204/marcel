@@ -18,6 +18,7 @@ function studioView(row: StudioRow, identity: Identity) {
   const hosted = projectId !== null;
   return [{
     slug, slot: slot ?? 0, name, description, category: categoryFor(row.category), color, visits, clicks, url, mine, hosted,
+    guide: row.guide, publishedAt: row.createdAt.toISOString(),
     votes, voted, rank, status: slot === null ? 'queued' : 'active', queuePosition,
     projectId: mine ? projectId : null, furniture: row.furniture, verified: hosted, ownership: null,
     banner: row.banner ? (slot === null ? '/api/world/designs/' : '/api/world/studios/') + slug + '/banner?v=' + row.updatedAt.getTime() : '',

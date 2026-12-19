@@ -2,13 +2,13 @@ import { expect, test } from 'bun:test';
 import { studioCreate, studioPatch } from '../src/validators/world';
 
 const screen = {
-  kind: 'screen', x: 3, z: -2, turn: 1, note: 'Watch the demo',
+  kind: 'screen' as const, x: 3, z: -2, turn: 1, note: 'Watch the demo',
   url: 'https://www.youtube.com/watch?v=example&t=50',
 };
 
 test('studio create and layout updates preserve exhibit links and notes', () => {
-  const furniture = [screen, { kind: 'plant', x: 0, z: -1, turn: 0, note: 'Our first plant' }];
-  const studio = { name: 'Demo', description: '', color: '#337799', category: 'saas', url: 'https://example.org', furniture };
+  const furniture = [screen, { kind: 'plant' as const, x: 0, z: -1, turn: 0, note: 'Our first plant' }];
+  const studio = { name: 'Demo', description: '', color: '#337799', category: 'saas' as const, url: 'https://example.org', furniture };
   expect(studioCreate.parse(studio)).toEqual(studio);
   expect(studioPatch.parse({ furniture })).toEqual({ furniture });
 });

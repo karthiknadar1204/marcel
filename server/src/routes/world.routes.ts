@@ -25,6 +25,7 @@ worldRoutes.use('*', worldRequest, validateMutation, bodyLimit({
   onError: c => c.json({ error: 'World data exceeds 128 KB.' }, 413),
 }));
 worldRoutes.get('/', worldIdentity, world.getWorld);
+worldRoutes.get('/records', limitRequests(60), world.getRecords);
 worldRoutes.get('/weeks/:date/banner', world.winnerBanner);
 worldRoutes.get('/studios/:slug/banner', world.studioBanner);
 worldRoutes.get('/studios/:slug/art/:index', world.studioArt);

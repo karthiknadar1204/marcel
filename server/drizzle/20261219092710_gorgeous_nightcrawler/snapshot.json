@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "35626975-9fdc-40a3-bba9-ee67056c1d3e",
+  "prevIds": [
+    "f4c16357-20e6-4caf-9b04-16a0fd38b0ba"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "world_studios",
+        "guide"
+      ],
+      "writes": [
+        "s|col|public.world_studios.guide",
+        "n|col|public.world_studios.guide",
+        "e|col|public.world_studios.guide"
+      ],
+      "reads": [
+        "n|tbl|public.world_studios",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "world_studios",
+        "name": "guide",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

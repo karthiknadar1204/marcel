@@ -68,6 +68,8 @@ const externalUrl = z.string().trim().max(1024).transform((value, ctx) => {
 
 export const profile = z.strictObject({
   name: text(24), color, hair: color, skin: color, style: text(32), photo: image,
+  companion: z.enum(['none', 'sky', 'mint', 'coral']).optional(),
+  shareRecords: z.boolean().optional(),
 });
 
 const tilt = z.number().min(-7).max(7);
@@ -98,10 +100,14 @@ export const pose = z.discriminatedUnion('mode', [
   }),
 ]).refine(p => !p.room || indoorPose.safeParse(p).success);
 
+export const recordMetric = z.enum(['best', 'flightBest', 'boatBest', 'stuntBest', 'fish', 'wpm']);
+export type RecordMetric = z.infer<typeof recordMetric>;
+
 const progress = z.strictObject({
   collected: z.array(z.int().nonnegative()).max(4096),
   best: z.number().nonnegative(), fish: z.int().nonnegative(),
   stuntBest: z.int().nonnegative().optional(), flightBest: z.number().nonnegative().optional(),
+  boatBest: z.number().nonnegative().optional(), wpm: z.int().min(0).max(400).optional(),
   night: z.boolean(), muted: z.boolean(), tutorial: z.boolean(),
 });
 
@@ -114,9 +120,17 @@ export const playerUpdate = z.union([
 ]);
 
 export const categories = ['saas', 'ai', 'creative', 'games', 'opensource'] as const;
+export const guide = z.strictObject({
+  maker: text(48).optional(),
+  update: text(160).optional(),
+  lookingFor: text(120).optional(),
+  canHelp: text(120).optional(),
+  tags: z.array(text(24)).max(5).optional(),
+});
+export type StudioGuide = z.infer<typeof guide>;
 export const studioDesign = z.strictObject({
   name: text(60), description: z.union([z.literal(''), text(200)]), category: z.enum(categories), color,
-  banner: image.optional(), furniture: layout.nullish(),
+  guide: guide.nullish(), banner: image.optional(), furniture: layout.nullish(),
 });
 export const studioPatch = studioDesign.partial().refine(change => Object.keys(change).length > 0);
 export const studioCreate = z.union([

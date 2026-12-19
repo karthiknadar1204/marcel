@@ -37,8 +37,8 @@ async function releaseUnavailable(tx: Transaction) {
 async function archive(tx: Transaction, startsAt: Date) {
   const rows = await listings(tx, null, null);
   const standings = rows.map(snapshot);
-  const designs = rows.map(({ slug, ownerId, guestKey, projectId, furniture, description }, i) => ({
-    slug, ownerId, guestKey, projectId, design: { ...standings[i], furniture, description },
+  const designs = rows.map(({ slug, ownerId, guestKey, projectId, guide, furniture, description }, i) => ({
+    slug, ownerId, guestKey, projectId, design: { ...standings[i], guide, furniture, description },
   }));
   await preserve(tx, designs);
   standings.sort((a, b) => a.rank - b.rank);
