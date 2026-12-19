@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { locationName } from "../lib/world/activities";
 import { Box3, Group, InstancedMesh } from "three";
+import { locationName } from "../lib/world/activities";
+import { boundaries } from "../lib/world/honours";
+import { fountain } from "../lib/world/city/fountain";
+import { Ground } from "../lib/world/city/ground";
+import { promenade } from "../lib/world/city/promenade";
 import { buildAvenue } from "../lib/world/city/avenues";
 import { Batch, Shapes } from "../lib/world/city/shapes";
 import { nearSlot } from "../lib/world/engine";
@@ -85,13 +89,21 @@ test("each district keeps its gates, lighting, trees and sculpture in one static
 });
 
 test("all 100 studio arrivals can be reached on foot from their neighbourhood without a map jump", () => {
-  const square = [{ x: 0, z: 0, w: 5.93, d: 3.37 }, { x: 0, z: 0, w: 3.37, d: 5.93 }];
+  const streets = [...obstacles, ...boundaries()];
+  const group = new Group();
+  const shapes = new Shapes();
+  const ground = new Ground("Port Marcel", []);
+  const plaza = fountain(group, shapes, ground, streets);
+  promenade(group, shapes, ground, streets);
   for (const { slot } of lots) {
-    const m = new Motion({ ...spawn, ...areaForSlot(slot) }, [...square, ...obstacles]);
+    const m = new Motion({ ...spawn, ...areaForSlot(slot) }, streets);
     const goal = arrival(slot);
     assert.ok(m.walkTo(goal), "No route to slot " + slot);
     for (let i = 0; i < 60 * 30 && m.destination; i++) m.step(idle, 1 / 60, false, false);
     assert.equal(m.destination, null);
     assert.ok(Math.hypot(m.pose.x - goal.x, m.pose.z - goal.z) < 0.17, "Missed slot " + slot);
   }
+  plaza.dispose();
+  shapes.dispose();
+  ground.dispose();
 });
