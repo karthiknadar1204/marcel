@@ -9,7 +9,10 @@ import { connectWorld } from "@/lib/world/live";
 import { localProgress, restore, restingPose, saveRemote, visitorId, type Progress } from "@/lib/world/progress";
 import type { Player, Pose, Studio, World } from "@/lib/world/types";
 
+import { recordActivity } from "@/lib/world/challenges";
+
 export type Panel =
+  | "discover"
   | "leaderboard"
   | "hall"
   | "furnish"
@@ -19,6 +22,7 @@ export type Panel =
   | "avatar"
   | "menu"
   | "games"
+  | "collection"
   | "chat"
   | "gestures"
   | "people"
@@ -264,13 +268,15 @@ export function useWorld(world: World | null, target: string, origin: string) {
         land(name, score) {
           if (score > 0) {
             sound.collect();
+            recordActivity(me?.id ?? "guest", "stunt");
             setProgress((p) => ({ ...p, stuntBest: Math.max(p.stuntBest ?? 0, score) }));
           }
-          toast(score ? name + " · +" + score + " pts" : name);
+          toast(name);
         },
-        finish(time, flight) {
+        finish(time, flight, boat) {
+          recordActivity(me?.id ?? "guest", boat ? "boat" : flight ? "flight" : "drive");
           sound.collect();
-          const key = flight ? "flightBest" : "best";
+          const key = boat ? "boatBest" : flight ? "flightBest" : "best";
           setProgress((p) => ({ ...p, [key]: Math.min(p[key] || Infinity, time) }));
           toast("Circuit complete · " + displayTime(time));
         },

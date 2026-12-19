@@ -132,6 +132,9 @@ export function useShortcuts(w: WorldState) {
     if (e.target instanceof HTMLButtonElement && e.code === "Enter") return;
     if (w.progress.tutorial && /^(Key[WASD]|Arrow)/.test(e.code)) w.patch({ tutorial: false });
     switch (e.code) {
+      case "KeyX":
+        if (w.hud.pose.mode === "car") w.runtime()?.recover();
+        break;
       case "KeyL":
         w.setPanel("leaderboard");
         break;

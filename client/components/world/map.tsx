@@ -1,9 +1,9 @@
-import Image from "next/image";
-import { studioLogo } from "@/lib/world/identity";
+import { StudioIcon } from "./studio-icon";
+export { StudioIcon } from "./studio-icon";
 import { useMemo, useState } from "react";
 import { IconArrowUpRight, IconBookmarkFilled, IconSearch } from "@tabler/icons-react";
 import type { WorldState } from "@/hooks/use-world";
-import { circuit, skyCircuit, places, souvenirs } from "@/lib/world/activities";
+import { boatCircuit, circuit, skyCircuit, places, souvenirs } from "@/lib/world/activities";
 import {
   arrival,
   distance,
@@ -89,7 +89,7 @@ export function MapArt({
   const left = (full ? center.x : pose.x) - size / 2;
   const top = (full ? center.z : pose.z) - size / 2;
   const scale = overview ? 4.4 : full ? 1 : size / 90;
-  const course = race?.flight ? skyCircuit : circuit;
+  const course = race?.boat ? boatCircuit : race?.flight ? skyCircuit : circuit;
   const home = Math.hypot(pose.x, pose.z);
   const homeMarker = home > size * 0.47 ? 1 - (size * 0.31) / home : 0;
   const rotation = 180 - (heading * 180) / Math.PI;
@@ -183,19 +183,6 @@ export function MapArt({
         <path d="M0 -5L4 4L0 2L-4 4Z" strokeLinejoin="round" stroke="#fff" strokeWidth="1.4" fill="#ec4a26" />
       </g>
     </svg>
-  );
-}
-
-export function StudioIcon({ studio }: { studio: Pick<Studio, "name" | "color" | "banner" | "url"> }) {
-  const mark = studioLogo(studio);
-  return (
-    <span className="mw-tile" aria-hidden="true" style={{ backgroundColor: studio.color }}>
-      {mark ? (
-        <Image unoptimized loading="lazy" alt="" width={48} height={48} src={mark} />
-      ) : (
-        Array.from(studio.name)[0]?.toUpperCase()
-      )}
-    </span>
   );
 }
 
@@ -317,6 +304,11 @@ export function Directory({ w }: { w: WorldState }) {
               </option>
             ))}
           </select>
+        )}
+        {tab === "Projects" && (
+          <button className="mw-discovery-link" onClick={() => w.setPanel("discover")}>
+            Browse project cards <IconArrowUpRight size={16}/>
+          </button>
         )}
         <div className="mw-scroll" key={tab + areaFilter}>
           {tab === "Places"

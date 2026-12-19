@@ -1,25 +1,27 @@
-import { Competition } from "./competition";
+import { Competition, Upvote } from "./competition";
 import { useEffect, useRef, useState } from "react";
 import { IconArrowUpRight, IconChevronRight, IconX } from "@tabler/icons-react";
 import Link from "next/link";
 import type { WorldState } from "@/hooks/use-world";
-import { displayTime, souvenirs } from "@/lib/world/activities";
+import { Activities } from "./activity-center";
 import { spawn } from "@/lib/world/layout";
 import { openSocialAuth } from "@/lib/social-auth";
-import { StudioForm, StudioDetails } from "./studio";
+import { SaveProject, StudioForm, StudioDetails } from "./studio";
 import { Fishing } from "./fishing";
 import { AvatarEditor } from "./avatar";
 import { Directory } from "./map";
-import { ride, rides, launchStunts } from "./controls";
-import { airport } from "@/lib/world/geography";
+import { ride, rides } from "./controls";
+import { Discovery } from "./discovery";
 
 const titles = {
+  discover: "Discover projects",
   leaderboard: "Weekly leaderboard",
   hall: "Hall of Fame",
   map: "World map",
   avatar: "Your avatar",
   studio: "Project studio",
   design: "Your studio",
+  collection: "Activities",
   games: "Activities",
   chat: "District chat",
   rides: "Choose a ride",
@@ -58,6 +60,11 @@ function ControlsPanel({ w }: { w: WorldState }) {
             Sign in with Google
           </button>
         )}
+        {w.hud.pose.mode === "car" && (
+          <button className="mw-row" onClick={() => { w.runtime()?.recover(); w.close(); }}>
+            Recover car{w.hud.race ? " and end race" : ""}<kbd>X</kbd>
+          </button>
+        )}
         <button className="mw-row" onClick={() => w.patch({ night: !p.night })}>
           Lighting <b>{p.night ? "Dusk" : "Day"}</b>
         </button>
@@ -91,7 +98,11 @@ function ControlsPanel({ w }: { w: WorldState }) {
           <IconChevronRight />
         </button>
         <button className="mw-row" onClick={() => w.openMap("Projects")}>
-          Find a project
+          Find a project on the map
+          <IconChevronRight />
+        </button>
+        <button className="mw-row" onClick={() => w.setPanel("discover")}>
+          Discover projects
           <IconChevronRight />
         </button>
         <button className="mw-row" onClick={() => w.setPanel("hall")}>
@@ -110,12 +121,18 @@ function ControlsPanel({ w }: { w: WorldState }) {
       <h3>Controls</h3>
       <div className="mw-keys">
         {[
+          "Click ground",
+          "Walk to a destination",
+          "X",
+          "Recover car and end race",
           "WASD / arrows",
           "Move and steer",
           "Shift",
           "Run or boost",
           "Space",
           "Jump · press again in air to flip",
+          "Shift + turn + jump",
+          "Corkscrew in midair",
           "B",
           "Brake",
           "E",
@@ -248,95 +265,13 @@ function Panel({ w }: { w: WorldState }) {
           ))}
         </>
       );
+    case "collection":
     case "games":
-      return (
-        <>
-          <button className="mw-row" onClick={() => w.go({ ...spawn, ...airport, district: w.hud.pose.district })}>
-            <span>
-              Marcel Airport<small>Visit the terminal, runway and helipad</small>
-            </span>
-            <IconChevronRight />
-          </button>
-          <button
-            className="mw-row"
-            onClick={() => {
-              w.runtime()?.startRace(true);
-              w.close();
-            }}
-          >
-            <span>
-              Air circuit
-              <small>
-                {p.flightBest
-                  ? "Best flight · " + displayTime(p.flightBest)
-                  : "Hold forward to take off and fly through 9 rings"}
-              </small>
-            </span>
-            <IconChevronRight />
-          </button>
-          <button className="mw-row" onClick={() => launchStunts(w, "skate")}>
-            <span>
-              Stunt park
-              <small>
-                {p.stuntBest
-                  ? "Best trick · " + p.stuntBest + " pts"
-                  : "Skate up a ramp and jump in the air to flip"}
-              </small>
-            </span>
-            <IconChevronRight />
-          </button>
-          <button className="mw-row" onClick={() => launchStunts(w, "car")}>
-            <span>
-              Car jumps<small>Drive the ramps and roll in midair</small>
-            </span>
-            <IconChevronRight />
-          </button>
-          <button className="mw-row" onClick={() => ride(w, "surf")}>
-            <span>
-              Surf beach<small>Carve through waves and jump off the crest</small>
-            </span>
-            <IconChevronRight />
-          </button>
-          <button
-            className="mw-row"
-            onClick={() => {
-              w.runtime()?.startRace();
-              w.close();
-            }}
-          >
-            <span>
-              Coastal circuit
-              <small>
-                {p.best ? "Best lap · " + displayTime(p.best) : "Drive through 13 gates against the clock"}
-              </small>
-            </span>
-            <IconChevronRight />
-          </button>
-          <button
-            className="mw-row"
-            onClick={() => {
-              w.runtime()?.ride("boat");
-              w.setPanel("fish");
-            }}
-          >
-            <span>
-              Pier fishing<small>{p.fish} caught · Travel to the harbour</small>
-            </span>
-            <IconChevronRight />
-          </button>
-          <h3>
-            City stars · {p.collected.length} of {souvenirs.length}
-          </h3>
-          <p>Walk, drive or sail through the gold stars on your map.</p>
-          <div className="mw-badges">
-            {souvenirs.map((s, i) => (
-              <span key={s.name} data-earned={p.collected.includes(i)}>
-                {s.name}
-              </span>
-            ))}
-          </div>
-        </>
-      );
+      return <Activities w={w} />;
+    case "discover":
+      return <Discovery studios={w.studios} target="" saved={w.progress.saved}
+        open={w.failed ? w.openStudio : w.enter}
+        controls={s => <><SaveProject studio={s} w={w}/><Upvote studio={s} w={w} compact/></>} />;
     case "rides":
       return (
         <>
@@ -380,7 +315,7 @@ export function Panels({ w }: { w: WorldState }) {
     if (!panel || !el) return;
     el.showModal();
     el.scrollTop = 0;
-    if ((panel === "map" && !matchMedia("(pointer: coarse)").matches) || panel === "chat")
+    if (((panel === "map" || panel === "discover") && !matchMedia("(pointer: coarse)").matches) || panel === "chat")
       el.querySelector<HTMLInputElement>("input:not([type=file])")?.focus();
     return () => el.close();
   }, [panel]);

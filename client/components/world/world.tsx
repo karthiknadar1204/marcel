@@ -22,7 +22,7 @@ import {
 } from "@tabler/icons-react";
 import Link from "next/link";
 import { useWorld, type WorldState } from "@/hooks/use-world";
-import { circuit, skyCircuit, displayTime, locationName, souvenirs } from "@/lib/world/activities";
+import { boatCircuit, circuit, skyCircuit, displayTime, locationName, souvenirs } from "@/lib/world/activities";
 import { nearSlot } from "@/lib/world/engine";
 import { isPick, isPreview, record, updateStudio } from "@/lib/world/directory";
 import { areaForSlot } from "@/lib/world/weekly";
@@ -73,6 +73,7 @@ function Proximity({ w }: { w: WorldState }) {
     : slot === undefined
       ? null
       : w.studios.find((s) => s.slot === slot + pose.district * lots.length);
+  const [introHidden, hideIntro] = useState("");
   const [dismissed, setDismissed] = useState("");
   const seen = useRef("");
   useEffect(() => {
@@ -89,6 +90,20 @@ function Proximity({ w }: { w: WorldState }) {
     const studios = w.studios.filter((s) => !isPreview(s));
     const next = studios[(studios.indexOf(studio) + 1) % studios.length];
     return (
+      <>
+      {introHidden !== studio.slug && !w.notice && (
+        <aside className="mw-glass mw-studio-intro">
+          <header>
+            <b>{studio.guide?.maker ? "By " + studio.guide.maker : studio.name}</b>
+            <button aria-label="Hide welcome card" onClick={() => hideIntro(studio.slug)}><IconX size={16}/></button>
+          </header>
+          <p>{studio.guide?.update || studio.description || new URL(studio.url).hostname}</p>
+          <button className="mw-discovery-link" onClick={() => w.openStudio(studio)}>
+            {studio.furniture?.some(item => item.note || item.url) ? "View exhibits" : "Project details"}
+            <IconChevronRight size={15}/>
+          </button>
+        </aside>
+      )}
       <section className="mw-near mw-glass mw-indoor">
         <button className="mw-row" onClick={() => w.openStudio(studio)}>
           <StudioIcon studio={studio} />
@@ -137,6 +152,7 @@ function Proximity({ w }: { w: WorldState }) {
           Leave
         </button>
       </section>
+      </>
     );
   }
   const site = pose.mode === "walk" ? boardingPoint(pose) : undefined;
@@ -197,7 +213,7 @@ function Proximity({ w }: { w: WorldState }) {
           <StudioIcon studio={studio} />
           <span>
             {studio.name}
-            <small>{isPreview(studio) ? "Private preview" : new URL(studio.url).hostname}</small>
+            <small>{isPreview(studio) ? "Private preview" : studio.description || new URL(studio.url).hostname}</small>
           </span>
           <IconChevronRight />
         </button>
@@ -270,9 +286,9 @@ function Proximity({ w }: { w: WorldState }) {
   return (
     <div className="mw-tutorial mw-glass">
       <span className="mw-desktop">
-        <kbd>WASD</kbd> Walk <span>Drag to look around</span> <span>Click a studio to explore</span>
+        <kbd>WASD</kbd> Walk <span>Drag to look around</span> <span>Click to walk or explore a studio</span>
       </span>
-      <span className="mw-mobile">Tap a studio to explore</span>
+      <span className="mw-mobile">Tap to walk or explore a studio</span>
       <button className="mw-icon" aria-label="Dismiss controls" onClick={() => w.patch({ tutorial: false })}>
         <IconX />
       </button>
@@ -283,7 +299,7 @@ function Proximity({ w }: { w: WorldState }) {
 function Activity({ w }: { w: WorldState }) {
   const { pose, race, heading } = w.hud;
   if (!race) return null;
-  const gates = race.flight ? skyCircuit : circuit;
+  const gates = race.boat ? boatCircuit : race.flight ? skyCircuit : circuit;
   const next = gates[race.index];
   const direction = heading - Math.atan2(next.x - pose.x, next.z - pose.z);
   return (
@@ -358,7 +374,7 @@ export default function Experience({
                   )}
                 </button>
               </div>
-              <button className="mw-count mw-glass" onClick={() => w.setPanel("games")} title="City stars">
+              <button className="mw-count mw-glass" onClick={() => w.setPanel("collection")} title="City stars">
                 <IconStarFilled size={16} />
                 {w.progress.collected.length} / {souvenirs.length}
               </button>

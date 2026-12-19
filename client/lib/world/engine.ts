@@ -2,11 +2,11 @@ import { createAirshow } from "./airshow";
 import { createAwards, nearAward } from "./awards";
 import { projectPins } from "./project-pins";
 import { recreation } from "./recreation";
-import { runwayStart } from "./geography";
+import { atSea, runwayStart } from "./geography";
 import { createCrowd } from "./crowd";
 import * as T from "three";
 import { createActor } from "./actors";
-import { startingLine, souvenirs, TimeTrial } from "./activities";
+import { boatStartingLine, startingLine, souvenirs, TimeTrial } from "./activities";
 import { atmosphere } from "./atmosphere";
 import { ChaseCamera, type CameraMode } from "./camera";
 import { ViewTransition } from "./transition";
@@ -29,7 +29,7 @@ export type Hud = {
   first: boolean;
   cameraMode: CameraMode;
   nearbyCar: string | null;
-  race: { elapsed: number; index: number; flight: boolean } | null;
+  race: { elapsed: number; index: number; boat: boolean; flight: boolean } | null;
 };
 export const initialHud: Hud = {
   pose: spawn,
@@ -46,7 +46,7 @@ type Events = {
   pick: (slot: number) => void;
   award: (target: "leader" | "board" | "hall") => void;
   collect: (id: number) => void;
-  finish: (time: number, flight: boolean) => void;
+  finish: (time: number, flight: boolean, boat: boolean) => void;
   land: (name: string, score: number) => void;
   lost: () => void;
 };
@@ -120,6 +120,7 @@ export function createGame(
           : 55,
       id = -1;
     for (const [i, box] of boxes.entries()) {
+      box.max.y = buildings[i].height ?? 5.8;
       if (!ray.ray.intersectBox(box, point)) continue;
       const dist = point.distanceTo(view.position);
       if (dist < min) {
@@ -129,10 +130,21 @@ export function createGame(
     }
     return id;
   }
+  const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  const target = new T.Mesh(
+    new T.RingGeometry(0.38, 0.48, 24),
+    new T.MeshBasicMaterial({ color: 0xfffef4, transparent: true, depthWrite: false }),
+  );
+  target.rotation.x = -Math.PI / 2;
+  target.visible = false;
+  scene.add(target);
   function pick(x: number, y: number) {
     const slot = slotAt(x, y);
     if (typeof slot === "string") events.award(slot);
     else if (slot >= 0) events.pick(slot);
+    else if (!motion.room && motion.pose.mode === "walk" && ray.ray.intersectPlane(ground, point)) {
+      motion.walkTo(point);
+    }
   }
   const controls = new Controls(canvas, motion, pick, abort.signal);
   function nameAt(x: number, y: number) {
@@ -248,9 +260,15 @@ export function createGame(
     if (race && !controls.paused) {
       race.tick(p, dt);
       if (race.finished) {
-        events.finish(race.elapsed, race.flight);
+        events.finish(race.elapsed, race.flight, race.boat);
         race = null;
       }
+    }
+    const destination = motion.destination;
+    target.visible = !!destination;
+    if (destination) {
+      target.position.set(destination.x, 0.08, destination.z);
+      target.material.opacity = reduced.matches ? 1 : 0.8 + 0.2 * Math.sin(elapsed * 6);
     }
     const landing = motion.stunts.landed;
     if (landing) {
@@ -259,7 +277,7 @@ export function createGame(
     }
     const editing = room.stage !== scene;
     if (!editing) {
-      actor.update(p, p.mode === "surf" || p.mode === "boat" ? motion.time : elapsed, dt);
+      actor.update(p, p.mode === "surf" || p.mode === "boat" || p.mode === "car" ? motion.time : elapsed, dt);
       players.update(elapsed, dt, p);
       const position = motion.room ? room.lens.position : actor.root.position;
       awards.update(elapsed, dt, position);
@@ -338,7 +356,7 @@ export function createGame(
           fps,
           first: camera.first,
           cameraMode: camera.mode,
-          race: race && { elapsed: race.elapsed, index: race.index, flight: race.flight },
+          race: race && { elapsed: race.elapsed, index: race.index, flight: race.flight, boat: race.boat },
         };
         events.hud(lastHud);
       }
@@ -438,7 +456,7 @@ export function createGame(
       const previous = motion.pose;
       if (mode === "walk" && previous.mode === "car") {
         if (!reduced.matches && !camera.first) transition.begin(view, actor.root);
-        crowd.park(motion.pose, carColor);
+        if (!atSea(motion.pose)) crowd.park(motion.pose, carColor);
         motion.dismount();
       } else motion.change(mode);
       if (mode === "walk") {
@@ -455,9 +473,16 @@ export function createGame(
       race = null;
       motion.act(emote);
     },
-    startRace(flight = false) {
-      this.go({ ...(flight ? runwayStart : startingLine), district: motion.pose.district });
-      race = new TimeTrial(flight);
+    recover() {
+      race = null;
+      controls.clear();
+      motion.recover();
+      camera.reset = true;
+    },
+    startRace(mode: boolean | "boat" = false) {
+      const start = mode === "boat" ? boatStartingLine : mode ? runwayStart : startingLine;
+      this.go({ ...start, district: motion.pose.district });
+      race = new TimeTrial(mode);
     },
     stopRace() {
       race = null;
@@ -492,6 +517,8 @@ export function createGame(
       actor.dispose();
       crowd.dispose();
       players.dispose();
+      target.geometry.dispose();
+      target.material.dispose();
       items.dispose();
       pins.dispose();
       activities.dispose();

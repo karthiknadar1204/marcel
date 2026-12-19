@@ -1,3 +1,4 @@
+import { Guide, GuideFields, publicGuide } from "./studio-guide";
 import { NeighbourhoodPicker } from "./neighbourhood-picker";
 import { Upvote } from "./competition";
 import {
@@ -27,7 +28,7 @@ import {
   updateStudio,
 } from "@/lib/world/directory";
 import { localProgress, persist } from "@/lib/world/progress";
-import type { Studio } from "@/lib/world/types";
+import type { Studio, StudioGuide } from "@/lib/world/types";
 
 async function prepareBanner(file: File) {
   if (!["image/jpeg", "image/webp", "image/png"].includes(file.type) || file.size > 8 * 1024 * 1024)
@@ -80,6 +81,7 @@ export function StudioForm({ w }: { w: WorldState }) {
     initialCategory ?? categories.find((id) => id === draft?.category) ?? "saas",
   );
   const [description, setDescription] = useState(draft?.description ?? "");
+  const [guide, setGuide] = useState<StudioGuide>(draft?.guide ?? {});
   const [accent, setAccent] = useState(draft?.color ?? "");
   const [banner, setBanner] = useState(draft?.banner ?? "");
   const [status, setStatus] = useState("");
@@ -112,13 +114,14 @@ export function StudioForm({ w }: { w: WorldState }) {
     if (busy) return;
     setBusy(true);
     setStatus("");
-    const look = {
-      name: title.trim(),
-      color,
-      category,
-      description: description.trim().replace(/\s+/g, " "),
-    };
     try {
+      const look = {
+        guide: publicGuide(guide),
+        name: title.trim(),
+        color,
+        category,
+        description: description.trim().replace(/\s+/g, " "),
+      };
       if (!look.name) throw new Error("Enter a project link or select a project.");
       const address = cleanUrl(url);
       if (!existing && w.rankings.some((s) => domain(s.url) === domain(address)))
@@ -172,6 +175,7 @@ export function StudioForm({ w }: { w: WorldState }) {
             name: design.name,
             color: design.color,
             description: design.description,
+            guide: design.guide,
             banner: design.banner,
           })
         : await updateStudio("", "POST", {
@@ -290,6 +294,7 @@ export function StudioForm({ w }: { w: WorldState }) {
           onChange={(e) => setDescription(e.target.value)}
         />
       </label>
+      <GuideFields value={guide} change={setGuide} />
       {!existing && <NeighbourhoodPicker studios={w.rankings} category={category} choose={setCategory} />}
       {!existing && !banner && (
         <label className="mw-identity-option">
@@ -426,7 +431,13 @@ export function StudioDetails({ w }: { w: WorldState }) {
         <b>{categoryName(s.category)}</b> · {new URL(s.url).hostname}
       </div>
       {s.description && <p>{s.description}</p>}
+      <Guide value={s.guide} />
       <FurnitureNotes studio={s} />
+      {!draft && !inactive && (
+        <a className="mw-discovery-link" href={"/world/discover/" + s.slug} target="_blank" rel="noopener">
+          Public project page <IconArrowUpRight size={16}/>
+        </a>
+      )}
       {s.status === "queued" && (
         <div className="mw-queue-note">
           Queue position {s.queuePosition}. You’ll move in as soon as a plot opens. All {capacity} plots reset
