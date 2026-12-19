@@ -72,6 +72,11 @@ export class Batch {
     this.basis.makeRotationY(yaw).setPosition(x, y, z)
   }
 
+  placeScaled(x: number, y: number, z: number, yaw: number, scale: number) {
+    this.place(x, y, z, yaw)
+    if (scale !== 1) this.basis.scale(new Vector3(scale, scale, scale))
+  }
+
   private add(form: Form, color: string) {
     this.mold.updateMatrix()
     const matrix = new Matrix4().multiplyMatrices(this.basis, this.mold.matrix)

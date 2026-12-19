@@ -62,20 +62,18 @@ function furnish(b: Batch, pieces: Furniture[], tint: string) {
   for (const item of pieces) {
     const color = item.color ?? tint
     const size = item.scale ?? 1
-    if (item.kind !== "rug") {
-      const { w, d } = footprint(item)
-      b.place(item.x, 0, item.z, 0)
-      b.box(0, 0.017, 0, w * 1.03, 0.005, d * 1.03, "#d3b996")
-    }
-    b.place(item.x, 0.02, item.z, (-item.turn * Math.PI) / 2)
+    const angle = (-item.turn * Math.PI) / 2
     if (item.kind === "rug") {
+      b.place(item.x, 0.02, item.z, angle)
       b.box(0, 0.006, 0, 4.5 * size, 0.01, 3.7 * size, color)
       b.box(0, 0.013, 0, 4.25 * size, 0.003, 3.45 * size, blend(color, porcelain, 0.56))
       continue
     }
-    const piece = new Batch()
-    objects[item.kind](piece, color)
-    b.append(piece, size)
+    const { w, d } = footprint(item)
+    b.place(item.x, 0, item.z, 0)
+    b.box(0, 0.017, 0, w * 1.03, 0.005, d * 1.03, "#d3b996")
+    b.placeScaled(item.x, 0.02, item.z, angle, size)
+    objects[item.kind](b, color)
   }
 }
 

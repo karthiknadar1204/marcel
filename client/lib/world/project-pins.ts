@@ -47,7 +47,9 @@ function marker(project: Studio) {
   }
   return {
     sprite,
-    project,
+    url: project.url,
+    color: project.color,
+    banner: project.banner,
     dispose() {
       image.onload = null;
       sprite.removeFromParent();
@@ -66,7 +68,7 @@ export function projectPins(scene: Scene) {
       const next = new Map(studios.map((s) => [s.slot, s]));
       for (const [slot, pin] of pins) {
         const studio = next.get(slot);
-        if (studio?.url === pin.project.url && studio.color === pin.project.color && studio.banner === pin.project.banner) {
+        if (studio?.url === pin.url && studio.color === pin.color && studio.banner === pin.banner) {
           next.delete(slot);
           continue;
         }

@@ -12,6 +12,8 @@ import { buildings, lots } from "../lib/world/layout";
 import { studioSchema } from "../lib/world/types";
 import { Batch, Shapes } from "../lib/world/city/shapes";
 
+const image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+
 test("the plaza stays clear at street height and flight extends the horizon", () => {
   const scene = new Scene();
   const sky = atmosphere(scene);
@@ -86,6 +88,15 @@ test("a full weekly lineup opens all 100 plots, and restored buildings regain th
   const full = lots.map(({ slot }) => ({ ...showcase[slot % showcase.length], slot }));
   streets.refresh(full, undefined);
   for (const { slot } of lots) assert.equal(buildings[slot].height, 4.12);
+  const meshes = () => group.children.flatMap((row) => row.children.map((mesh) => mesh.uuid));
+  const original = meshes();
+  assert.ok(original.length);
+  const decorated = full.map((studio) => ({
+    ...studio,
+    furniture: studio.furniture?.map((item) => item.kind === "rug" ? { ...item, image } : item),
+  }));
+  streets.refresh(decorated, undefined);
+  assert.deepEqual(meshes(), original);
   streets.refresh([], undefined);
   assert.deepEqual(buildings.map((b) => b.height), heights);
   streets.dispose();
@@ -95,7 +106,6 @@ test("a full weekly lineup opens all 100 plots, and restored buildings regain th
 
 test("the shared street atlas adds only the furnished art panels, then hides them when entering", () => {
   const project = showcase[0];
-  const image = "data:image/png;base64,iVBORw0KGgo=";
   const studio = {
     ...project,
     furniture: [

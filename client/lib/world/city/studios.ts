@@ -204,10 +204,12 @@ function shopfronts(parent: Group, row: Lot[]) {
       root.visible = Math.abs(position.x - x) < radius + far && Math.abs(position.z - z) < radius + far
     },
     refresh(occupied: ReadonlyMap<number, Studio>, visiting: number | undefined) {
-      const key = JSON.stringify(row.map(({slot}) => {
+      const key = JSON.stringify(row.map(({ slot }) => {
         if (slot === visiting) return false
-        const s = occupied.get(slot)
-        return s ? [s.color, s.status, s.furniture] : null
+        const studio = occupied.get(slot)
+        if (!studio) return null
+        const pieces = studio.furniture?.map(({ kind, color, x, z, turn, scale }) => [kind, color, x, z, turn, scale])
+        return [studio.color, studio.status, pieces]
       }))
       if (key === previous) return
       previous = key
