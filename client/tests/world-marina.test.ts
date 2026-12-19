@@ -1,3 +1,5 @@
+import { Scene, Mesh, InstancedMesh } from "three";
+import { markers } from "../lib/world/collectibles";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -45,4 +47,29 @@ test("star travel leaves enough distance for the player to approach every collec
       motion.step({ ...idle, forward: 1 }, 1 / 120, false, false);
     assert.ok(distance(motion.pose, target) <= 1.7, target.name);
   }
+});
+
+test("the current and next gates are visible until the last turn and disappear on finish", () => {
+  const scene = new Scene();
+  const items = markers(scene);
+  const trial = new TimeTrial("boat");
+  function gates() {
+    const visible: Mesh[] = [];
+    scene.traverseVisible((item) => {
+      if (item instanceof Mesh && !(item instanceof InstancedMesh)) visible.push(item);
+    });
+    return visible;
+  }
+  for (const [index, point] of boatCircuit.entries()) {
+    items.update(trial.elapsed, [], trial);
+    const [first, next] = gates();
+    assert.equal(first.position.x, point.x);
+    assert.equal(first.position.z, point.z);
+    assert.equal(next?.position.x, boatCircuit[index + 1]?.x);
+    trial.tick({ ...boatStartingLine, ...point }, 3);
+  }
+  items.update(trial.elapsed, [1, 4], null);
+  assert.equal(gates().length, 0);
+  items.dispose();
+  assert.equal(scene.children.length, 0);
 });
