@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { locationName } from "../lib/world/activities";
+import { Box3, Group, InstancedMesh } from "three";
 import { buildAvenue } from "../lib/world/city/avenues";
-import { Batch } from "../lib/world/city/shapes";
+import { Batch, Shapes } from "../lib/world/city/shapes";
 import { nearSlot } from "../lib/world/engine";
-import { arrival, lots, neighbourhoodAt, neighbourhoods, spawn } from "../lib/world/layout";
+import { arrival, buildings, landmarkAt, landmarks, lots, neighbourhoodAt, neighbourhoods, spawn } from "../lib/world/layout";
 import { Motion, idle } from "../lib/world/motion";
 import type { Obstacle } from "../lib/world/types";
 import { areaForSlot } from "../lib/world/weekly";
@@ -49,5 +50,36 @@ test("every neighbourhood has a clear arrival and boulevard gates allow traffic 
       advance(car, 8);
       assert.ok((car.pose.x - area.x) * side > 75, area.name);
     }
+  }
+});
+
+test("Discovery Pavilion has a free entrance and every corner sculpture clears the project lots", () => {
+  const pavilion = landmarks.find((item) => item.panel === "discover");
+  assert.ok(pavilion);
+  const start = { ...spawn, x: pavilion.x, z: pavilion.z + pavilion.dir * 8.5 };
+  assert.deepEqual(new Motion(start, obstacles).pose, start);
+  assert.equal(landmarkAt(start), pavilion);
+  const sculptures = obstacles.filter((b) => (b.height ?? 0) >= 9);
+  assert.equal(sculptures.length, 4);
+  for (const s of sculptures) {
+    for (const b of buildings) {
+      assert.ok(Math.abs(b.x - s.x) >= (b.w + s.w) / 2 || Math.abs(b.z - s.z) >= (b.d + s.d) / 2);
+    }
+  }
+});
+
+test("each district keeps its gates, lighting, trees and sculpture in one static batch", () => {
+  for (const area of neighbourhoods) {
+    const shapes = new Shapes();
+    const batch = new Batch();
+    const group = new Group();
+    buildAvenue(area, batch, []);
+    batch.finish(shapes, group);
+    assert.ok(group.children.length > 0 && group.children.length <= 7);
+    for (const mesh of group.children) assert.ok(mesh instanceof InstancedMesh);
+    const bounds = new Box3().setFromObject(group);
+    assert.ok(bounds.min.x > area.x - 80 && bounds.max.x < area.x + 80);
+    assert.ok(bounds.min.z > area.z - 22 && bounds.max.z < area.z + 22);
+    shapes.dispose();
   }
 });

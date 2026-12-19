@@ -13,6 +13,7 @@ import { Site } from "./site"
 
 export function districts(root: Group, shapes: Shapes, obstacles: Obstacle[]) {
   const signs = new Wayfinding(28)
+  const details = obstacles.filter(b => b.height !== undefined)
   const sites = regions.map(area => new Site(area, signs, obstacles, shapes))
   const rotors: Group[] = []
   for (const site of sites) {
@@ -24,6 +25,10 @@ export function districts(root: Group, shapes: Shapes, obstacles: Obstacle[]) {
     if (site.area === southwest) sailRock(site)
     for (const lot of lots) {
       if (inside(site.area, lot.x, lot.z, 0)) site.ground.cast(lot.x, lot.z, 10, 10, 8)
+    }
+    for (const { x, z, w, d, height } of details) {
+      if (!height || !inside(site.area, x, z, 0)) continue
+      site.ground.cast(x, z, w, d, height)
     }
     site.finish()
     root.add(site.root)

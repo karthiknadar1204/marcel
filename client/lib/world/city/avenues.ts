@@ -3,6 +3,7 @@ import { neighbourhoods, type Neighbourhood } from "../layout"
 import type { Obstacle } from "../types"
 import { Wayfinding } from "./airport/signs"
 import { palm, planter } from "./promenade"
+import { corners } from "./squares"
 import { Batch, type Shapes } from "./shapes"
 
 const iron = "#23354f"
@@ -151,6 +152,7 @@ export function buildAvenue(area: Neighbourhood, b: Batch, obstacles: Obstacle[]
   if (area.id === "creative") return [gateway(b, area, 1, obstacles)]
   const { id, x, z } = area
   if (id !== "opensource") crossing(b, area)
+  corners(b, area, obstacles)
   for (const half of [-1, 1]) {
     const avenue = x + half * 44
     for (const side of [-1, 1]) {

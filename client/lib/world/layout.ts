@@ -44,6 +44,7 @@ export const landmarks = [
   { slot: lots.length + 1, x: 10, z: -57, dir: 1, name: "Marcel Café", label: "Open chat", panel: "chat" },
   { slot: lots.length + 2, x: -10, z: 57, dir: -1, name: "Vinyl Club", label: "City radio", panel: "menu" },
   { slot: lots.length + 3, x: 10, z: 57, dir: -1, name: "Atelier", label: "Style your avatar", panel: "avatar" },
+  { slot: lots.length + 4, x: -21, z: -42, dir: 1, name: "Discovery Pavilion", label: "Browse projects", panel: "discover" },
 ] as const satisfies readonly (Lot & { name: string; label: string; panel: string })[];
 
 export function landmarkAt(pose: Point) {

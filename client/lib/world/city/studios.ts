@@ -1,4 +1,5 @@
 import { Group, type Vector3 } from "three"
+import { discoveryPavilion } from "./squares"
 import { openPlot, pavilion } from "./pavilion"
 import type { Studio } from "../types"
 import { buildings, lots, landmarks, neighbourhoods, plotsPerNeighbourhood, type Lot } from "../layout"
@@ -180,6 +181,7 @@ function studio(b: Batch, lot: Lot) {
   const { slot, x, z, dir } = lot
   b.place(x, 0, z, dir === 1 ? 0 : Math.PI)
   store(b, slot)
+  if (slot >= lots.length && landmarks[slot - lots.length].panel === "discover") return discoveryPavilion(b)
   if (slot >= lots.length) {
     landmark(b, slot, 4.7)
     return 9.5

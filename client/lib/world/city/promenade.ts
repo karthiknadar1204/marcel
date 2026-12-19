@@ -41,7 +41,7 @@ export function palm(b: Batch, x: number, z: number, height: number) {
   for (let i = -1; i <= 1; i++) b.shape("rock", x + i * 0.24, height - 0.21, z + 0.18, 0.41, 0.51, 0.41, "#805137")
 }
 
-function tree(b: Batch, height: number, blossom: boolean) {
+export function tree(b: Batch, height: number, blossom: boolean) {
   b.shape("taper", 0, height * 0.31, 0, 0.47, height * 0.62, 0.47, "#734332")
   for (const side of [-1, 1]) {
     b.beam([0, height * 0.33, 0], [side * 0.96, height * 0.64, 0], 0.18, 0.21, "#734332")
