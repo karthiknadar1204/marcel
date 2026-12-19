@@ -1,0 +1,479 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7c748389-cf17-409e-b139-522f373d97a2",
+  "prevIds": [
+    "35626975-9fdc-40a3-bba9-ee67056c1d3e"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_events"
+      ],
+      "writes": [
+        "s|fk|public.world_events.world_events_slug_world_studios_slug_fkey",
+        "n|fk|public.world_events.world_events_slug_world_studios_slug_fkey",
+        "e|fk|public.world_events.world_events_slug_world_studios_slug_fkey",
+        "n|con|public.world_events.world_events_slug_world_studios_slug_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.world_events",
+        "n|sch|public",
+        "e|col|public.world_events.slug"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_votes"
+      ],
+      "writes": [
+        "s|fk|public.world_votes.world_votes_slug_world_studios_slug_fkey",
+        "n|fk|public.world_votes.world_votes_slug_world_studios_slug_fkey",
+        "e|fk|public.world_votes.world_votes_slug_world_studios_slug_fkey",
+        "n|con|public.world_votes.world_votes_slug_world_studios_slug_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.world_votes",
+        "n|sch|public",
+        "e|col|public.world_votes.slug"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_events"
+      ],
+      "writes": [
+        "s|tbl|public.world_events",
+        "n|tbl|public.world_events",
+        "e|tbl|public.world_events",
+        "n|rel|public.world_events",
+        "n|type|public.world_events"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_players"
+      ],
+      "writes": [
+        "s|tbl|public.world_players",
+        "n|tbl|public.world_players",
+        "e|tbl|public.world_players",
+        "n|rel|public.world_players",
+        "n|type|public.world_players"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_studios"
+      ],
+      "writes": [
+        "s|tbl|public.world_studios",
+        "n|tbl|public.world_studios",
+        "e|tbl|public.world_studios",
+        "n|rel|public.world_studios",
+        "n|type|public.world_studios"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_designs"
+      ],
+      "writes": [
+        "s|tbl|public.world_designs",
+        "n|tbl|public.world_designs",
+        "e|tbl|public.world_designs",
+        "n|rel|public.world_designs",
+        "n|type|public.world_designs"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_votes"
+      ],
+      "writes": [
+        "s|tbl|public.world_votes",
+        "n|tbl|public.world_votes",
+        "e|tbl|public.world_votes",
+        "n|rel|public.world_votes",
+        "n|type|public.world_votes"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "world_weeks"
+      ],
+      "writes": [
+        "s|tbl|public.world_weeks",
+        "n|tbl|public.world_weeks",
+        "e|tbl|public.world_weeks",
+        "n|rel|public.world_weeks",
+        "n|type|public.world_weeks"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"world_events\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"world_players\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"world_studios\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"world_designs\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"world_votes\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"world_weeks\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_events\",\"slug\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_events\",\"kind\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_events\",\"visitor\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_events\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_players\",\"user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_players\",\"profile\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_players\",\"pose\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_players\",\"saved\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_players\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"slug\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"slot\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"owner_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"project_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"url\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"token\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"verified_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"description\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"category\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"color\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"banner\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"visits\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"clicks\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_players\",\"progress\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"furniture\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_designs\",\"slug\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_designs\",\"owner_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_designs\",\"guest_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_designs\",\"project_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_designs\",\"design\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_designs\",\"banner\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_designs\",\"saved_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"guest_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"votes\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"last_vote_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_votes\",\"slug\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_votes\",\"voter\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_votes\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_weeks\",\"starts_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_weeks\",\"standings\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_weeks\",\"banner\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"submitted_url\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"world_studios\",\"guide\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"world_reports\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"world_studios_owner\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"world_studios_domain\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"world_designs_owner\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"world_designs_guest\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"world_designs_project\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"world_studios_guest\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"world_studios_queue\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"world_events\",\"world_events_slug_world_studios_slug_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"world_players\",\"world_players_user_id_users_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"world_studios\",\"world_studios_owner_id_users_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"world_studios\",\"world_studios_project_id_projects_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"world_designs\",\"world_designs_owner_id_users_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"world_designs\",\"world_designs_project_id_projects_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"world_votes\",\"world_votes_slug_world_studios_slug_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"world_events\",\"world_events_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"world_players\",\"world_players_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"world_studios\",\"world_studios_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"world_votes\",\"world_votes_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"world_designs\",\"world_designs_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"world_weeks\",\"world_weeks_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"world_studios\",\"world_studios_slot_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"world_studios\",\"world_studios_project_id_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"world_studios\",\"world_studios_url_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"world_studios\",\"world_studio_source\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"world_studios\",\"world_studio_slot\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"world_designs\",\"world_design_owner\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"world_studios\",\"world_studio_owner\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"world_studios\",\"world_studio_weekly_limit\"]"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { IconWorld } from "@tabler/icons-react";
+import { BlogLink } from "@/components/blog-link";
 import Link from "next/link";
 import type { WorkspaceUser } from "@/lib/api/session";
 import { Wordmark } from "@/components/wordmark";
@@ -32,9 +32,7 @@ export function Workspace({ children, user, project }: Props) {
             </>}
           </div>
           <div className="workspace-tools">
-            <Link className="world-entry" href={project ? "/world?project=" + project.id : "/world"} prefetch={false} aria-label="Marcel World">
-              <IconWorld size={17} /><span>World</span>
-            </Link>
+            <BlogLink />
             <AccountMenu workspace={user.workspaceSlug} name={user.name} email={user.email} />
           </div>
         </div>

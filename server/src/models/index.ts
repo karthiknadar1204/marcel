@@ -6,5 +6,4 @@ export * from './build';
 export * from './runtime';
 export * from './analytics';
 export * from './domain';
-export * from './world';
 export * from './cli';

@@ -7,13 +7,11 @@ import { githubRoutes } from './routes/github.routes';
 import { projectRoutes } from './routes/project.routes';
 import { servePreview } from './middleware/preview';
 import { sourceRoutes } from './routes/source.routes';
-import { worldRoutes } from './routes/world.routes';
 
 const app = new Hono();
 
 app.use('*', servePreview);
 app.get('/', c => c.text('Hello Hono!'));
-app.route('/api/world', worldRoutes);
 app.route('/api/github/source', sourceRoutes);
 app.route('/api/github', githubRoutes);
 app.route('/api/v1/cli', cliRoutes);
