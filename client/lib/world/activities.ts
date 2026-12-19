@@ -47,6 +47,21 @@ export const skyCircuit = [
   { x: 168, z: 59 },
   { x: 193, z: 18 },
 ];
+export const boatCircuit = [
+  { x: 48, z: 105 },
+  { x: 98, z: 119 },
+  { x: 120, z: 157 },
+  { x: 83, z: 188 },
+  { x: 20, z: 189 },
+  { x: -31, z: 161 },
+  { x: -78, z: 182 },
+  { x: -119, z: 143 },
+  { x: -86, z: 106 },
+  { x: -36, z: 95 },
+  { x: 0, z: 105 },
+];
+
+export const boatStartingLine: Pose = { ...spawn, x: 0, z: 105, y: -0.18, yaw: Math.PI / 2, mode: "boat" };
 export const startingLine: Pose = { ...spawn, x: 55, z: 14, mode: "car" };
 export const places: (Point & { name: string; yaw?: number })[] = [
   { name: "Marcel Airport", ...airport, yaw: Math.PI },
@@ -92,8 +107,12 @@ export function locationName({ x, z }: Point) {
 
 export class TimeTrial {
   readonly course;
-  constructor(readonly flight = false) {
-    this.course = flight ? skyCircuit : circuit;
+  readonly flight;
+  readonly boat;
+  constructor(mode: boolean | "boat" = false) {
+    this.flight = mode === true;
+    this.boat = mode === "boat";
+    this.course = this.flight ? skyCircuit : this.boat ? boatCircuit : circuit;
   }
   index = 0;
   elapsed = 0;
@@ -103,12 +122,14 @@ export class TimeTrial {
     if (this.finished) return;
     this.elapsed += dt;
     const flat = distance(pose, this.course[this.index]);
-    if (this.flight ? Math.hypot(flat, pose.y - 32) > 12 : flat > 5) return;
+    const gap = this.flight ? Math.hypot(flat, pose.y - 32) : flat;
+    if (gap > (this.flight ? 12 : this.boat ? 7 : 5)) return;
     this.index++;
     this.finished = this.index === this.course.length;
   }
 }
 
 export function displayTime(seconds: number) {
-  return Math.floor(seconds / 60) + ":" + (seconds % 60).toFixed(2).padStart(5, "0");
+  const ticks = Math.round(seconds * 100);
+  return Math.floor(ticks / 6000) + ":" + ((ticks % 6000) / 100).toFixed(2).padStart(5, "0");
 }

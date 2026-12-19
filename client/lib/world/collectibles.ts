@@ -43,7 +43,7 @@ export function markers(scene: T.Scene) {
       if (race) {
         const circuit = race.course,
           checkpoint = race.index;
-        gate.scale.setScalar(race.flight ? 4 : 1);
+        gate.scale.setScalar(race.flight ? 4 : race.boat ? 2 : 1);
         const pt = circuit[checkpoint],
           prev = circuit[(checkpoint + circuit.length - 1) % circuit.length];
         gate.position.set(pt.x, race.flight ? 32 : 1.45, pt.z);
