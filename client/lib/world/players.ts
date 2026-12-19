@@ -1,4 +1,5 @@
 import { CanvasTexture, Group, Sprite, SpriteMaterial, SRGBColorSpace } from "three";
+import { createReaction } from "./reactions";
 import { createActor } from "./actors";
 import { distance } from "./layout";
 import { ease, wrap } from "./motion";
@@ -28,12 +29,14 @@ function nameTag(name: string) {
 
 function peer(player: Player) {
   const actor = createActor(player.profile);
+  const reaction = createReaction(actor.root);
   const tag = nameTag(player.profile.name);
   actor.root.add(tag);
   const pose = { ...player.pose };
   let target = player.pose;
   return {
     root: actor.root,
+    react: reaction.show,
     move(next: Pose) {
       target = next;
     },
@@ -55,9 +58,11 @@ function peer(player: Player) {
       pose.mode = target.mode;
       pose.carColor = target.carColor;
       pose.emote = target.emote;
+      reaction.animate(tag.position.y + 0.9);
       actor.update(pose, t, dt);
     },
     dispose() {
+      reaction.clear();
       tag.material.map?.dispose();
       tag.material.dispose();
       actor.root.removeFromParent();
@@ -84,6 +89,7 @@ export function createPlayers() {
     move(id: string, pose: Pose) {
       players.get(id)?.move(pose);
     },
+    react(id: string, text: string) { players.get(id)?.react(text); },
     leave,
     update(t: number, dt: number, local: Pose) {
       for (const entry of players.values()) entry.update(t, dt, local);

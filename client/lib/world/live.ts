@@ -23,7 +23,7 @@ type Callbacks = {
   resetChat: () => void;
 };
 
-export function connectWorld(origin: string, initial: Profile, events: Callbacks) {
+export function connectWorld(origin: string, initial: Profile | null, events: Callbacks) {
   const peers = new Map<string, Player>();
   let profile = initial;
   let socket: WebSocket | undefined;
@@ -57,7 +57,7 @@ export function connectWorld(origin: string, initial: Profile, events: Callbacks
         clear();
         events.resetChat();
         for (const player of msg.players) join(player);
-        if (!online) send({ type: "join", profile, pose: events.pose() });
+        if (!online && profile) send({ type: "join", profile, pose: events.pose() });
         if (attempts) events.refresh();
         online = true;
         attempts = 0;

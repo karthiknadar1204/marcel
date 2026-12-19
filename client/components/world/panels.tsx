@@ -1,3 +1,4 @@
+import { People, QuickReactions } from "./social";
 import { Competition, Upvote } from "./competition";
 import { useEffect, useRef, useState } from "react";
 import { IconArrowUpRight, IconChevronRight, IconX } from "@tabler/icons-react";
@@ -199,6 +200,7 @@ function Chat({ w }: { w: WorldState }) {
         ))}
         <div ref={end} />
       </div>
+      <QuickReactions w={w}/>
       <form
         className="mw-line"
         onSubmit={(e) => {
@@ -222,7 +224,7 @@ function Chat({ w }: { w: WorldState }) {
 }
 
 function Panel({ w }: { w: WorldState }) {
-  const { panel, progress: p } = w;
+  const { panel } = w;
   switch (panel) {
     case "leaderboard":
     case "hall":
@@ -242,29 +244,7 @@ function Panel({ w }: { w: WorldState }) {
     case "chat":
       return <Chat w={w} />;
     case "people":
-      return (
-        <>
-          <p>
-            {w.hud.pose.room ? "In this studio" : "District " + (w.hud.pose.district + 1)} ·{" "}
-            {w.online ? "Live" : "Reconnecting"}
-          </p>
-          <div className="mw-row">
-            {p.profile.name}
-            <small>You</small>
-          </div>
-          {w.people.map((player) => (
-            <div key={player.id} className="mw-row">
-              <span>{player.profile.name}</span>
-              <button className="mw-secondary" onClick={() => w.mute(player.id)}>
-                Mute
-              </button>
-              <button className="mw-secondary" onClick={() => w.go({ ...player.pose, x: player.pose.x + 1 })}>
-                Join
-              </button>
-            </div>
-          ))}
-        </>
-      );
+      return <People w={w} />;
     case "collection":
     case "games":
       return <Activities w={w} />;
@@ -288,6 +268,7 @@ function Panel({ w }: { w: WorldState }) {
     case "gestures":
       return (
         <>
+          <QuickReactions w={w}/>
           {(["wave", "dance", "sit", "cheer"] as const).map((action) => (
             <button
               className="mw-row"

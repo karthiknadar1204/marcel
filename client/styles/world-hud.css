@@ -174,3 +174,8 @@
   text-overflow: ellipsis;
 }
 .mw-tile img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.mw-quick {display:flex; gap:6px; margin:8px 0 16px;}
+.mw-quick button {flex:1; min-height:42px; background:#f1f5f4; border-radius:16px; font-size:21px; color:#c73739;}
+.mw-quick button:hover {background:#e3eeeb;}
+.mw-player-dot {flex:none; width:10px; height:10px; border-radius:50%;}
+.mw-people-panel .mw-secondary {min-height:36px; padding:0 10px; font-size:12px;}

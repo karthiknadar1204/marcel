@@ -5,6 +5,7 @@ import { recreation } from "./recreation";
 import { atSea, runwayStart } from "./geography";
 import { createCrowd } from "./crowd";
 import * as T from "three";
+import { createReaction } from "./reactions";
 import { createActor } from "./actors";
 import { boatStartingLine, startingLine, souvenirs, TimeTrial } from "./activities";
 import { atmosphere } from "./atmosphere";
@@ -87,6 +88,7 @@ export function createGame(
   let carColor = initial.profile.color;
   const actor = createActor(initial.profile);
   const players = createPlayers();
+  const reaction = createReaction(actor.root);
   const items = markers(scene);
   const motion = new Motion(initial.pose, city.obstacles);
   motion.traffic = crowd.blocked;
@@ -278,6 +280,7 @@ export function createGame(
     const editing = room.stage !== scene;
     if (!editing) {
       actor.update(p, p.mode === "surf" || p.mode === "boat" || p.mode === "car" ? motion.time : elapsed, dt);
+      reaction.animate(p.y > 2 ? 4 : 2.55);
       players.update(elapsed, dt, p);
       const position = motion.room ? room.lens.position : actor.root.position;
       awards.update(elapsed, dt, position);
@@ -375,6 +378,10 @@ export function createGame(
     motion,
     controls,
     players,
+    react(id: string, text: string) {
+      if (id === "self") reaction.show(text);
+      else players.react(id, text);
+    },
     setProfile(profile: Progress["profile"]) {
       actor.setProfile(profile);
       carColor = profile.color;
@@ -514,6 +521,7 @@ export function createGame(
       cancelAnimationFrame(frame);
       abort.abort();
       observer.disconnect();
+      reaction.clear();
       actor.dispose();
       crowd.dispose();
       players.dispose();

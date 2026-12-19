@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createAudio } from "@/lib/world/audio";
 import { displayTime, souvenirs } from "@/lib/world/activities";
-import { personalDirectory, directoryData, updateStudio } from "@/lib/world/directory";
+import { isPick, personalDirectory, directoryData, updateStudio } from "@/lib/world/directory";
 import { createGame, initialHud, type Game } from "@/lib/world/engine";
 import { arrival, landmarks, lots, spawn } from "@/lib/world/layout";
 import { hallWinners, standings } from "@/lib/world/weekly";
@@ -47,7 +47,12 @@ export function useWorld(world: World | null, target: string, origin: string) {
     saved.pose = { ...saved.pose, district: 0 };
     if (saved.pose.room && !city.some((s) => s.slug === saved.pose.room)) saved.pose = { ...spawn };
     const dest = city.find((s) => s.slug === target || (project && s.projectId === project));
-    if (dest && !history.state?.worldArrival) saved.pose = arrival(dest.slot);
+    if (dest && !history.state?.worldArrival) {
+      const invitation = new URLSearchParams(location.search).get("enter") === "1";
+      saved.pose = invitation && (dest.status === "active" || isPick(dest))
+        ? { ...spawn, z: 3.5, room: dest.slug }
+        : arrival(dest.slot);
+    }
     return saved;
   });
   const [panel, setPanel] = useState<Panel>(() => {
@@ -90,6 +95,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
   const audio = useRef<ReturnType<typeof createAudio> | null>(null);
   const timer = useRef(0);
   const ignored = useRef(new Set<string>());
+  const [mutedPlayers, setMutedPlayers] = useState(new Set<string>());
   const studios = useMemo(() => personalDirectory(data, progress.draft), [data, progress.draft]);
   const pending = useRef(false);
   const rankings = useMemo(() => standings(data?.studios ?? []), [data]);
@@ -182,6 +188,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
   }
   function chat(id: string, name: string, text: string) {
     if (ignored.current.has(id)) return;
+    game.current?.react(id, text);
     setMessages((prev) => [...prev.slice(-49), { id, name, text }]);
   }
   function send(text: string) {
@@ -209,7 +216,13 @@ export function useWorld(world: World | null, target: string, origin: string) {
     }
   }
   function mute(id: string) {
+    if (ignored.current.delete(id)) {
+      setMutedPlayers(new Set(ignored.current));
+      toast("Player unmuted");
+      return;
+    }
     ignored.current.add(id);
+    setMutedPlayers(new Set(ignored.current));
     setMessages((prev) => prev.filter((m) => m.id !== id));
     toast("Player muted for this visit.");
   }
@@ -434,6 +447,7 @@ export function useWorld(world: World | null, target: string, origin: string) {
     messages,
     send,
     mute,
+    mutedPlayers,
     snapshot,
     offline: !data,
   };
