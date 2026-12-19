@@ -8,6 +8,7 @@ const ready = async (page: Page) => {
 
 test("a street click walks around the fountain and the arrival location survives refresh", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => localStorage.setItem("marcel:world:camera", "isometric"));
   await page.goto("/world");
   await ready(page);
   const place = page.locator(".mw-place");

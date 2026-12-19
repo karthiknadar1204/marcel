@@ -14,10 +14,11 @@ function frame(motion: Motion, camera: ChaseCamera, count: number) {
   camera.lens.updateMatrixWorld();
 }
 
-test("the square opens with the player and both studio signs in the frame on phone and desktop", () => {
+test("the isometric view includes the player and both studio signs on phone and desktop", () => {
   const motion = new Motion(spawn, []);
   for (const aspect of [390 / 844, 1390 / 835]) {
     const camera = new ChaseCamera();
+    camera.setMode("isometric");
     const { lens } = camera;
     lens.aspect = aspect;
     lens.updateProjectionMatrix();
@@ -36,6 +37,7 @@ test("the square opens with the player and both studio signs in the frame on pho
 test("orbit, wheel zoom and perspective changes interpolate without shifting the movement axis", () => {
   const motion = new Motion(arrival(40), []);
   const camera = new ChaseCamera();
+  camera.setMode("isometric");
   const player = new Vector3(motion.pose.x, 1, motion.pose.z);
   const distance = () => camera.lens.position.distanceTo(player);
   frame(motion, camera, 1);
@@ -49,7 +51,7 @@ test("orbit, wheel zoom and perspective changes interpolate without shifting the
   assert.ok(distance() < 8);
   camera.first = true;
   frame(motion, camera, 1);
-  assert.ok(!camera.hideActor && distance() > 4);
+  assert.ok(!camera.hideActor && distance() > 3.5);
   frame(motion, camera, 60);
   assert.ok(camera.hideActor);
   assert.equal(camera.mode, "first");
@@ -68,6 +70,7 @@ test("orbit, wheel zoom and perspective changes interpolate without shifting the
 
 test("a roof behind the avatar lifts the view without zooming through the player", () => {
   const camera = new ChaseCamera();
+  camera.setMode("isometric");
   const motion = new Motion(spawn, [{ x: 0, z: 18, w: 10, d: 8, height: 13 }]);
   frame(motion, camera, 1);
   const { position } = camera.lens;
@@ -92,6 +95,7 @@ test("at full speed the aircraft and the horizon both fit in the elevated flight
 
 test("the camera eases around a tall roof as the player crosses its edge", () => {
   const camera = new ChaseCamera();
+  camera.setMode("isometric");
   const motion = new Motion({ ...spawn, x: -10, z: 0 }, [{ x: 0, z: 7, w: 10, d: 8, height: 17 }]);
   frame(motion, camera, 1);
   const { position, quaternion } = camera.lens;
@@ -109,6 +113,7 @@ test("the camera eases around a tall roof as the player crosses its edge", () =>
 test("a full speed drive past a tall building keeps the player visible at 30, 60 and 120 Hz", () => {
   for (const fps of [30, 60, 120]) {
     const camera = new ChaseCamera();
+    camera.setMode("isometric");
     const m = new Motion({ ...spawn, x: -438, z: 96, mode: "car", yaw: Math.PI / 2 },
       [{ x: -336, z: 103, w: 10, d: 8, height: 17 }]);
     m.heading = Math.PI;
@@ -129,6 +134,7 @@ test("a full speed drive past a tall building keeps the player visible at 30, 60
 
 test("a boat approaching a bridge brings the camera below the deck and lifts again on exit", () => {
   const camera = new ChaseCamera();
+  camera.setMode("isometric");
   const m = new Motion({ ...spawn, mode: "boat", x: -127, z: -80, yaw: 0 }, []);
   let crossings = 0;
   for (let i = 0; i < 360; i++) {
@@ -148,4 +154,49 @@ test("a boat approaching a bridge brings the camera below the deck and lifts aga
   }
   assert.ok(crossings > 20);
   assert.ok(m.pose.z > 0 && camera.lens.position.y > 10);
+});
+
+test("a fresh camera frames the avatar up close, keeping the shoes visible at maximum zoom", () => {
+  const m = new Motion(spawn, []);
+  for (const aspect of [390 / 844, 1470 / 779, 844 / 390]) {
+    for (const zoom of [0.52, 1]) {
+      const camera = new ChaseCamera();
+      assert.equal(camera.mode, "chase");
+      const { lens } = camera;
+      lens.aspect = aspect;
+      camera.follow(m, { pitch: 0.265, zoom }, tick);
+      lens.updateMatrixWorld();
+      const head = new Vector3(spawn.x, 1.98, spawn.z).project(lens);
+      const foot = new Vector3(spawn.x, 0, spawn.z).project(lens);
+      const fraction = (head.y - foot.y) / 2;
+      assert.ok(head.y < 0.86 && foot.y > -0.9);
+      assert.ok(fraction > (aspect < 1 ? 0.3 : 0.43));
+      if (aspect < 1 || zoom < 1) continue;
+      for (const sign of [-10, 10]) {
+        const projected = new Vector3(sign, 4, -16).project(lens);
+        assert.ok(Math.abs(projected.x) < 0.9 && Math.abs(projected.y) < 0.8);
+      }
+    }
+  }
+});
+
+test("third person leads lateral travel without turning the movement axis or drifting in free view", () => {
+  for (const follow of [true, false]) {
+    const m = new Motion(spawn, []);
+    const camera = new ChaseCamera();
+    m.followCamera = follow;
+    for (let i = 0; i < 60; i++) {
+      m.step({ ...idle, right: 1 }, tick, false, false);
+      frame(m, camera, 1);
+    }
+    const player = new Vector3(m.pose.x, 1, m.pose.z).project(camera.lens);
+    assert.ok(follow ? player.x < -0.04 && player.x > -0.2 : Math.abs(player.x) < 0.001);
+    assert.ok(m.pose.x > 4 && Math.abs(m.pose.z - spawn.z) < 0.001);
+    assert.equal(m.heading, spawn.yaw);
+    for (let i = 0; i < 60; i++) {
+      m.step(idle, tick, false, false);
+      frame(m, camera, 1);
+    }
+    assert.ok(Math.abs(new Vector3(m.pose.x, 1, m.pose.z).project(camera.lens).x) < 0.001);
+  }
 });

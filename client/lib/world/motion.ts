@@ -32,6 +32,7 @@ function blocked(x: number, z: number, r: number, boxes: Obstacle[]) {
 export class Motion {
   pose: Pose;
   heading: number;
+  followCamera = true;
   room: Obstacle[] | null = null;
   readonly stunts = new Stunts();
   private flight = new Flight();
@@ -131,7 +132,7 @@ export class Motion {
     return mode === "surf" ? surfStart : mode === "boat" ? { x: 0, z: 76 } : { x: spawn.x, z: spawn.z };
   }
 
-  private fly(input: Input, dt: number, orbiting: boolean, first: boolean) {
+  private fly(input: Input, dt: number) {
     const p = this.pose;
     const altitude = Math.max(28 + Math.max(p.speed, 0) * 0.38, 28 + 30 * skyline(p));
     p.y += (altitude - p.y) * ease(p.y < 24 ? 2.1 : 1.15, dt);
@@ -144,7 +145,6 @@ export class Motion {
     p.yaw = wrap(p.yaw - this.steering * 1.72 * dt);
     p.x = clamp(p.x + Math.sin(p.yaw) * p.speed * dt, -516, 516);
     p.z = clamp(p.z + Math.cos(p.yaw) * p.speed * dt, -516, 516);
-    if (!orbiting) this.heading = wrap(this.heading + wrap(p.yaw - this.heading) * ease(first ? 22 : 6, dt));
   }
 
   teleport(target: Pose) {
@@ -314,14 +314,18 @@ export class Motion {
   step(input: Input, dt: number, orbiting: boolean, firstPerson: boolean) {
     this.time += dt;
     const p = this.pose;
-    if (p.mode === "glide") return this.fly(input, dt, orbiting, firstPerson);
     const aircraft = isAircraft(p.mode);
-    if (aircraft) this.flight.step(p, input, dt);
+    if (p.mode === "glide") this.fly(input, dt);
+    else if (aircraft) this.flight.step(p, input, dt);
     else if (isVehicle(p.mode)) this.drive(input, dt);
     else this.walk(this.route.length ? this.followRoute(input) : input, dt);
-    if (isVehicle(p.mode) && !orbiting)
-      this.heading = wrap(this.heading + wrap(p.yaw - this.heading) * ease(firstPerson ? 24 : 6, dt));
-    if (aircraft) return;
+    if (!orbiting && (firstPerson || this.followCamera) && (isVehicle(p.mode) || this.route.length)) {
+      const turn = wrap(p.yaw - this.heading);
+      const rate = firstPerson ? 24 : this.route.length ? 4 : 6;
+      const limit = (firstPerson ? 8 : 3.6) * dt;
+      this.heading = wrap(this.heading + clamp(turn * ease(rate, dt), -limit, limit));
+    }
+    if (aircraft || p.mode === "glide") return;
     if (p.mode === "car") this.saveCheckpoint();
     this.advance(dt);
     if (p.mode === "boat") {

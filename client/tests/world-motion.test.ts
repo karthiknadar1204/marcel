@@ -4,7 +4,7 @@ import { arrival, lots, spawn } from "../lib/world/layout";
 import { regionalHeight } from "../lib/world/region";
 import { createWake } from "../lib/world/actors/wake";
 import { atSea, onLand } from "../lib/world/geography";
-import { Motion, idle } from "../lib/world/motion";
+import { Motion, idle, wrap } from "../lib/world/motion";
 
 const walk = { ...idle, forward: 1 };
 function move(motion: Motion, input: typeof walk, seconds: number) {
@@ -249,4 +249,37 @@ test("a shore exit considers both islands and recovery avoids checkpoints on the
   assert.ok(crossing.pose.x >= 118);
   crossing.recover();
   assert.ok(crossing.pose.x > 114 && !atSea(crossing.pose));
+});
+
+test("free camera and manual orbit hold the bearing, follow smoothly catches up to each vehicle", () => {
+  for (const mode of ["car", "boat", "surf", "glide", "helicopter", "plane"] as const) {
+    const motion = new Motion(spawn, []);
+    motion.change(mode);
+    const start = motion.pose.yaw;
+    const bearing = wrap(start - 2.8);
+    motion.heading = bearing;
+    motion.followCamera = false;
+    move(motion, idle, 0.5);
+    assert.equal(motion.heading, bearing);
+    motion.followCamera = true;
+    motion.step(idle, 1 / 120, true, false);
+    assert.equal(motion.heading, bearing);
+    motion.step(idle, 1 / 120, false, false);
+    assert.ok(motion.heading > bearing && motion.heading <= bearing + 0.031);
+    move(motion, idle, 2);
+    assert.ok(Math.abs(wrap(motion.heading - start)) < 0.001);
+  }
+});
+
+test("following a click route turns toward the destination without changing the arrival point", () => {
+  for (const follow of [true, false]) {
+    const m = new Motion(spawn, []);
+    m.followCamera = follow;
+    const goal = { x: 8, z: 9 };
+    assert.ok(m.walkTo(goal));
+    move(m, idle, 3);
+    assert.equal(m.destination, null);
+    assert.ok(Math.hypot(m.pose.x - goal.x, m.pose.z - goal.z) < 0.17);
+    assert.ok(Math.abs(m.heading - (follow ? Math.PI / 2 : spawn.yaw)) < 0.01);
+  }
 });
