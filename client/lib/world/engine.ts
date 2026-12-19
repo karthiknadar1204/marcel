@@ -1,17 +1,14 @@
-import { createAirshow } from "./airshow";
-import { createAwards, nearAward } from "./awards";
+import { createOutdoors } from "./outdoors";
+import { createViewport } from "./viewport";
+import { nearAward } from "./awards";
 import { projectPins } from "./project-pins";
-import { recreation } from "./recreation";
 import { atSea, runwayStart } from "./geography";
-import { createCrowd } from "./crowd";
 import * as T from "three";
 import { createReaction } from "./reactions";
 import { createActor } from "./actors";
 import { boatStartingLine, startingLine, souvenirs, TimeTrial } from "./activities";
-import { atmosphere } from "./atmosphere";
 import { ChaseCamera, type CameraMode } from "./camera";
 import { ViewTransition } from "./transition";
-import { createCity } from "./city";
 import { markers } from "./collectibles";
 import { Controls } from "./controls";
 import { studioHover } from "./hover";
@@ -66,8 +63,8 @@ export function createGame(
     alpha: false,
     powerPreference: "high-performance",
   });
-  const scene = new T.Scene();
-  const sky = atmosphere(scene);
+  const outside = createOutdoors(inDistrict(studios, initial.pose.district));
+  const { scene, sky, city, crowd, awards, airshow, activities } = outside;
   const camera = new ChaseCamera();
   const transition = new ViewTransition();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -77,14 +74,9 @@ export function createGame(
     if (localStorage.getItem(preferenceKey) === "chase") camera.setMode("chase");
   } catch {}
 
-  const city = createCity(scene, inDistrict(studios, initial.pose.district));
   const pins = projectPins(scene);
   pins.assign(inDistrict(studios, initial.pose.district));
-  const activities = recreation(scene);
   const room = studioRoom(scene);
-  const awards = createAwards(scene, city.obstacles);
-  const airshow = createAirshow(scene);
-  const crowd = createCrowd(scene, city.obstacles);
   let carColor = initial.profile.color;
   const actor = createActor(initial.profile);
   const players = createPlayers();
@@ -224,21 +216,8 @@ export function createGame(
     }
   }
   travel(initial.pose);
-  let pixelRatio = Math.min(window.devicePixelRatio, 1.6);
-  let frames = 0,
-    fps = 0,
-    lastMeasure = 0;
-  const resize = () => {
-    const w = canvas.clientWidth,
-      h = canvas.clientHeight;
-    if (!w || !h) return;
-    renderer.setDrawingBufferSize(w, h, Math.min(pixelRatio, Math.sqrt(3200000 / (w * h))));
-    camera.lens.aspect = w / h;
-    camera.lens.updateProjectionMatrix();
-  };
-  const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
-  resize();
+  let frames = 0, fps = 0, lastMeasure = 0, slowFrames = 0;
+  const viewport = createViewport(renderer, camera.lens);
   canvas.addEventListener("webglcontextlost", events.lost, { signal: abort.signal });
 
   let frame = 0,
@@ -315,20 +294,12 @@ export function createGame(
     events.move(p, now);
     if (!lastMeasure) lastMeasure = now;
     frames++;
+    if (dt > 0.032) slowFrames++;
     if (now - lastMeasure > 1500) {
       fps = Math.round((frames * 1000) / (now - lastMeasure));
-      frames = 0;
+      viewport.adapt(fps, slowFrames / frames);
+      frames = slowFrames = 0;
       lastMeasure = now;
-      const ratio =
-        fps < 43
-          ? Math.max(0.7, pixelRatio - 0.18)
-          : fps > 56
-            ? Math.min(window.devicePixelRatio, 1.6, pixelRatio + 0.06)
-            : pixelRatio;
-      if (ratio !== pixelRatio) {
-        pixelRatio = ratio;
-        resize();
-      }
     }
     if (now - hudTime >= 90) {
       hudTime = now;
@@ -369,7 +340,7 @@ export function createGame(
   function visibility() {
     cancelAnimationFrame(frame);
     controls.clear();
-    last = frames = lastMeasure = 0;
+    last = frames = slowFrames = lastMeasure = 0;
     if (!document.hidden) frame = requestAnimationFrame(update);
   }
   document.addEventListener("visibilitychange", visibility, { signal: abort.signal });
@@ -396,6 +367,7 @@ export function createGame(
       return true;
     },
     setNight: sky.setNight,
+    setQuality: viewport.setQuality,
     snapshot() {
       renderer.render(motion.room ? room.stage : scene, view);
       return new Promise<Blob>((resolve, reject) =>
@@ -520,21 +492,16 @@ export function createGame(
     dispose() {
       cancelAnimationFrame(frame);
       abort.abort();
-      observer.disconnect();
+      viewport.dispose();
       reaction.clear();
       actor.dispose();
-      crowd.dispose();
       players.dispose();
       target.geometry.dispose();
       target.material.dispose();
       items.dispose();
       pins.dispose();
-      activities.dispose();
-      airshow.dispose();
-      awards.dispose();
-      city.dispose();
       room.dispose();
-      sky.dispose();
+      outside.dispose();
       renderer.dispose();
     },
   };

@@ -1,3 +1,5 @@
+import { radioVolume } from "@/lib/world/audio";
+import { qualityModes, qualityPreference } from "@/lib/world/viewport";
 import { People, QuickReactions } from "./social";
 import { Competition, Upvote } from "./competition";
 import { useEffect, useRef, useState } from "react";
@@ -35,6 +37,8 @@ const titles = {
 function ControlsPanel({ w }: { w: WorldState }) {
   const { progress: p } = w;
   const [busy, setBusy] = useState(false);
+  const [volume, setVolume] = useState(radioVolume);
+  const [quality, setQuality] = useState(qualityPreference);
   async function login() {
     setBusy(true);
     sessionStorage.setItem("marcel:world:publish", "yes");
@@ -61,6 +65,9 @@ function ControlsPanel({ w }: { w: WorldState }) {
             Sign in with Google
           </button>
         )}
+        <Link className="mw-row" href="/world/tv" prefetch={false}>
+          World TV <small>Watch the city</small><IconChevronRight />
+        </Link>
         {w.hud.pose.mode === "car" && (
           <button className="mw-row" onClick={() => { w.runtime()?.recover(); w.close(); }}>
             Recover car{w.hud.race ? " and end race" : ""}<kbd>X</kbd>
@@ -78,6 +85,23 @@ function ControlsPanel({ w }: { w: WorldState }) {
         >
           City radio <b>{p.muted ? "Off" : "On"}</b>
         </button>
+        {!p.muted && <label className="mw-volume">
+          Volume
+          <input type="range" min={0} max={100} value={volume} onChange={e => {
+            const next = e.target.valueAsNumber;
+            setVolume(next);
+            w.sound()?.setVolume(next);
+          }}/>
+          <output>{volume}%</output>
+        </label>}
+        <div className="mw-quality" role="group" aria-label="Graphics quality">
+          {qualityModes.map(mode => (
+            <button key={mode} aria-pressed={mode === quality} onClick={() => {
+              setQuality(mode);
+              w.runtime()?.setQuality(mode);
+            }}>{mode}</button>
+          ))}
+        </div>
         {!w.failed && (
           <button
             className="mw-row"

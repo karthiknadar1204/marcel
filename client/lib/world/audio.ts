@@ -49,7 +49,19 @@ const scores: Record<Category | "coast", Score> = {
   },
 };
 
+const volumeKey = "marcel:world:volume";
+
+export function radioVolume() {
+  try {
+    const stored = localStorage.getItem(volumeKey);
+    const value = Number(stored);
+    if (stored && Number.isInteger(value) && value >= 0 && value <= 100) return value;
+  } catch {}
+  return 65;
+}
+
 export function createAudio() {
+  let level = radioVolume();
   let ctx: AudioContext | undefined;
   let loop: ReturnType<typeof setTimeout> | undefined;
   let step = 0;
@@ -57,14 +69,14 @@ export function createAudio() {
   let score = scores.coast;
 
   function tone(hz: number, volume: number, duration: number, voice: OscillatorType) {
-    if (!ctx || !enabled || ctx.state !== "running") return;
+    if (!ctx || level === 0 || !enabled || ctx.state !== "running") return;
     const wave = ctx.createOscillator();
     const env = ctx.createGain();
     const t = ctx.currentTime;
     wave.type = voice;
     wave.frequency.value = hz;
     env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(volume, t + 0.02);
+    env.gain.linearRampToValueAtTime(Math.max(0.0001, volume * level / 65), t + 0.02);
     env.gain.exponentialRampToValueAtTime(0.0001, t + duration);
     wave.connect(env).connect(ctx.destination);
     wave.start(t);
@@ -99,6 +111,10 @@ export function createAudio() {
 
   return {
     toggle,
+    setVolume(value: number) {
+      level = value;
+      try { localStorage.setItem(volumeKey, String(value)); } catch {}
+    },
     locate(pose: Pose, studios: Studio[]) {
       const studio = pose.room ? studios.find((s) => s.slug === pose.room) : undefined;
       const point = studio ? lots[studio.slot] : pose;

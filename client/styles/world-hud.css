@@ -179,3 +179,8 @@
 .mw-quick button:hover {background:#e3eeeb;}
 .mw-player-dot {flex:none; width:10px; height:10px; border-radius:50%;}
 .mw-people-panel .mw-secondary {min-height:36px; padding:0 10px; font-size:12px;}
+.mw-quality {display:flex; gap:3px; padding:4px; border-radius:20px; background:#edf3f4;}
+.mw-quality button {flex:1; font-size:12px; font-weight:560; min-height:33px; border-radius:18px;}
+.mw-quality button[aria-pressed=true] {background:white; box-shadow:0 1px 6px #13444824;}
+.mw-volume {display:flex; align-items:center; gap:12px; padding:0 8px; font-size:13px; color:#49626b;}
+.mw .mw-volume input[type=range] {min-width:0; padding:0; accent-color:var(--sea); flex:1;}
