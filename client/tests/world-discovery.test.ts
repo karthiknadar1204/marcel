@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { directory, showcase } from "../lib/world/directory";
+import { directory, personalDirectory, showcase } from "../lib/world/directory";
 import { explore, guideAnswers } from "../lib/world/discovery";
 import type { Studio } from "../lib/world/types";
 import { areaForSlot } from "../lib/world/weekly";
@@ -62,4 +62,18 @@ test("studio answers use only published guide fields, descriptions and exhibit n
   const guide = { maker: "Ana", update: "New editor", canHelp: "Design", lookingFor: "Beta readers" };
   assert.deepEqual(guideAnswers({ ...studio, guide }).map(item => item.answer),
     ["Ana", "New editor", "Beta readers", "Design"]);
+});
+
+test("personal previews use spare plots before displacing a public city pick", () => {
+  const project = { id: "id", name: "Private site", url: "https://owner.example.org/" };
+  const me = { id: "a", name: "Owner", workspaceSlug: "owner", projects: [project], profile: null, pose: null, saved: [] };
+  const personal = personalDirectory({ me, studios: [] }, null);
+  assert.deepEqual(explore(personal, "", "All", "", []), directory([], null));
+  assert.deepEqual(explore(personal, "private", "All", "", []), []);
+  const studios = Array.from({ length: 99 }, (_, i) => ({
+    ...showcase[1], slug: "studio-" + i, slot: i + 1, url: "https://project" + i + ".example.org/",
+  }));
+  const full = personalDirectory({ me, studios }, null);
+  assert.equal(full.length, 100);
+  assert.equal(full.find(s => s.projectId === project.id)?.slot, 0);
 });

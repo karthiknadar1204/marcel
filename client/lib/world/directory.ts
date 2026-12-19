@@ -52,11 +52,14 @@ export function personalDirectory(world: World | null, draft: Studio | null) {
   const published = new Set([...studios, ...(world?.mine ?? [])].map((s) => s.projectId));
   const occupied = new Set(studios.map((s) => s.slot));
 
-  for (const project of world?.me?.projects ?? []) {
+  if (!world?.me?.projects.length) return directory(studios, draft);
+  const reserved = new Set(directory(studios, draft).map(s => s.slot));
+  for (const project of world.me.projects) {
     if (published.has(project.id)) continue;
-    const slot = freeSlot(occupied, "saas");
+    const slot = freeSlot(reserved, "saas") ?? freeSlot(occupied, "saas");
     if (slot === undefined) break;
     occupied.add(slot);
+    reserved.add(slot);
     studios.push({
       name: project.name,
       url: project.url,
