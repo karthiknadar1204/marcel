@@ -45,6 +45,7 @@ export class Shapes {
         mesh.setColorAt(i, color)
       }
       mesh.matrixAutoUpdate = false
+      mesh.matrixWorldNeedsUpdate = true
       mesh.computeBoundingSphere()
       this.instances.add(mesh)
       group.add(mesh)
