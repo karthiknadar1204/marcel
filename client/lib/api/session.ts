@@ -1,12 +1,11 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { sessionRequest } from "./request";
+import { workspaceSlugPattern } from "@/lib/workspace-slug";
 
 export type WorkspaceUser = { name: string; email: string; workspaceSlug: string };
 type Session = { user: WorkspaceUser };
 type LoginPath = "/login" | "/login?next=import";
-
-const workspaceSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{4,}$/;
 
 export async function getSession(): Promise<Session | null | "unavailable"> {
   const response = await sessionRequest("/api/auth/get-session").catch(() => undefined);

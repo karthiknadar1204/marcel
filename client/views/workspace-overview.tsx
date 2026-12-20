@@ -12,7 +12,7 @@ export function WorkspaceOverview({ workspace, query }: { workspace: string; que
       <h1>Projects</h1>
       <Link className={buttonVariants({ size: "lg" })} href={`/${workspace}/import`}><IconPlus />Import project</Link>
     </div>
-    <ListTools kind="projects" query={query} />
+    <ListTools kind="projects" query={query} workspace={workspace} />
     <Suspense key={query} fallback={<ProjectListSkeleton />}>
       <WorkspaceProjects workspace={workspace} query={query} />
     </Suspense>

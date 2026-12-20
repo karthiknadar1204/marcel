@@ -1,0 +1,1 @@
+export const workspaceSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{4,}$/;

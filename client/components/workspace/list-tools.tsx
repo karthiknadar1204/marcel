@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { buildStatuses, type ListKind } from "@/lib/list-query";
+import { AgentPrompt } from "./agent-prompt";
 
 const status = { key: "status", label: "Status", values: [
   ["", "All statuses"], ...buildStatuses.map(value => [value, value[0].toUpperCase() + value.slice(1)]),
@@ -21,7 +22,10 @@ const fields = {
   ],
 };
 
-export function ListTools({ kind, query }: { kind: ListKind; query: string }) {
+type Props = { query: string } & ({ kind: "projects"; workspace: string } | { kind: Exclude<ListKind, "projects"> });
+
+export function ListTools(props: Props) {
+  const { kind, query } = props;
   const router = useRouter();
   const path = usePathname();
   const input = useRef<HTMLInputElement>(null);
@@ -100,6 +104,7 @@ export function ListTools({ kind, query }: { kind: ListKind; query: string }) {
       <Button variant="ghost" size="icon-sm" aria-label="Grid view" aria-pressed={!list} onClick={() => update({ layout: "" })}><IconLayoutGrid /></Button>
       <Button variant="ghost" size="icon-sm" aria-label="List view" aria-pressed={list} onClick={() => update({ layout: "list" })}><IconList /></Button>
     </div>}
+    {props.kind === "projects" && <AgentPrompt workspace={props.workspace} />}
     {count > 0 && <div className="filter-tags">{filters.map(({ key, values }) => {
       const value = params.get(key);
       return value && <Button key={key} variant="secondary" size="sm" onClick={() => update({ [key]: "" })}>
