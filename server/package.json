@@ -1,6 +1,7 @@
 {
   "name": "server",
   "scripts": {
+    "start": "bun run src/index.ts",
     "dev": "bun run --watch src/index.ts",
     "worker": "bun run src/workers/deployment.worker.ts",
     "configure-analytics": "bun run scripts/configure-analytics.ts",

@@ -96,7 +96,7 @@ export async function projectArchive(userId: string, id: string, headers: Header
   const access = await resolveRepository(headers, project.githubAccountId, project.repositoryId);
   try {
     const { repo, githubInstallationId, token } = access;
-    const source = githubInstallationId && process.env.GITHUB_APP_PRIVATE_KEY_PATH
+    const source = githubInstallationId && (process.env.GITHUB_APP_PRIVATE_KEY || process.env.GITHUB_APP_PRIVATE_KEY_PATH)
       ? await installationSource(repo.fullName, repo.id, githubInstallationId)
       : new GitHubSource(repo.fullName, token);
     const archive = await source.archive(project.source.sha);

@@ -11,7 +11,7 @@ import { sourceRoutes } from './routes/source.routes';
 const app = new Hono();
 
 app.use('*', servePreview);
-app.get('/', c => c.text('Hello Hono!'));
+app.get('/', c => c.json({ service: 'marcel-api', status: 'ok' }));
 app.route('/api/github/source', sourceRoutes);
 app.route('/api/github', githubRoutes);
 app.route('/api/v1/cli', cliRoutes);
