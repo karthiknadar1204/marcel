@@ -2,6 +2,7 @@ import { CloudFrontClient, CreateDistributionCommand, GetDistributionConfigComma
   UpdateDistributionCommand, DeleteDistributionCommand, waitUntilDistributionDeployed } from '@aws-sdk/client-cloudfront';
 
 import { awsConfig } from './build-stack';
+import { siteRouting } from './site-routing';
 
 export const cdn = new CloudFrontClient({ ...awsConfig, region: 'us-east-1' });
 
@@ -18,21 +19,9 @@ export async function distribution(projectId: string, signal?: AbortSignal) {
 export async function productionDomain(projectId: string, origin: string) {
   const existing = await distribution(projectId);
   if (existing?.DomainName) return existing.DomainName;
-  const behavior = { TargetOriginId: 'site', ViewerProtocolPolicy: 'redirect-to-https' as const, Compress: true };
   const { Distribution } = await cdn.send(new CreateDistributionCommand({ DistributionConfig: {
     CallerReference: projectId, Comment: 'Marcel ' + projectId, Enabled: true, HttpVersion: 'http2and3',
-    Origins: { Quantity: 1, Items: [{
-      Id: 'site', DomainName: origin, CustomOriginConfig: { HTTPPort: 80, HTTPSPort: 443, OriginProtocolPolicy: 'https-only',
-        OriginSslProtocols: { Quantity: 1, Items: ['TLSv1.2'] } },
-    }] },
-    DefaultCacheBehavior: {
-      ...behavior, CachePolicyId: '4135ea2d-6df8-44a3-9df3-4b5a84be39ad',
-      OriginRequestPolicyId: 'b689b0a8-53d0-40ab-baf2-68738e2966ac',
-      AllowedMethods: { Quantity: 7, Items: ['GET', 'HEAD', 'OPTIONS', 'PUT', 'POST', 'PATCH', 'DELETE'] },
-    },
-    CacheBehaviors: { Quantity: 1, Items: [{
-      ...behavior, PathPattern: '/_next/static/*', CachePolicyId: '658327ea-f89d-4fab-a63d-7e88639e58f6',
-    }] },
+    ...siteRouting(origin, null),
   } }));
   return Distribution!.DomainName!;
 }

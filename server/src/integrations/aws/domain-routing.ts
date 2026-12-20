@@ -1,9 +1,11 @@
 import {
   CreateDistributionCommand, CreateFunctionCommand, DeleteFunctionCommand, DescribeFunctionCommand,
+  GetDistributionConfigCommand, UpdateDistributionCommand,
   ListConnectionGroupsCommand, ListDistributionsByConnectionModeCommand, PublishFunctionCommand, UpdateFunctionCommand,
 } from '@aws-sdk/client-cloudfront';
 import { cdn, destroyDistribution } from './cdn';
 import { productionOrigin } from './runtime';
+import { addStaticRoute, hasStaticRoute, siteRouting } from './site-routing';
 
 const name = (projectId: string) => 'marcel-domains-' + projectId;
 const comment = (projectId: string) => 'Marcel domains ' + projectId;
@@ -72,26 +74,27 @@ async function template(projectId: string) {
   } while (Marker);
 }
 
+async function upgradeTemplate(Id: string) {
+  const { DistributionConfig, ETag } = await cdn.send(new GetDistributionConfigCommand({ Id }));
+  if (!DistributionConfig || !ETag) throw new Error('Missing CloudFront template configuration.');
+  const updated = addStaticRoute(DistributionConfig);
+  if (updated === DistributionConfig) return;
+  await cdn.send(new UpdateDistributionCommand({ Id, IfMatch: ETag, DistributionConfig: updated }));
+}
+
 export async function ensureTemplate(projectId: string) {
   const existing = await template(projectId);
-  if (existing?.Id) return existing.Id;
-  const DomainName = await productionOrigin(projectId);
-  const FunctionARN = await publishRedirects(projectId, [], null);
+  if (existing?.Id) {
+    if (!hasStaticRoute(existing)) await upgradeTemplate(existing.Id);
+    return existing.Id;
+  }
+  const origin = await productionOrigin(projectId);
+  const redirectArn = await publishRedirects(projectId, [], null);
   const { Distribution } = await cdn.send(new CreateDistributionCommand({ DistributionConfig: {
     ConnectionMode: 'tenant-only', CallerReference: name(projectId), Comment: comment(projectId), Enabled: true,
     HttpVersion: 'http2and3',
     ViewerCertificate: { CloudFrontDefaultCertificate: true, MinimumProtocolVersion: 'TLSv1.2_2025' },
-    Origins: { Quantity: 1, Items: [{
-      Id: 'site', DomainName, CustomOriginConfig: { HTTPPort: 80, HTTPSPort: 443, OriginProtocolPolicy: 'https-only',
-        OriginSslProtocols: { Quantity: 1, Items: ['TLSv1.2'] } },
-    }] },
-    DefaultCacheBehavior: {
-      TargetOriginId: 'site', ViewerProtocolPolicy: 'redirect-to-https', Compress: true,
-      CachePolicyId: '4135ea2d-6df8-44a3-9df3-4b5a84be39ad',
-      OriginRequestPolicyId: 'b689b0a8-53d0-40ab-baf2-68738e2966ac',
-      AllowedMethods: { Quantity: 7, Items: ['GET', 'HEAD', 'OPTIONS', 'PUT', 'POST', 'PATCH', 'DELETE'] },
-      FunctionAssociations: { Quantity: 1, Items: [{ EventType: 'viewer-request', FunctionARN }] },
-    },
+    ...siteRouting(origin, redirectArn),
   } }));
   return Distribution!.Id!;
 }
