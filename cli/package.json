@@ -1,8 +1,23 @@
 {
   "name": "@karthiknadar1204/marcel-cli",
-  "version": "0.1.1",
-  "description": "Link GitHub projects and deploy them to Marcel",
-  "homepage": "https://deploymarcel.space",
+  "version": "0.1.2",
+  "description": "Deploy GitHub projects to Marcel, share previews, manage custom domains, and check web analytics from the CLI.",
+  "keywords": [
+    "marcel",
+    "cli",
+    "deploy",
+    "deployment",
+    "hosting",
+    "github",
+    "nextjs",
+    "static-hosting",
+    "preview-deployments",
+    "custom-domains",
+    "web-analytics",
+    "ci-cd",
+    "coding-agents"
+  ],
+  "homepage": "https://deploymarcel.space/docs",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/karthiknadar1204/marcel.git",
