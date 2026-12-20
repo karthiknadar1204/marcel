@@ -1,6 +1,6 @@
 {
   "name": "@karthiknadar1204/marcel-cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Link GitHub projects and deploy them to Marcel",
   "homepage": "https://deploymarcel.space",
   "repository": {
