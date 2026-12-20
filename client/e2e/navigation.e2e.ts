@@ -12,4 +12,19 @@ for (const width of [375, 1440]) {
     await nav.getByRole("link", { name: "Sign in" }).click();
     await expect(page.getByRole("heading", { name: "Sign in to Marcel" })).toBeVisible();
   });
+
+  test(`policies are public from home and sign-in at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 820 });
+    for (const [label, path] of [["Privacy Policy", "/privacy"], ["Terms of Service", "/terms"]]) {
+      await page.goto("/");
+      await page.getByRole("contentinfo").getByRole("link", { name: label }).click();
+      await expect(page).toHaveURL(path);
+      expect((await page.reload())?.status()).toBe(200);
+      await expect(page.getByRole("heading", { level: 1, name: label })).toBeVisible();
+      await expect(page.getByRole("article").locator('a[href^="mailto:"]')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.getByRole("link", { name: "Sign in" }).click();
+      await expect(page.getByRole("link", { name: label })).toHaveAttribute("href", path);
+    }
+  });
 }

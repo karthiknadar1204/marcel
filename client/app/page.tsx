@@ -73,7 +73,11 @@ export default function Home() {
       <footer className="landing-footer">
         <div className="landing-width footer-inner">
           <Wordmark />
-          <a href={repository}>View source on GitHub <IconArrowUpRight aria-hidden="true" /></a>
+          <nav aria-label="Footer">
+            <Link href="/privacy">Privacy Policy</Link>
+            <Link href="/terms">Terms of Service</Link>
+            <a href={repository}>GitHub <IconArrowUpRight aria-hidden="true" /></a>
+          </nav>
         </div>
       </footer>
     </div>

@@ -32,6 +32,10 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
           <p className="login-intro">Continue to your workspace.</p>
           <ProviderButtons initialError={message} callbackURL={paths?.device ?? `/dashboard${suffix}`}
             errorCallbackURL={paths?.login ?? (next === "import" ? "/login?next=import" : "/login")} />
+          <p className="login-legal">
+            By continuing, you agree to the <Link href="/terms">Terms of Service</Link>.
+            Read our <Link href="/privacy">Privacy Policy</Link> to see how we use your data.
+          </p>
         </div>
       </main>
     </div>

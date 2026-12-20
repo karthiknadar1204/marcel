@@ -41,6 +41,9 @@
 .provider-button:disabled { opacity: .64; }
 .provider-button svg, .provider-button img { width: 21px; height: 21px; }
 .auth-note { color: #a4a4a4; font-size: .82rem; margin-top: .2rem; }
+.login-legal { margin-top: 1.5rem; color: #a4a4a4; font-size: .8125rem; line-height: 1.65; text-wrap: pretty; }
+.login-legal a { color: #e5e5e5; text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; }
+.login-legal a:hover { color: white; }
 .auth-error { color: #f2cccc; font-size: .875rem; margin-top: .65rem; }
 @media (max-width: 480px) {
   .account-header { min-height: 3.85rem; }
