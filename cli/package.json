@@ -2,6 +2,15 @@
   "name": "@karthiknadar1204/marcel-cli",
   "version": "0.1.0",
   "description": "Link GitHub projects and deploy them to Marcel",
+  "homepage": "https://deploymarcel.space",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/karthiknadar1204/marcel.git",
+    "directory": "cli"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "bin": {
     "marcel": "dist/index.js"
@@ -13,10 +22,10 @@
     "node": ">=22.14"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/package-skill.mjs",
     "check": "tsc --noEmit",
     "test": "npm run build && node --test tests/*.test.mjs",
-    "prepack": "npm run build && node scripts/package-skill.mjs"
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { schemaCommand } from './commands/schema.js';
+import { skillCommand } from './commands/skill.js';
 import { Command, CommanderError } from 'commander';
 import { readFileSync } from 'node:fs';
 import { analyticsCommands } from './commands/analytics.js';
@@ -23,6 +24,7 @@ const program = new Command().name('marcel').version(version)
 let help = '';
 program.configureOutput({ writeErr: () => {}, ...(machine && { writeOut: (text: string) => { help += text; } }) });
 schemaCommand(program);
+skillCommand(program);
 authCommands(program);
 projectCommands(program);
 deploymentCommands(program);
