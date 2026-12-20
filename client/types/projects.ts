@@ -2,7 +2,14 @@ import type { BuildSettings } from "./build";
 
 export type VariableTarget = "both" | "production" | "preview";
 export type Variable = { key: string; target: VariableTarget };
-export type ProjectSummary = { id: string; name: string; root: string; repository: string };
+export type ProjectSummary = {
+  id: string;
+  name: string;
+  root: string;
+  repository: string;
+  deletionRequestedAt: string | null;
+  deletionError: string | null;
+};
 export type ProjectCard = ProjectSummary & {
   framework: string | null;
   productionUrl: string | null;
@@ -98,6 +105,7 @@ export type Deployment = DeploymentSummary & Pick<SourceDetails, "framework" | "
   failureReason: string | null;
 };
 export type Project = ProjectSummary & ProjectSource & {
+  customDomains: string[];
   buildSettings: BuildSettings | null;
   automaticBuilds: boolean;
   fallback: ReadyDeployment | null;

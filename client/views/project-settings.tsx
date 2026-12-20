@@ -46,7 +46,7 @@ export async function ProjectSettings({ workspace, id, editing }: Props) {
         buildCommand: project.source.buildCommand, outputDirectory: project.source.outputDirectory }} />
     <div className="project-management">
       {project.source && <a className="guide-link" href={`/api/projects/${project.id}/archive`} download><IconDownload />Download source</a>}
-      <DeleteProject workspace={workspace} id={project.id} name={project.name} />
+      <DeleteProject workspace={workspace} id={project.id} name={project.name} domains={project.customDomains} />
     </div>
   </div>;
 }

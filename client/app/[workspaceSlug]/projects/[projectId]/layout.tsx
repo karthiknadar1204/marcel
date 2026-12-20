@@ -1,5 +1,6 @@
 import { releaseOptions } from "@/lib/runtime";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { ProjectOverviewSkeleton } from "@/components/workspace/workspace-skeletons";
 import { SessionUnavailable } from "@/components/auth/session-unavailable";
 import { Workspace } from "@/components/workspace/workspace";
@@ -20,6 +21,7 @@ export default async function ProjectLayout({ params, children }: LayoutProps<"/
 async function ProjectFrame({ user, projectId, children }: { user: WorkspaceUser; projectId: string; children: React.ReactNode }) {
   const project = await getProject(projectId);
   const workspaceSlug = user.workspaceSlug;
+  if (project?.deletionRequestedAt) redirect(`/${workspaceSlug}`);
   if (!project) return <Workspace user={user}><p role="alert">Couldn’t load the project. <a href={`/${workspaceSlug}/projects/${projectId}`}>Try again</a></p></Workspace>;
 
   return <Workspace user={user} project={{ id: project.id, name: project.name,

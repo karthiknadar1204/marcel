@@ -25,7 +25,11 @@ export async function deleteProject(workspace: string, id: string) {
   if (!user) return sessionError;
   const response = await mutateProject(id, "DELETE");
   if (response === null || response?.status === 401) redirect("/login");
-  if (!response?.ok && response?.status !== 404) return "Couldn’t delete this project. Try again.";
+  if (!response) return "Couldn’t confirm deletion. Refresh the workspace to check the project’s status.";
+  if (!response.ok && response.status !== 404) {
+    const result = await response.json().catch(() => null);
+    return typeof result?.error === "string" ? result.error : "Couldn’t delete this project. Try again.";
+  }
   const path = `/${user.workspaceSlug}`;
   revalidatePath(path, "layout");
   redirect(path);

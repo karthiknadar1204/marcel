@@ -6,9 +6,26 @@ import { targetLabels, type ProjectCard } from "@/types/projects";
 import { DeploymentStatus, DeploymentTime } from "@/components/deployments/deployment-summary";
 import { ProjectIcon } from "./project-icon";
 import { ProjectMenu } from "./project-menu";
+import { DeletionRefresh } from "./deletion-refresh";
+import { Spinner } from "@/components/ui/spinner";
 
 function Card({ project, path }: { project: ProjectCard; path: string }) {
   const { name, repository, productionUrl, latestId, latestStatus, createdAt, environment } = project;
+  if (project.deletionRequestedAt) return <li className="workspace-panel project-tile" role="status">
+    <div className="tile-heading">
+      <ProjectIcon framework={project.framework} />
+      <div className="min-w-0">
+        <h2 className="truncate">{name}</h2>
+        <span className="tile-domain">Deleting project</span>
+      </div>
+    </div>
+    <div className="tile-tools"><Spinner /></div>
+    <div className="tile-activity text-sm text-muted-foreground">
+      {project.deletionError
+        ? <p className="wrap-anywhere text-amber-300">{project.deletionError} Marcel will retry automatically.</p>
+        : <p>Disconnecting custom domains. You can leave this page.</p>}
+    </div>
+  </li>;
   return <li className="workspace-panel project-tile">
     <div className="tile-heading">
       <ProjectIcon framework={project.framework} />
@@ -55,6 +72,7 @@ export async function WorkspaceProjects({ workspace, query }: { workspace: strin
       <p><Link className="underline" href={path + "/import"}>Import a GitHub repository</Link> to get started.</p></div>
   </section>;
   return <>
+    {result.projects.some(project => project.deletionRequestedAt) && <DeletionRefresh />}
     <ul className="project-grid" data-layout={params.get("layout")}>
       {result.projects.map(project => <Card key={project.id} project={project} path={`${path}/projects/${project.id}`} />)}
     </ul>
