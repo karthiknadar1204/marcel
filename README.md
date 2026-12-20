@@ -2,7 +2,7 @@
 
 Deploy a GitHub commit to a preview URL, check the build logs, and decide when it goes live. Marcel hosts static sites and server-rendered Next.js apps. You can use the dashboard, the CLI, or your coding agent.
 
-**[Open Marcel](https://deploymarcel.space)** · [Install the CLI](https://www.npmjs.com/package/@karthiknadar1204/marcel-cli) · [Agent setup](https://deploymarcel.space/get-started.md) · [How it works](#how-a-deployment-works)
+**[Open Marcel](https://deploymarcel.space)** · [CLI docs](https://deploymarcel.space/docs) · [npm](https://www.npmjs.com/package/@karthiknadar1204/marcel-cli) · [Agent setup](https://deploymarcel.space/get-started.md) · [How it works](#how-a-deployment-works)
 
 ![Marcel showing the production deployment of kitkat.blog, its Git commit, domains, and request metrics](docs/project-overview.png)
 

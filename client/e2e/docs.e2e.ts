@@ -87,3 +87,12 @@ test("every command has a public reference with matching usage and flags", async
   }
   expect((await request.get("/docs/commands/does-not-exist")).status()).toBe(404);
 });
+
+test("the reference distinguishes a runnable command from its subcommand", async ({ page }) => {
+  await page.goto("/docs/commands/traces");
+  await expect(page.locator(".docs-usage")).toHaveText("marcel traces [options]");
+  await expect(page.getByRole("link", { name: /marcel traces inspect/ })).toBeVisible();
+  await page.getByRole("link", { name: /marcel traces inspect/ }).click();
+  await expect(page.locator(".docs-snippet code")).toHaveText("marcel traces inspect REQUEST_ID");
+  await expect(page.getByRole("button", { name: "Copy command" })).toBeVisible();
+});

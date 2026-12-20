@@ -249,6 +249,9 @@
   .workflow-intro > p { margin-top: .75rem; max-width: 27rem; }
 }
 @media (max-width: 360px) {
+  .masthead nav { gap: .65rem; }
+  .masthead .header-sign-in { padding-inline: .65rem; }
+  .masthead .blog-link svg { display: none; }
   .masthead .wordmark { gap: .38rem; font-size: 1.4rem; }
   .launch-actions { gap: .45rem; }
   .launch-actions a { font-size: .85rem; padding-inline: .9rem; }

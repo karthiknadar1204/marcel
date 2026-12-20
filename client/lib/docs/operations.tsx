@@ -2,52 +2,53 @@ import Link from "next/link";
 import { Snippet } from "@/components/docs/snippet";
 import type { Guide } from "./guide";
 
-export const operations: Guide[] = [
-  {
-    slug: "domains", label: "Custom domains", title: "Connect a custom domain",
-    description: "Point a hostname you control at your production release. Your DNS provider stores the records, and Marcel checks them and sets up HTTPS.",
-    sections: [
-      {
-        id: "add", title: "Add the hostname",
-        body: <>
-          <p>Check that production has a live deployment and your sign-in allows domain changes. Replace <code>blog.example.com</code> with your hostname.</p>
-          <Snippet>{`marcel production
+export const domains: Guide = {
+  slug: "domains", label: "Custom domains", title: "Connect a custom domain",
+  description: "Point a hostname you control at your production release. Your DNS provider stores the records, and Marcel checks them and sets up HTTPS.",
+  sections: [
+    {
+      id: "add", title: "Add the hostname",
+      body: <>
+        <p>Check that production has a live deployment and your sign-in allows domain changes. Replace <code>blog.example.com</code> with your hostname.</p>
+        <Snippet>{`marcel production
 marcel domains add blog.example.com`}</Snippet>
-          <p>If the hostname already serves visitors, use <code>--self-hosted</code> when adding it to validate HTTPS before switching traffic.</p>
-        </>,
-      },
-      {
-        id: "dns", title: "Publish the DNS records",
-        body: <>
-          <p>Copy the TXT name and value Marcel prints into your DNS provider. If the provider appends your domain automatically, enter only the part before the domain.</p>
-          <Snippet>marcel domains verify blog.example.com</Snippet>
-          <p>Check the next instructions. The records depend on your hostname and verification stage.</p>
-          <ul>
-            <li><strong>TXT</strong> proves control of the hostname. CloudFront may also request a separate challenge record.</li>
-            <li><strong>CNAME</strong> routes a subdomain like <code>blog.example.com</code> to the destination Marcel supplies.</li>
-            <li><strong>ALIAS</strong> routes a root domain like <code>example.com</code>. Use the equivalent root alias feature at your provider.</li>
-          </ul>
-          <p>Keep unrelated DNS entries, including email records. Use the values from your project for every step.</p>
-        </>,
-      },
-      {
-        id: "https", title: "Check HTTPS",
-        body: <>
-          <Snippet>{`marcel domains inspect blog.example.com
+        <p>If the hostname already serves visitors, use <code>--self-hosted</code> when adding it to validate HTTPS before switching traffic.</p>
+      </>,
+    },
+    {
+      id: "dns", title: "Publish the DNS records",
+      body: <>
+        <p>Copy the TXT name and value Marcel prints into your DNS provider. If the provider appends your domain automatically, enter only the part before the domain.</p>
+        <Snippet>marcel domains verify blog.example.com</Snippet>
+        <p>Check the next instructions. The records depend on your hostname and verification stage.</p>
+        <ul>
+          <li><strong>TXT</strong> proves control of the hostname. CloudFront may also request a separate challenge record.</li>
+          <li><strong>CNAME</strong> routes a subdomain like <code>blog.example.com</code> to the destination Marcel supplies.</li>
+          <li><strong>ALIAS</strong> routes a root domain like <code>example.com</code>. Use the equivalent root alias feature at your provider.</li>
+        </ul>
+        <p>Keep unrelated DNS entries, including email records. Use the values from your project for every step.</p>
+      </>,
+    },
+    {
+      id: "https", title: "Check HTTPS",
+      body: <>
+        <Snippet>{`marcel domains inspect blog.example.com
 marcel domains verify blog.example.com --wait`}</Snippet>
-          <p>Once the domain is active, check the reported HTTP status and open the site. If verification times out, inspect the pending record before retrying.</p>
-        </>,
-      },
-      {
-        id: "remove", title: "Disconnect a domain",
-        body: <>
-          <p>Review the hostname before disconnecting. Visitors using this address will lose access to the project through it.</p>
-          <Snippet>marcel domains remove blog.example.com --dry-run</Snippet>
-          <p>To proceed, replace <code>--dry-run</code> with <code>--wait</code>. Once removal finishes, delete or replace the Marcel records at your DNS provider.</p>
-        </>,
-      },
-    ],
-  },
+        <p>Once the domain is active, check the reported HTTP status and open the site. If verification times out, inspect the pending record before retrying.</p>
+      </>,
+    },
+    {
+      id: "remove", title: "Disconnect a domain",
+      body: <>
+        <p>Review the hostname before disconnecting. Visitors using this address will lose access to the project through it.</p>
+        <Snippet>marcel domains remove blog.example.com --dry-run</Snippet>
+        <p>To proceed, replace <code>--dry-run</code> with <code>--wait</code>. Once removal finishes, delete or replace the Marcel records at your DNS provider.</p>
+      </>,
+    },
+  ],
+};
+
+export const monitoring: Guide[] = [
   {
     slug: "observability", label: "Logs & traces", title: "Logs, traces, and metrics",
     description: "Use build logs for a failed deployment. For a problem on a running site, find the request and inspect its trace.",

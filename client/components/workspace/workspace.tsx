@@ -32,6 +32,7 @@ export function Workspace({ children, user, project }: Props) {
             </>}
           </div>
           <div className="workspace-tools">
+            <Link href="/docs">Docs</Link>
             <BlogLink />
             <AccountMenu workspace={user.workspaceSlug} name={user.name} email={user.email} />
           </div>

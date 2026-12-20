@@ -23,13 +23,13 @@
   align-items: center;
 }
 .workspace-top-inner { min-height: 4rem; justify-content: space-between; gap: .8rem; }
-.workspace-tools, .workspace-tools .blog-link { display: flex; align-items: center; }
+.workspace-tools, .workspace-tools > a { display: flex; align-items: center; }
 .workspace-tools { gap: 1rem; }
-.workspace-tools .blog-link { gap: .25rem; color: #bbb; min-height: 40px; }
-.workspace-tools .blog-link:hover { color: white; }
+.workspace-tools > a { gap: .25rem; color: #bbb; min-height: 40px; }
+.workspace-tools > a:hover { color: white; }
 @media (max-width: 700px) {
   .workspace-tools { gap: .6rem; }
-  .workspace-tools .blog-link svg { display: none; }
+  .workspace-tools > a svg { display: none; }
 }
 .workspace-identity { gap: 1rem; min-width: 0; }
 .workspace .wordmark { font-size: 1.34rem; gap: .46rem; }
