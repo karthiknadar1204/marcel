@@ -87,13 +87,19 @@ export async function refreshTenant(row: Domain) {
   };
 }
 
+export function tenantRemovalStep(status: string | undefined, enabled: boolean | undefined) {
+  if (status?.toLowerCase() !== 'deployed' || enabled === undefined) return 'wait';
+  return enabled ? 'disable' : 'delete';
+}
+
 export async function detachTenant(row: Domain) {
   const current = await findTenant(row);
   if (!current) return true;
   const { tenant, etag: IfMatch } = current;
   const Id = tenant.Id!;
-  if (tenant.Status?.toLowerCase() !== 'deployed') return false;
-  if (tenant.Enabled) {
+  const step = tenantRemovalStep(tenant.Status, tenant.Enabled);
+  if (step === 'wait') return false;
+  if (step === 'disable') {
     await cdn.send(new UpdateDistributionTenantCommand({ Id, Enabled: false, IfMatch }));
     return false;
   }

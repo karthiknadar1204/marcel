@@ -1,5 +1,5 @@
 import { dispatchBuild } from '../integrations/aws/deployment-queue';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../config/db';
 import { GitHubError } from '../integrations/github/client';
@@ -83,7 +83,7 @@ async function applyDelivery(event: Delivery, project: Project) {
 export async function handleDelivery(message: unknown) {
   const event = delivery.parse(message);
   const matches = await db.select().from(projects).where(and(
-    eq(projects.githubInstallationId, event.installationId), eq(projects.repositoryId, event.repositoryId),
+    isNull(projects.deletionRequestedAt), eq(projects.githubInstallationId, event.installationId), eq(projects.repositoryId, event.repositoryId),
   ));
   for (const project of matches) {
     const id = await applyDelivery(event, project);

@@ -2,6 +2,8 @@ import type { Handler } from 'hono';
 import type { SessionEnv } from '../middleware/session';
 import { notifyBuild } from '../integrations/aws/deployment-queue';
 import * as projects from '../services/project';
+import { deleteProject as requestDeletion } from '../services/project-deletion';
+import { scheduleProjectDeletion } from '../workers/project-deletions';
 import { historyQuery, projectImport, projectQuery, projectSettings } from '../validators/project';
 
 type ProjectHandler = Handler<SessionEnv, '/:id'>;
@@ -52,6 +54,10 @@ export const updateProject: ProjectHandler = async c => {
 };
 
 export const deleteProject: ProjectHandler = async c => {
-  await projects.deleteProject(c.get('userId'), c.req.param('id'));
+  const result = await requestDeletion(c.get('userId'), c.req.param('id'));
+  if (result === 'pending') {
+    scheduleProjectDeletion(c.req.param('id'));
+    return c.json({ status: 'disconnecting' }, 202);
+  }
   return c.body(null, 204);
 };

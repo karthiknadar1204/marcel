@@ -107,7 +107,7 @@ test.skipIf(!process.env.TEST_MARCEL_FEATURES)('project domain API enforces owne
     expect((await post({ action: 'primary', id: domain.id }, headers)).status).toBe(409);
     expect((await post({ action: 'redirect', id: domain.id, enabled: true }, headers)).status).toBe(409);
     expect((await post({ action: 'remove', id: domain.id }, other.headers)).status).toBe(404);
-    expect((await app.request(project, { method: 'DELETE', headers, body: '{}' })).status).toBe(409);
+    expect((await app.request(project, { method: 'DELETE', headers: other.headers })).status).toBe(404);
     const [second] = await db.insert(domains).values({ projectId: two.id, hostname, mode: 'self-hosted' }).returning();
     expect(second.token).not.toBe(domain.ownership.value.split('=')[1]);
     await db.update(domains).set({ verifiedAt: new Date() }).where(eq(domains.id, second.id));
@@ -150,6 +150,11 @@ test.skipIf(!process.env.TEST_MARCEL_FEATURES)('project domain API enforces owne
     await db.update(domains).set({ routing: false }).where(eq(domains.id, reassigned.id));
     expect((await production()).url).toBe('https://' + host);
     expect(await queued()).toBe(true);
+    await update({ verifiedAt: null, tenantId: null });
+    expect((await app.request(project, { method: 'DELETE', headers })).status).toBe(204);
+    expect((await app.request(project, { headers })).status).toBe(404);
+    expect(await queued()).toBe(false);
+    expect(await db.select().from(domains).where(eq(domains.projectId, one.id))).toHaveLength(0);
   } finally {
     await db.delete(user).where(inArray(user.id, ids));
   }

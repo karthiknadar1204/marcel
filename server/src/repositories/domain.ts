@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { db, type Transaction } from '../config/db';
 import { ServiceError } from '../errors/service-error';
 import { domains, productionRoutes, projects } from '../models';
@@ -12,12 +12,12 @@ export function pendingDomains() {
   return db.select({ id: domains.id, projectId: domains.projectId, userId: projects.userId })
     .from(domains).innerJoin(projects, eq(domains.projectId, projects.id))
     .leftJoin(productionRoutes, eq(domains.projectId, productionRoutes.projectId))
-    .where(or(eq(domains.removing, true), and(
+    .where(and(isNull(projects.deletionRequestedAt), or(eq(domains.removing, true), and(
       sql`${domains.verifiedAt} > now() - interval '72 hours'`,
       isNotNull(productionRoutes.currentId), sql`${productionRoutes.host} like '%.cloudfront.net'`,
       or(inArray(domains.tls, ['pending', 'pending-validation', 'issued']),
         and(eq(domains.tls, 'active'), eq(domains.routing, false))),
-    )));
+    ))));
 }
 
 export async function lockDomains(tx: Transaction, userId: string, projectId: string) {

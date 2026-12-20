@@ -1,13 +1,9 @@
 import { symmetricEncrypt } from 'better-auth/crypto';
-import { rm } from 'node:fs/promises';
-import { removeRelease } from '../integrations/aws/storage';
-import { deleteRuntime } from '../integrations/aws/runtime';
 import { projectDomains } from '../repositories/domain';
 import { domainDetails, usesManagedDns } from './domain-dns';
-import { defaultConnectionGroup, deleteTemplate } from '../integrations/aws/domain-routing';
-import { deleteDistribution } from '../integrations/aws/cdn';
+import { defaultConnectionGroup } from '../integrations/aws/domain-routing';
 import {
-  findProject, findProjectName, insertProject, listOwnedProjects, listVariables, removeProject, saveProject,
+  findProject, findProjectName, insertProject, listOwnedProjects, listVariables, saveProject,
 } from '../repositories/project';
 import { db } from '../config/db';
 import { enqueueProjectBuild } from './deployment';
@@ -20,7 +16,6 @@ import { inspectSource } from './framework';
 import { resolveRepository } from './github';
 import { GitHubSource, installationSource, sourceError } from './github-source';
 import { branchDomains, latestReady, productionState, releaseHistory, rollbackTarget } from '../repositories/production';
-import { projectSourceDirectory } from './source-files';
 
 export async function listProjects(userId: string, query: ProjectQuery) {
   const size = 24;
@@ -142,20 +137,4 @@ export async function editProject(userId: string, id: string, headers: Headers, 
   const current = await ownedProject(userId, id);
   const source = await projectSource(headers, current.githubAccountId, current.repositoryId, root, revision);
   return saveProject(userId, id, { name, root, ...source }, await encryptVariables(variables));
-}
-
-export async function deleteProject(userId: string, id: string) {
-  const releases = await removeProject(userId, id);
-  if (!releases) throw new ServiceError(404, 'Project not found.');
-  if (releases.length && process.env.MARCEL_HOSTING_STACK) {
-    await deleteRuntime(id);
-    void deleteTemplate(id).catch(() => console.error('Custom domain cleanup failed', id));
-    void deleteDistribution(id).catch(() => console.error('CDN cleanup failed', id));
-  }
-  for (const release of releases) {
-    await removeRelease(release.id).catch(() => console.error('Release cleanup failed', release.id));
-  }
-  await rm(projectSourceDirectory(id), { recursive: true, force: true }).catch(() => {
-    console.error('Could not remove project source files', id);
-  });
 }
