@@ -2,6 +2,27 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const origin = process.env.MARCEL_TEST_ORIGIN ?? "http://localhost:3000";
+const cookie = process.env.MARCEL_TEST_SESSION_COOKIE;
+
+test("the homepage sends a returning user straight to their workspace", { skip: !cookie }, async () => {
+  const options = { headers: { cookie }, redirect: "manual" };
+  const dashboard = await fetch(new URL("/dashboard", origin), options);
+  const home = await fetch(new URL("/", origin), options);
+  assert.equal(dashboard.status, 307);
+  assert.notEqual(dashboard.headers.get("location"), "/login");
+  assert.equal(home.status, 307);
+  assert.equal(home.headers.get("location"), dashboard.headers.get("location"));
+  assert.match(home.headers.get("cache-control"), /no-store/);
+});
+
+test("a stale session cookie leaves the landing page accessible", async () => {
+  const response = await fetch(new URL("/", origin), {
+    headers: { cookie: "__Secure-marcel.session_token=invalid" },
+    redirect: "manual",
+  });
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /id="launch-title"/);
+});
 
 for (const [path, login] of [
   ["/example-1000", "/login"],

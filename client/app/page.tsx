@@ -8,10 +8,12 @@ import {
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { DeploymentExample } from "@/components/landing/deployment-example";
 import { BlogLink } from "@/components/blog-link";
 import { Wordmark } from "@/components/wordmark";
+import { getSession } from "@/lib/api/session";
 import "@/styles/landing.css";
 
 const repository = "https://github.com/karthiknadar1204/marcel";
@@ -20,7 +22,10 @@ export const metadata: Metadata = {
   verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
 };
 
-export default function Home() {
+export default async function Home() {
+  const session = await getSession();
+  if (session && session !== "unavailable") redirect(`/${session.user.workspaceSlug}`);
+
   return (
     <div className="landing">
       <a className="skip-to-main" href="#main">Skip to content</a>
