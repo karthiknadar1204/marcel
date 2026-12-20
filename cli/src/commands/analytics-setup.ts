@@ -11,7 +11,7 @@ import { confirmAction, project } from './projects.js';
 
 type Setup = {
   project?: string; env: string; domain?: string; timezone?: string; currency?: string; origin?: string;
-  dryRun?: boolean; yes?: boolean; manual?: boolean; cookieless?: boolean;
+  dryRun?: boolean; yes?: boolean; manual?: boolean; cookieless?: boolean; replaceSite?: string;
 };
 
 const details = z.object({ project, domain: z.string().nullable(), origin: z.string().nullable(), site: site.nullable() });
@@ -54,7 +54,7 @@ async function setup(options: Setup) {
   const config = configuration(options, info);
   const { framework, repository } = info.project;
   const file = options.manual ? null : trackerTarget(git('rev-parse', '--show-toplevel'), info.project.root, framework);
-  const edit = (id: string) => trackerEdit(file, origin, id, config.domain, !!options.cookieless);
+  const edit = (id: string) => trackerEdit(file, origin, id, config.domain, !!options.cookieless, options.replaceSite);
   const plan = edit(info.site?.id ?? 'MARCEL_SITE_ID');
   const filename = file ? relative(file.repo, file.path) : null;
   const summary = [repository, framework, config.environment, config.domain, config.timezone, config.currency].filter(Boolean).join('  ·  ');
@@ -90,6 +90,7 @@ export function setupCommand(parent: Command) {
     .option('--currency <code>', 'Site currency (defaults to USD)')
     .option('--origin <url>', 'HTTPS origin serving the Marcel tracker and event endpoint')
     .option('--manual', 'Return the HTML snippet without editing a file')
+    .option('--replace-site <old-id>', 'Replace only the specified Marcel tracker for the same domain and collector')
     .option('--cookieless', 'Track without writing visitor cookies')
     .option('--dry-run', 'Show the proposed setup without creating a site or editing files')
     .option('--yes', 'Approve the proposed setup').action(setup);

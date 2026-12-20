@@ -32,10 +32,25 @@ export function trackerTarget(checkout: string, directory: string, framework: st
 
 type Target = NonNullable<ReturnType<typeof trackerTarget>>;
 
-export function trackerEdit(file: Target | null, origin: string, id: string, domain: string, cookieless: boolean) {
+export function trackerEdit(file: Target | null, origin: string, id: string, domain: string, cookieless: boolean, replaceSite?: string) {
   const tags = file?.source.match(/<[^<>]*\bdata-website-id\s*=[^<>]*>/g) ?? [];
-  const sameHost = tags.find(tag => tag.match(/\bdata-hostname\s*=\s*["']([^"']+)["']/)?.[1] === domain);
+  const matches = tags.filter(tag => tag.match(/\bdata-hostname\s*=\s*["']([^"']+)["']/)?.[1] === domain);
+  const sameHost = matches[0];
   const url = origin + '/js/script.js';
+  if (replaceSite !== undefined) {
+    const previous = sameHost?.match(/\bdata-website-id\s*=\s*["']([\w-]+)["']/)?.[1];
+    const current = sameHost?.match(/\bsrc\s*=\s*["']([^"']+)["']/)?.[1];
+    if (!file || !sameHost || matches.length !== 1 || !previous || previous !== replaceSite ||
+        (current !== url && current !== url + '?site=' + previous)) {
+      throw new CliError('TRACKER_MISMATCH', 'Expected exactly one matching tracker for this domain, site ID and collector.');
+    }
+    if (sameHost.includes('data-cookieless') !== cookieless) {
+      throw new CliError('TRACKER_MISMATCH', 'Keep the original cookie setting when replacing a tracker.');
+    }
+    const snippet = sameHost.replace(/(\bdata-website-id\s*=\s*["'])[\w-]+/, '$1' + id)
+      .replace(url + '?site=' + previous, url + '?site=' + id);
+    return { snippet, content: file.source.replace(sameHost, () => snippet), changes: previous === id ? [] : [snippet] };
+  }
   const distinct = sameHost ? sameHost.includes(url + '?site=') : tags.length > 0;
   const src = url + (distinct ? '?site=' + id : '');
   const attributes = 'data-website-id="' + id + '" data-hostname="' + domain + '"' +

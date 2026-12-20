@@ -41,6 +41,28 @@ test('Next.js source layouts keep directives and reuse Script across repeated se
   assert.equal(trackerEdit(both, 'https://events.example.com', 'public_id', 'example.com', false).changes.length, 0);
 });
 
+test('reconnecting a domain changes only the explicitly identified tracker', t => {
+  const dir = checkout(t);
+  const html = join(dir, 'index.html');
+  const origin = 'https://events.example.com';
+  writeFileSync(html, '<body>public_id</body>');
+  const target = () => trackerTarget(dir, '.', 'Vite');
+  install(target());
+  applyTracker(target(), trackerEdit(target(), origin, 'old_preview', 'preview.example.com', false).content);
+  const before = readFileSync(html, 'utf8');
+  const update = key => trackerEdit(target(), origin, '12new_id', 'preview.example.com', false, key);
+  assert.throws(() => update('public_id'), { code: 'TRACKER_MISMATCH' });
+  assert.throws(() => trackerEdit(target(), 'https://other.example.com', 'new_id', 'preview.example.com', false, 'old_preview'),
+    { code: 'TRACKER_MISMATCH' });
+  const plan = update('old_preview');
+  assert.equal(readFileSync(html, 'utf8'), before);
+  applyTracker(target(), plan.content);
+  assert.equal(readFileSync(html, 'utf8'), before.replaceAll('old_preview', '12new_id'));
+  assert.equal(update('12new_id').changes.length, 0);
+  writeFileSync(html, before + before);
+  assert.throws(() => update('old_preview'), { code: 'TRACKER_MISMATCH' });
+});
+
 test('static setup guards symlinks, traversal, ambiguous pages and concurrent edits', t => {
   const dir = checkout(t);
   mkdirSync(join(dir, 'web'));
