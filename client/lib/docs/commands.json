@@ -1,0 +1,1462 @@
+{
+  "version": "0.1.1",
+  "globalOptions": [
+    {
+      "flags": "-V, --version",
+      "description": "output the version number"
+    },
+    {
+      "flags": "--json",
+      "description": "Emit one JSON result for automation"
+    },
+    {
+      "flags": "--jsonl",
+      "description": "Stream progress events as JSON lines"
+    }
+  ],
+  "commands": [
+    {
+      "path": "schema",
+      "description": "Print the command catalog or a specific command as JSON",
+      "usage": "marcel schema [command...]",
+      "aliases": [],
+      "options": []
+    },
+    {
+      "path": "skill",
+      "description": "Read or install the bundled Marcel agent skill",
+      "usage": "marcel skill",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--install <agent>",
+          "description": "Install for the current user. Choices: codex, claude, cursor, agents"
+        }
+      ]
+    },
+    {
+      "path": "login",
+      "description": "Authorize this device in your browser",
+      "usage": "marcel login",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--no-browser",
+          "description": "Print the verification URL without opening it"
+        }
+      ]
+    },
+    {
+      "path": "logout",
+      "description": "Revoke this sign-in and remove it from the keychain",
+      "usage": "marcel logout",
+      "aliases": [],
+      "options": []
+    },
+    {
+      "path": "whoami",
+      "description": "Show the current workspace and permissions",
+      "usage": "marcel whoami",
+      "aliases": [],
+      "options": []
+    },
+    {
+      "path": "switch",
+      "description": "List or select saved workspaces",
+      "usage": "marcel switch [workspace]",
+      "aliases": [],
+      "options": []
+    },
+    {
+      "path": "doctor",
+      "description": "Check the API connection and current credentials",
+      "usage": "marcel doctor",
+      "aliases": [],
+      "options": []
+    },
+    {
+      "path": "tokens",
+      "description": "Manage project-scoped automation tokens",
+      "usage": "marcel tokens",
+      "aliases": [],
+      "options": []
+    },
+    {
+      "path": "tokens authorize",
+      "description": "Approve a one-hour project token in your browser and print it once",
+      "usage": "marcel tokens authorize --project <uuid>",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Required"
+        },
+        {
+          "flags": "--no-browser",
+          "description": "Print the verification URL without opening it"
+        },
+        {
+          "flags": "--scopes <list>",
+          "description": "Request only these comma-separated project permissions"
+        }
+      ]
+    },
+    {
+      "path": "tokens list",
+      "description": "List active credentials without revealing secrets",
+      "usage": "marcel tokens list",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 entries"
+        }
+      ]
+    },
+    {
+      "path": "tokens create",
+      "description": "Print a new token once for secure storage",
+      "usage": "marcel tokens create <name> --project <uuid>",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--dry-run",
+          "description": "Validate permissions without issuing a credential"
+        },
+        {
+          "flags": "--project <uuid>",
+          "description": "Required"
+        },
+        {
+          "flags": "--days <days>",
+          "description": "Lifetime in days, 1 to 90. Default: 30"
+        },
+        {
+          "flags": "--scopes <list>",
+          "description": "Comma-separated permissions. Include projects:read and deployments:read when deploying. Default: projects:read,deployments:read"
+        }
+      ]
+    },
+    {
+      "path": "tokens revoke",
+      "description": "Revoke a credential by ID",
+      "usage": "marcel tokens revoke <id>",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--dry-run",
+          "description": "Look up a credential without revoking it"
+        }
+      ]
+    },
+    {
+      "path": "link",
+      "description": "Link a GitHub repository without deploying",
+      "usage": "marcel link",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Existing project ID"
+        },
+        {
+          "flags": "--name <name>",
+          "description": "New project name"
+        },
+        {
+          "flags": "--root <directory>",
+          "description": "Source directory relative to the Git root. Default: ./"
+        },
+        {
+          "flags": "--repo <owner/repo>",
+          "description": "Override origin detection"
+        },
+        {
+          "flags": "--account <id>",
+          "description": "Connected GitHub account ID"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Review the link without creating a project or writing local files"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Allow creating a new project"
+        }
+      ]
+    },
+    {
+      "path": "projects",
+      "description": "List workspace projects",
+      "usage": "marcel projects",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 entries"
+        },
+        {
+          "flags": "--page <number>",
+          "description": "Page number. Default: 1"
+        }
+      ]
+    },
+    {
+      "path": "project",
+      "description": "Inspect the linked project",
+      "usage": "marcel project",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "path": "deploy",
+      "description": "Deploy the current pushed Git commit to a preview",
+      "usage": "marcel deploy",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--timeout <seconds>",
+          "description": "Maximum wait in seconds. Default: 1800"
+        },
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--prod",
+          "description": "Request a production deployment"
+        },
+        {
+          "flags": "--request-id <uuid>",
+          "description": "Idempotency key to reuse on retry"
+        },
+        {
+          "flags": "--no-wait",
+          "description": "Return after queueing"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm production deployment"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Verify the exact GitHub revision without queueing a build"
+        },
+        {
+          "flags": "--repo <owner/repo>",
+          "description": "Override GitHub origin detection"
+        }
+      ]
+    },
+    {
+      "path": "redeploy",
+      "description": "Rebuild a finished deployment as a preview by default",
+      "usage": "marcel redeploy <id>",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--timeout <seconds>",
+          "description": "Maximum wait in seconds. Default: 1800"
+        },
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--prod",
+          "description": "Request a production deployment"
+        },
+        {
+          "flags": "--request-id <uuid>",
+          "description": "Idempotency key to reuse on retry"
+        },
+        {
+          "flags": "--no-wait",
+          "description": "Return after queueing"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm production deployment"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Check the source and target without queueing a rebuild"
+        },
+        {
+          "flags": "--no-cache",
+          "description": "Skip restoring the build cache"
+        }
+      ]
+    },
+    {
+      "path": "inspect",
+      "description": "Read deployment status and URLs",
+      "usage": "marcel inspect <id>",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--timeout <seconds>",
+          "description": "Maximum wait in seconds. Default: 1800"
+        },
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--wait",
+          "description": "Follow events until the build finishes"
+        },
+        {
+          "flags": "--logs",
+          "description": "Include recorded build logs"
+        }
+      ]
+    },
+    {
+      "path": "deployments",
+      "description": "List deployments for the project",
+      "usage": "marcel deployments",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 entries"
+        },
+        {
+          "flags": "--page <number>",
+          "description": "Page number. Default: 1"
+        },
+        {
+          "flags": "--project <uuid>",
+          "description": ""
+        },
+        {
+          "flags": "--status <status>",
+          "description": ""
+        },
+        {
+          "flags": "--env <environment>",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "path": "cancel",
+      "description": "Cancel an unfinished deployment",
+      "usage": "marcel cancel <id>",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": ""
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Check cancellation permissions and build state"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm cancellation"
+        }
+      ]
+    },
+    {
+      "path": "production",
+      "description": "Show live and pending builds, rollback target and production history",
+      "usage": "marcel production",
+      "aliases": [
+        "releases"
+      ],
+      "options": [
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 entries"
+        },
+        {
+          "flags": "--page <number>",
+          "description": "Page number. Default: 1"
+        },
+        {
+          "flags": "--project <uuid>",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "path": "promote",
+      "description": "Publish a ready build, rebuilding previews with production variables",
+      "usage": "marcel promote <id>",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--timeout <seconds>",
+          "description": "Maximum wait in seconds. Default: 1800"
+        },
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--revision <number>",
+          "description": "Require this production revision"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Check the target without making changes"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm the production change"
+        },
+        {
+          "flags": "--request-id <uuid>",
+          "description": "Reuse a preview promotion request on retry"
+        },
+        {
+          "flags": "--no-wait",
+          "description": "Return once a production rebuild is queued"
+        }
+      ]
+    },
+    {
+      "path": "rollback",
+      "description": "Restore a previous production deployment and pause automatic assignment",
+      "usage": "marcel rollback [id]",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--revision <number>",
+          "description": "Require this production revision"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Check the target without making changes"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm the production change"
+        }
+      ]
+    },
+    {
+      "path": "resume",
+      "description": "Re-enable automatic assignment for future production builds",
+      "usage": "marcel resume",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--revision <number>",
+          "description": "Require this production revision"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Check the target without making changes"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm the production change"
+        }
+      ]
+    },
+    {
+      "path": "env",
+      "description": "Manage variables for future builds without printing values",
+      "usage": "marcel env",
+      "aliases": [],
+      "options": []
+    },
+    {
+      "path": "env list",
+      "description": "List variable names and targets",
+      "usage": "marcel env list [target]",
+      "aliases": [
+        "ls"
+      ],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <target>",
+          "description": "Target preview, production or both instead of a positional target"
+        },
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 entries"
+        }
+      ]
+    },
+    {
+      "path": "env add",
+      "description": "Create a variable from stdin or a hidden prompt",
+      "usage": "marcel env add <key> [target]",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <target>",
+          "description": "Target preview, production or both instead of a positional target"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Check names and conflicts without sending values"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm the changes"
+        },
+        {
+          "flags": "--empty",
+          "description": "Set an empty value explicitly"
+        }
+      ]
+    },
+    {
+      "path": "env set",
+      "description": "Create or replace a variable from stdin or a hidden prompt",
+      "usage": "marcel env set <key> [target]",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <target>",
+          "description": "Target preview, production or both instead of a positional target"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Check names and conflicts without sending values"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm the changes"
+        },
+        {
+          "flags": "--empty",
+          "description": "Set an empty value explicitly"
+        }
+      ]
+    },
+    {
+      "path": "env import",
+      "description": "Import a dotenv file or - for stdin, preserving unrelated keys",
+      "usage": "marcel env import <file> [target]",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <target>",
+          "description": "Target preview, production or both instead of a positional target"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Check names and conflicts without sending values"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm the changes"
+        },
+        {
+          "flags": "--force",
+          "description": "Replace existing keys in the target"
+        }
+      ]
+    },
+    {
+      "path": "env remove",
+      "description": "Remove a key only from the specified environments",
+      "usage": "marcel env remove <key> [target]",
+      "aliases": [
+        "rm"
+      ],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <target>",
+          "description": "Target preview, production or both instead of a positional target"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Check names and conflicts without sending values"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm the changes"
+        }
+      ]
+    },
+    {
+      "path": "domains",
+      "description": "Manage production domains and DNS verification",
+      "usage": "marcel domains",
+      "aliases": [],
+      "options": []
+    },
+    {
+      "path": "domains list",
+      "description": "Show production, branch and custom domains",
+      "usage": "marcel domains list",
+      "aliases": [
+        "ls"
+      ],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 entries"
+        }
+      ]
+    },
+    {
+      "path": "domains inspect",
+      "description": "Show DNS records and HTTPS status",
+      "usage": "marcel domains inspect <hostname>",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        }
+      ]
+    },
+    {
+      "path": "domains add",
+      "description": "Connect a hostname and show ownership records",
+      "usage": "marcel domains add <hostname>",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Show the requested action without making changes"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm the domain change"
+        },
+        {
+          "flags": "--timeout <seconds>",
+          "description": "Maximum wait in seconds. Default: 1800"
+        },
+        {
+          "flags": "--wait",
+          "description": "Wait until active or disconnected"
+        },
+        {
+          "flags": "--self-hosted",
+          "description": "Validate HTTPS on the current host before switching DNS"
+        }
+      ]
+    },
+    {
+      "path": "domains verify",
+      "description": "Check DNS and advance CloudFront setup or pending removal",
+      "usage": "marcel domains verify <hostname>",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Show the requested action without making changes"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm the domain change"
+        },
+        {
+          "flags": "--timeout <seconds>",
+          "description": "Maximum wait in seconds. Default: 1800"
+        },
+        {
+          "flags": "--wait",
+          "description": "Wait until active or disconnected"
+        }
+      ]
+    },
+    {
+      "path": "domains remove",
+      "description": "Disconnect a hostname without deleting the project or DNS records",
+      "usage": "marcel domains remove <hostname>",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Show the requested action without making changes"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm the domain change"
+        },
+        {
+          "flags": "--timeout <seconds>",
+          "description": "Maximum wait in seconds. Default: 1800"
+        },
+        {
+          "flags": "--wait",
+          "description": "Wait until active or disconnected"
+        }
+      ]
+    },
+    {
+      "path": "domains primary",
+      "description": "Make a connected domain primary",
+      "usage": "marcel domains primary <hostname>",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Show the requested action without making changes"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm the domain change"
+        }
+      ]
+    },
+    {
+      "path": "domains redirect",
+      "description": "Redirect a secondary hostname to the primary domain",
+      "usage": "marcel domains redirect <hostname> <on|off>",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Show the requested action without making changes"
+        },
+        {
+          "flags": "-y, --yes",
+          "description": "Confirm the domain change"
+        }
+      ]
+    },
+    {
+      "path": "logs",
+      "description": "Show runtime requests and application logs from the last hour",
+      "usage": "marcel logs",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--deployment <uuid>",
+          "description": "Filter by deployment ID"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview"
+        },
+        {
+          "flags": "--path <path>",
+          "description": "Exact request path"
+        },
+        {
+          "flags": "--method <method>",
+          "description": "HTTP method, such as GET"
+        },
+        {
+          "flags": "--status <status>",
+          "description": "HTTP code, class (5xx), failed or timeout"
+        },
+        {
+          "flags": "--min-duration <ms>",
+          "description": "Minimum request duration in milliseconds"
+        },
+        {
+          "flags": "--trace <id>",
+          "description": "Exact 32-character trace ID"
+        },
+        {
+          "flags": "--search <query>",
+          "description": "Search request metadata, logs and spans"
+        },
+        {
+          "flags": "--level <level>",
+          "description": "Application log level: error, warn, info, log or debug"
+        },
+        {
+          "flags": "--since <duration>",
+          "description": "Look back 1m to 7d, such as 30m or 1h (default 1h)"
+        },
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 requests (default 50)"
+        },
+        {
+          "flags": "--cursor <cursor>",
+          "description": "Continue from the previous page"
+        },
+        {
+          "flags": "-f, --follow",
+          "description": "Stream new requests or follow the selected build"
+        },
+        {
+          "flags": "--timeout <seconds>",
+          "description": "Stop following after 1 to 7200 seconds"
+        },
+        {
+          "flags": "--build",
+          "description": "Read build output for the latest or selected deployment"
+        }
+      ]
+    },
+    {
+      "path": "traces",
+      "description": "List traced requests from the last hour",
+      "usage": "marcel traces",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--deployment <uuid>",
+          "description": "Filter by deployment ID"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview"
+        },
+        {
+          "flags": "--path <path>",
+          "description": "Exact request path"
+        },
+        {
+          "flags": "--method <method>",
+          "description": "HTTP method, such as GET"
+        },
+        {
+          "flags": "--status <status>",
+          "description": "HTTP code, class (5xx), failed or timeout"
+        },
+        {
+          "flags": "--min-duration <ms>",
+          "description": "Minimum request duration in milliseconds"
+        },
+        {
+          "flags": "--trace <id>",
+          "description": "Exact 32-character trace ID"
+        },
+        {
+          "flags": "--search <query>",
+          "description": "Search request metadata, logs and spans"
+        },
+        {
+          "flags": "--level <level>",
+          "description": "Application log level: error, warn, info, log or debug"
+        },
+        {
+          "flags": "--since <duration>",
+          "description": "Look back 1m to 7d, such as 30m or 1h (default 1h)"
+        },
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 requests (default 50)"
+        },
+        {
+          "flags": "--cursor <cursor>",
+          "description": "Continue from the previous page"
+        },
+        {
+          "flags": "--slow",
+          "description": "Only requests lasting at least one second"
+        }
+      ]
+    },
+    {
+      "path": "traces inspect",
+      "description": "Show request timing, spans, logs and linked requests",
+      "usage": "marcel traces inspect <request-id>",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        }
+      ]
+    },
+    {
+      "path": "metrics",
+      "description": "Show runtime totals, latency and resource usage",
+      "usage": "marcel metrics",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--deployment <uuid>",
+          "description": "Filter by deployment ID"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview"
+        },
+        {
+          "flags": "--path <path>",
+          "description": "Exact request path"
+        },
+        {
+          "flags": "--method <method>",
+          "description": "HTTP method, such as GET"
+        },
+        {
+          "flags": "--status <status>",
+          "description": "HTTP code, class (5xx), failed or timeout"
+        },
+        {
+          "flags": "--min-duration <ms>",
+          "description": "Minimum request duration in milliseconds"
+        },
+        {
+          "flags": "--trace <id>",
+          "description": "Exact 32-character trace ID"
+        },
+        {
+          "flags": "--search <query>",
+          "description": "Search request metadata, logs and spans"
+        },
+        {
+          "flags": "--level <level>",
+          "description": "Application log level: error, warn, info, log or debug"
+        },
+        {
+          "flags": "--period <duration>",
+          "description": "Look back 1m to 7d. Default: 24h"
+        },
+        {
+          "flags": "--metric <name>",
+          "description": "requests, invocations, cold-starts, error-rate, errors, timeouts, client-errors, latency, coverage, compute, memory, cdn-requests"
+        },
+        {
+          "flags": "--routes",
+          "description": "Break down runtime metrics by the 20 busiest method and path pairs"
+        },
+        {
+          "flags": "--series",
+          "description": "Include time buckets in chronological order"
+        },
+        {
+          "flags": "--compare <uuid>",
+          "description": "Compare --deployment with a second deployment over the same period"
+        }
+      ]
+    },
+    {
+      "path": "analytics",
+      "description": "Set up and query web analytics",
+      "usage": "marcel analytics",
+      "aliases": [],
+      "options": []
+    },
+    {
+      "path": "analytics setup",
+      "description": "Review and install a tracker in the linked repository",
+      "usage": "marcel analytics setup",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview. Default: production"
+        },
+        {
+          "flags": "--domain <hostname>",
+          "description": "Public hostname (defaults to the production domain)"
+        },
+        {
+          "flags": "--timezone <zone>",
+          "description": "Site timezone (defaults to the local timezone)"
+        },
+        {
+          "flags": "--currency <code>",
+          "description": "Site currency (defaults to USD)"
+        },
+        {
+          "flags": "--origin <url>",
+          "description": "HTTPS origin serving the Marcel tracker and event endpoint"
+        },
+        {
+          "flags": "--manual",
+          "description": "Return the HTML snippet without editing a file"
+        },
+        {
+          "flags": "--replace-site <old-id>",
+          "description": "Replace only the specified Marcel tracker for the same domain and collector"
+        },
+        {
+          "flags": "--cookieless",
+          "description": "Track without writing visitor cookies"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "Show the proposed setup without creating a site or editing files"
+        },
+        {
+          "flags": "--yes",
+          "description": "Approve the proposed setup"
+        }
+      ]
+    },
+    {
+      "path": "analytics verify",
+      "description": "Check for a recorded pageview",
+      "usage": "marcel analytics verify",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview. Default: production"
+        },
+        {
+          "flags": "--since <duration>",
+          "description": "Require a recent pageview, such as 5m, 1h or 7d"
+        },
+        {
+          "flags": "--wait",
+          "description": "Wait for a matching pageview"
+        },
+        {
+          "flags": "--timeout <seconds>",
+          "description": "Maximum wait in seconds (default 120)"
+        }
+      ]
+    },
+    {
+      "path": "analytics overview",
+      "description": "Read overview analytics",
+      "usage": "marcel analytics overview",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview. Default: production"
+        },
+        {
+          "flags": "--filter <key=value>",
+          "description": "Filter sessions by country, source, page, device, goal, utm_campaign, etc. Repeat to combine. Repeatable"
+        },
+        {
+          "flags": "--period <range>",
+          "description": "today, yesterday, 24h, 48h, 7d (default), 30d, 90d, 12m or all"
+        },
+        {
+          "flags": "--from <date>",
+          "description": "First date, YYYY-MM-DD in the site timezone"
+        },
+        {
+          "flags": "--to <date>",
+          "description": "Last date, inclusive"
+        },
+        {
+          "flags": "--compare <period>",
+          "description": "Compare with previous"
+        }
+      ]
+    },
+    {
+      "path": "analytics pages",
+      "description": "Read pages analytics",
+      "usage": "marcel analytics pages",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview. Default: production"
+        },
+        {
+          "flags": "--filter <key=value>",
+          "description": "Filter sessions by country, source, page, device, goal, utm_campaign, etc. Repeat to combine. Repeatable"
+        },
+        {
+          "flags": "--period <range>",
+          "description": "today, yesterday, 24h, 48h, 7d (default), 30d, 90d, 12m or all"
+        },
+        {
+          "flags": "--from <date>",
+          "description": "First date, YYYY-MM-DD in the site timezone"
+        },
+        {
+          "flags": "--to <date>",
+          "description": "Last date, inclusive"
+        },
+        {
+          "flags": "--compare <period>",
+          "description": "Compare with previous"
+        },
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 rows (default 10)"
+        }
+      ]
+    },
+    {
+      "path": "analytics sources",
+      "description": "Read sources analytics",
+      "usage": "marcel analytics sources",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview. Default: production"
+        },
+        {
+          "flags": "--filter <key=value>",
+          "description": "Filter sessions by country, source, page, device, goal, utm_campaign, etc. Repeat to combine. Repeatable"
+        },
+        {
+          "flags": "--period <range>",
+          "description": "today, yesterday, 24h, 48h, 7d (default), 30d, 90d, 12m or all"
+        },
+        {
+          "flags": "--from <date>",
+          "description": "First date, YYYY-MM-DD in the site timezone"
+        },
+        {
+          "flags": "--to <date>",
+          "description": "Last date, inclusive"
+        },
+        {
+          "flags": "--compare <period>",
+          "description": "Compare with previous"
+        },
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 rows (default 10)"
+        }
+      ]
+    },
+    {
+      "path": "analytics countries",
+      "description": "Read countries analytics",
+      "usage": "marcel analytics countries",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview. Default: production"
+        },
+        {
+          "flags": "--filter <key=value>",
+          "description": "Filter sessions by country, source, page, device, goal, utm_campaign, etc. Repeat to combine. Repeatable"
+        },
+        {
+          "flags": "--period <range>",
+          "description": "today, yesterday, 24h, 48h, 7d (default), 30d, 90d, 12m or all"
+        },
+        {
+          "flags": "--from <date>",
+          "description": "First date, YYYY-MM-DD in the site timezone"
+        },
+        {
+          "flags": "--to <date>",
+          "description": "Last date, inclusive"
+        },
+        {
+          "flags": "--compare <period>",
+          "description": "Compare with previous"
+        },
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 rows (default 10)"
+        }
+      ]
+    },
+    {
+      "path": "analytics devices",
+      "description": "Read devices analytics",
+      "usage": "marcel analytics devices",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview. Default: production"
+        },
+        {
+          "flags": "--filter <key=value>",
+          "description": "Filter sessions by country, source, page, device, goal, utm_campaign, etc. Repeat to combine. Repeatable"
+        },
+        {
+          "flags": "--period <range>",
+          "description": "today, yesterday, 24h, 48h, 7d (default), 30d, 90d, 12m or all"
+        },
+        {
+          "flags": "--from <date>",
+          "description": "First date, YYYY-MM-DD in the site timezone"
+        },
+        {
+          "flags": "--to <date>",
+          "description": "Last date, inclusive"
+        },
+        {
+          "flags": "--compare <period>",
+          "description": "Compare with previous"
+        },
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 rows (default 10)"
+        }
+      ]
+    },
+    {
+      "path": "analytics goals",
+      "description": "Read goals analytics",
+      "usage": "marcel analytics goals",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview. Default: production"
+        },
+        {
+          "flags": "--filter <key=value>",
+          "description": "Filter sessions by country, source, page, device, goal, utm_campaign, etc. Repeat to combine. Repeatable"
+        },
+        {
+          "flags": "--period <range>",
+          "description": "today, yesterday, 24h, 48h, 7d (default), 30d, 90d, 12m or all"
+        },
+        {
+          "flags": "--from <date>",
+          "description": "First date, YYYY-MM-DD in the site timezone"
+        },
+        {
+          "flags": "--to <date>",
+          "description": "Last date, inclusive"
+        },
+        {
+          "flags": "--compare <period>",
+          "description": "Compare with previous"
+        },
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 rows (default 10)"
+        }
+      ]
+    },
+    {
+      "path": "analytics funnels",
+      "description": "Read funnels analytics",
+      "usage": "marcel analytics funnels",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview. Default: production"
+        },
+        {
+          "flags": "--filter <key=value>",
+          "description": "Filter sessions by country, source, page, device, goal, utm_campaign, etc. Repeat to combine. Repeatable"
+        },
+        {
+          "flags": "--period <range>",
+          "description": "today, yesterday, 24h, 48h, 7d (default), 30d, 90d, 12m or all"
+        },
+        {
+          "flags": "--from <date>",
+          "description": "First date, YYYY-MM-DD in the site timezone"
+        },
+        {
+          "flags": "--to <date>",
+          "description": "Last date, inclusive"
+        },
+        {
+          "flags": "--compare <period>",
+          "description": "Compare with previous"
+        },
+        {
+          "flags": "--limit <count>",
+          "description": "Show up to 20 saved funnels (default 10)"
+        },
+        {
+          "flags": "--step <type:value>",
+          "description": "Repeat in order, e.g. --step page:/ --step goal:signup. Repeatable"
+        }
+      ]
+    },
+    {
+      "path": "analytics bots",
+      "description": "Read bots analytics",
+      "usage": "marcel analytics bots",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview. Default: production"
+        },
+        {
+          "flags": "--filter <key=value>",
+          "description": "Filter by bot, page or group (answers, training, indexing, other). Repeatable"
+        },
+        {
+          "flags": "--period <range>",
+          "description": "today, yesterday, 24h, 48h, 7d (default), 30d, 90d, 12m or all"
+        },
+        {
+          "flags": "--from <date>",
+          "description": "First date, YYYY-MM-DD in the site timezone"
+        },
+        {
+          "flags": "--to <date>",
+          "description": "Last date, inclusive"
+        },
+        {
+          "flags": "--compare <period>",
+          "description": "Compare with previous"
+        },
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 rows (default 10)"
+        }
+      ]
+    },
+    {
+      "path": "analytics revenue",
+      "description": "Read revenue analytics",
+      "usage": "marcel analytics revenue",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview. Default: production"
+        },
+        {
+          "flags": "--filter <key=value>",
+          "description": "Filter sessions by country, source, page, device, goal, utm_campaign, etc. Repeat to combine. Repeatable"
+        },
+        {
+          "flags": "--period <range>",
+          "description": "today, yesterday, 24h, 48h, 7d (default), 30d, 90d, 12m or all"
+        },
+        {
+          "flags": "--from <date>",
+          "description": "First date, YYYY-MM-DD in the site timezone"
+        },
+        {
+          "flags": "--to <date>",
+          "description": "Last date, inclusive"
+        },
+        {
+          "flags": "--compare <period>",
+          "description": "Compare with previous"
+        }
+      ]
+    },
+    {
+      "path": "analytics realtime",
+      "description": "Read realtime analytics",
+      "usage": "marcel analytics realtime",
+      "aliases": [],
+      "options": [
+        {
+          "flags": "--project <uuid>",
+          "description": "Override the linked project"
+        },
+        {
+          "flags": "--env <environment>",
+          "description": "production or preview. Default: production"
+        },
+        {
+          "flags": "--filter <key=value>",
+          "description": "Filter sessions by country, source, page, device, goal, utm_campaign, etc. Repeat to combine. Repeatable"
+        },
+        {
+          "flags": "--limit <count>",
+          "description": "Return 1 to 100 rows (default 10)"
+        }
+      ]
+    }
+  ]
+}
