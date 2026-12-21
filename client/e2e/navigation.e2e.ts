@@ -7,7 +7,7 @@ for (const width of [375, 1440]) {
     const nav = page.getByRole("navigation", { name: "Main navigation" });
     const blog = nav.getByRole("link", { name: "Blog" });
     await expect(blog).toBeInViewport({ ratio: 1 });
-    await expect(blog).toHaveAttribute("href", "https://github.com/karthiknadar1204/blog/tree/main/posts");
+    await expect(blog).toHaveAttribute("href", "https://kitkat.blog");
     await expect(blog).toHaveAttribute("target", "_blank");
     await nav.getByRole("link", { name: "Sign in" }).click();
     await expect(page.getByRole("heading", { name: "Sign in to Marcel" })).toBeVisible();
