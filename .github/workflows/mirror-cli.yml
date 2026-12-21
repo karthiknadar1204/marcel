@@ -1,0 +1,44 @@
+name: Mirror Marcel CLI to GitHub Packages
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency: mirror-marcel-cli
+
+jobs:
+  mirror:
+    if: github.repository == 'karthiknadar1204/marcel' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+
+      - name: Download the published npm release
+        run: |
+          version=$(node -p 'require("./cli/package.json").version')
+          spec="@karthiknadar1204/marcel-cli@$version"
+          archive=$(npm pack "$spec" --registry=https://registry.npmjs.org --ignore-scripts --silent)
+          mv "$archive" marcel.tgz
+          echo "CLI_SPEC=$spec" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: '@karthiknadar1204'
+          package-manager-cache: false
+
+      - name: Publish and verify the GitHub Packages copy
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! npm view "$CLI_SPEC" version --prefer-online >/dev/null 2>&1; then
+            npm publish ./marcel.tgz --registry=https://npm.pkg.github.com --ignore-scripts
+          fi
+          archive=$(npm pack "$CLI_SPEC" --cache="$RUNNER_TEMP/verify" --ignore-scripts --silent)
+          cmp marcel.tgz "$archive"
